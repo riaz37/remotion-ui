@@ -45,7 +45,7 @@ Every command accepts `--json` for machine-readable output. On failure it prints
 
 ## Telemetry
 
-Each command sends one anonymous event: the command, registry component names (never with `--registry-url`), success or failure, and the CLI version. No paths, project names or personal data. Opt out with `REMOTION_UI_TELEMETRY=0` or `DO_NOT_TRACK=1`; nothing is sent in CI. `REMOTION_UI_TELEMETRY_DEBUG=1` prints the event instead of sending it. Details: [remotionui.com/docs/cli#telemetry](https://remotionui.com/docs/cli#telemetry).
+Each command sends one anonymous event: the command, registry component names (never with `--registry-url`), success or a failure code (such as `CONFIG_NOT_FOUND`, never the message), and the CLI version. No paths, project names or personal data. Opt out with `REMOTION_UI_TELEMETRY=0` or `DO_NOT_TRACK=1`; nothing is sent in CI. `REMOTION_UI_TELEMETRY_DEBUG=1` prints the event instead of sending it. Details: [remotionui.com/docs/cli#telemetry](https://remotionui.com/docs/cli#telemetry).
 
 ## Configuration
 

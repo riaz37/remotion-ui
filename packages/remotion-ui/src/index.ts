@@ -10,7 +10,7 @@ import { listCommand } from "./commands/list.js";
 import { updateCommand } from "./commands/update.js";
 import { searchCommand } from "./commands/search.js";
 import { viewCommand } from "./commands/view.js";
-import { recordCommand, type CommandRun } from "./utils/telemetry.js";
+import { errorCodeOf, recordCommand, type CommandRun } from "./utils/telemetry.js";
 
 const require = createRequire(import.meta.url);
 const { version } = require("../package.json") as { version: string };
@@ -21,15 +21,15 @@ type CurrentRun = Pick<CommandRun, "command" | "args" | "options">;
 let currentRun: CurrentRun | null = null;
 
 /** Sends at most one event per invocation; see utils/telemetry.ts. */
-async function trackRun(ok: boolean): Promise<void> {
+async function trackRun(ok: boolean, errorCode?: string): Promise<void> {
   const run = currentRun;
   if (!run) return;
   currentRun = null;
-  await recordCommand({ ...run, ok, cliVersion: version });
+  await recordCommand({ ...run, ok, errorCode, cliVersion: version });
 }
 
-async function exitWithFailure(): Promise<never> {
-  await trackRun(false);
+async function exitWithFailure(error: unknown): Promise<never> {
+  await trackRun(false, errorCodeOf(error));
   process.exit(1);
 }
 
@@ -46,7 +46,7 @@ program
   })
   .hook("postAction", async () => {
     // doctor reports problems through exitCode rather than throwing.
-    await trackRun(!process.exitCode);
+    await trackRun(!process.exitCode, process.exitCode ? "CHECK_FAILED" : undefined);
   });
 
 program
@@ -86,12 +86,12 @@ program
       });
     } catch (error) {
       if (options.json) {
-        await exitWithFailure();
+        await exitWithFailure(error);
       }
       console.error(
         error instanceof Error ? error.message : "Failed to initialize project",
       );
-      await exitWithFailure();
+      await exitWithFailure(error);
     }
     },
   );
@@ -117,12 +117,12 @@ program
       });
     } catch (error) {
       if (options.json) {
-        await exitWithFailure();
+        await exitWithFailure(error);
       }
       console.error(
         error instanceof Error ? error.message : "Failed to add components",
       );
-      await exitWithFailure();
+      await exitWithFailure(error);
     }
   });
 
@@ -137,7 +137,7 @@ program
       console.error(
         error instanceof Error ? error.message : "Doctor failed",
       );
-      await exitWithFailure();
+      await exitWithFailure(error);
     }
   });
 
@@ -159,7 +159,7 @@ program
       console.error(
         error instanceof Error ? error.message : "List failed",
       );
-      await exitWithFailure();
+      await exitWithFailure(error);
     }
   });
 
@@ -194,7 +194,7 @@ program
       console.error(
         error instanceof Error ? error.message : "Search failed",
       );
-      await exitWithFailure();
+      await exitWithFailure(error);
     }
     },
   );
@@ -220,7 +220,7 @@ program
       console.error(
         error instanceof Error ? error.message : "View failed",
       );
-      await exitWithFailure();
+      await exitWithFailure(error);
     }
   });
 
@@ -247,12 +247,12 @@ program
       });
     } catch (error) {
       if (options.json) {
-        await exitWithFailure();
+        await exitWithFailure(error);
       }
       console.error(
         error instanceof Error ? error.message : "Failed to update components",
       );
-      await exitWithFailure();
+      await exitWithFailure(error);
     }
   });
 
@@ -275,12 +275,12 @@ program
       });
     } catch (error) {
       if (options.json) {
-        await exitWithFailure();
+        await exitWithFailure(error);
       }
       console.error(
         error instanceof Error ? error.message : "Diff failed",
       );
-      await exitWithFailure();
+      await exitWithFailure(error);
     }
   });
 
@@ -318,12 +318,12 @@ program
       });
     } catch (error) {
       if (options.json) {
-        await exitWithFailure();
+        await exitWithFailure(error);
       }
       console.error(
         error instanceof Error ? error.message : "import-ae failed",
       );
-      await exitWithFailure();
+      await exitWithFailure(error);
     }
   });
 
@@ -343,12 +343,12 @@ program
       });
     } catch (error) {
       if (options.json) {
-        await exitWithFailure();
+        await exitWithFailure(error);
       }
       console.error(
         error instanceof Error ? error.message : "Build failed",
       );
-      await exitWithFailure();
+      await exitWithFailure(error);
     }
   });
 

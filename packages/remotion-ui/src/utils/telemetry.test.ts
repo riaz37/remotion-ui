@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildEvent,
+  errorCodeOf,
   isTelemetryEnabled,
   postJson,
   recordCommand,
@@ -14,6 +15,7 @@ import {
   showNoticeOnce,
   TELEMETRY_ENDPOINT,
 } from "./telemetry.js";
+import { RemotionUiError } from "./errors.js";
 
 const event = {
   command: "add",
@@ -57,7 +59,46 @@ describe("isTelemetryEnabled", () => {
   });
 });
 
+describe("errorCodeOf", () => {
+  it("uses the code of a RemotionUiError", () => {
+    expect(
+      errorCodeOf(new RemotionUiError("CONFIG_NOT_FOUND", "No config in /Users/me/x")),
+    ).toBe("CONFIG_NOT_FOUND");
+  });
+
+  it("uses a Node system error code such as ENOENT", () => {
+    const error = Object.assign(new Error("ENOENT: /Users/me/x"), { code: "ENOENT" });
+    expect(errorCodeOf(error)).toBe("ENOENT");
+  });
+
+  it.each([
+    ["plain Error", new Error("boom")],
+    ["string", "boom"],
+    ["undefined", undefined],
+    ["code with a path", Object.assign(new Error("x"), { code: "/Users/me" })],
+    ["lowercase code", Object.assign(new Error("x"), { code: "enoent" })],
+    ["numeric code", Object.assign(new Error("x"), { code: 404 })],
+  ])("falls back to UNKNOWN for %s", (_label, error) => {
+    expect(errorCodeOf(error)).toBe("UNKNOWN");
+  });
+});
+
 describe("buildEvent", () => {
+  it("sends errorCode only for failed runs", () => {
+    const base = { command: "add", args: [["counter"]], options: {}, cliVersion: "0.11.0" };
+    expect(buildEvent({ ...base, ok: false, errorCode: "CONFIG_NOT_FOUND" })).toEqual({
+      command: "add",
+      components: ["counter"],
+      ok: false,
+      cliVersion: "0.11.0",
+      errorCode: "CONFIG_NOT_FOUND",
+    });
+    expect(
+      "errorCode" in buildEvent({ ...base, ok: true, errorCode: "CONFIG_NOT_FOUND" }),
+    ).toBe(false);
+  });
+
+
   it("keeps registry component names for component commands", () => {
     expect(
       buildEvent({
