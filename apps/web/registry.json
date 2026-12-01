@@ -1133,7 +1133,8 @@
       "description": "Lower-third TikTok-style captions synced to audio",
       "dependencies": [
         "remotion",
-        "@remotion/captions"
+        "@remotion/captions",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "caption-highlight",
@@ -1155,7 +1156,8 @@
       "description": "Podcast audiogram layout with spectrum bars",
       "dependencies": [
         "remotion",
-        "@remotion/media-utils"
+        "@remotion/media-utils",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "audiogram-bars",
@@ -1198,7 +1200,8 @@
       "dependencies": [
         "remotion",
         "maplibre-gl",
-        "@turf/turf"
+        "@turf/turf",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "map-route",
@@ -1990,7 +1993,8 @@
       "type": "registry:ui",
       "description": "Endlessly scrolling horizontal text band",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/layout-utils"
       ],
       "registryDependencies": [
         "layout"
@@ -2007,7 +2011,8 @@
       "type": "registry:ui",
       "description": "Marquee tilted in 3D with depth fade",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/layout-utils"
       ],
       "registryDependencies": [
         "layout"
@@ -2194,7 +2199,8 @@
       "type": "registry:block",
       "description": "Logo with orbiting satellites",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "layout",
@@ -3725,7 +3731,8 @@
       "type": "registry:block",
       "description": "Question with bars filling to results",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3763,7 +3770,8 @@
       "type": "registry:block",
       "description": "Numeric or ring countdown to zero",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3781,7 +3789,8 @@
       "type": "registry:block",
       "description": "Broadcast score furniture with clock",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3800,7 +3809,8 @@
       "type": "registry:block",
       "description": "Broadcast lower ticker with headlines",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3818,7 +3828,8 @@
       "type": "registry:block",
       "description": "Fields typing and validating in order",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3837,7 +3848,8 @@
       "type": "registry:block",
       "description": "Toasts stacking and dismissing",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3856,7 +3868,8 @@
       "type": "registry:block",
       "description": "Tab bar with cross-fading panels",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3875,7 +3888,8 @@
       "type": "registry:block",
       "description": "Query typed, results streaming in and ranking",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3894,7 +3908,8 @@
       "type": "registry:block",
       "description": "Directory tree expanding node by node",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3913,7 +3928,8 @@
       "type": "registry:block",
       "description": "Cards moving across columns",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3932,7 +3948,8 @@
       "type": "registry:block",
       "description": "Branch/merge graph drawing itself",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3951,7 +3968,8 @@
       "type": "registry:block",
       "description": "Multi-column feature matrix",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3970,7 +3988,8 @@
       "type": "registry:block",
       "description": "Tier card with price roll and features",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -3989,7 +4008,8 @@
       "type": "registry:block",
       "description": "Narrowed: Q/A text rows expanding",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -4008,7 +4028,8 @@
       "type": "registry:block",
       "description": "Avatar grid with role labels on stagger",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -4027,7 +4048,8 @@
       "type": "registry:block",
       "description": "Client logo grid, grayscale to color",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -4046,7 +4068,8 @@
       "type": "registry:block",
       "description": "Version header with categorized change rows",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -4065,7 +4088,8 @@
       "type": "registry:block",
       "description": "Swimlanes of shipped/building/planned",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -4084,7 +4108,8 @@
       "type": "registry:block",
       "description": "Hierarchy assembling top-down",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -4103,7 +4128,8 @@
       "type": "registry:block",
       "description": "Question, options, correct-answer reveal",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -4122,7 +4148,8 @@
       "type": "registry:block",
       "description": "Conditions with animated iconography",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",
@@ -4141,7 +4168,8 @@
       "type": "registry:block",
       "description": "Month grid populating with events",
       "dependencies": [
-        "remotion"
+        "remotion",
+        "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "code-syntax",

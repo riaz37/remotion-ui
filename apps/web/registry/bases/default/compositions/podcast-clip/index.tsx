@@ -54,9 +54,21 @@ const SCENE_DURATIONS = {
   end: 60,
 } as const;
 
+// Placeholder audio and captions so the clip renders right after `add`.
+// Swap in your own episode audio and its transcript.
+const DEFAULT_AUDIO_SRC = "https://remotionui.com/media/demo-loop.wav";
+
+const DEFAULT_CAPTIONS: Caption[] = [
+  { text: " Clip", startMs: 0, endMs: 400, timestampMs: 0, confidence: 1 },
+  { text: " the", startMs: 400, endMs: 600, timestampMs: 400, confidence: 1 },
+  { text: " moment", startMs: 600, endMs: 1100, timestampMs: 600, confidence: 1 },
+  { text: " worth", startMs: 1100, endMs: 1500, timestampMs: 1100, confidence: 1 },
+  { text: " sharing.", startMs: 1500, endMs: 2200, timestampMs: 1500, confidence: 1 },
+];
+
 export type PodcastClipProps = {
-  audioSrc: string;
-  captions: Caption[];
+  audioSrc?: string;
+  captions?: Caption[];
   title?: string;
   subtitle?: string;
   showName?: string;
@@ -242,8 +254,8 @@ const PodcastStudio: React.FC<{
 };
 
 export const PodcastClip: React.FC<PodcastClipProps> = ({
-  audioSrc,
-  captions,
+  audioSrc = DEFAULT_AUDIO_SRC,
+  captions = DEFAULT_CAPTIONS,
   title = "The moment worth sharing",
   subtitle = "Pull one quote into a vertical clip",
   showName = "Studio Sessions",
