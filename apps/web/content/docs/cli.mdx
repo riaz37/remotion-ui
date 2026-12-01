@@ -153,7 +153,7 @@ Each entry carries `name`, `type`, `required`, `default`, and `description`, plu
 
 The CLI sends one anonymous event per command so we can see which commands and components get used and which ones fail.
 
-Each event contains exactly four fields:
+Each event contains these fields and nothing else:
 
 | Field | Example |
 |-------|---------|
@@ -161,6 +161,7 @@ Each event contains exactly four fields:
 | `components` | `["social-clip"]`: registry names passed to `add`, `update`, `view` or `diff`. Empty for other commands, and always empty with `--registry-url`, so private registry names are never sent. |
 | `ok` | `true` if the command succeeded |
 | `cliVersion` | `0.11.0` |
+| `errorCode` | `CONFIG_NOT_FOUND`: only on failed commands. A fixed code such as `CONFIG_NOT_FOUND` or `ENOENT`, never the error message, so no paths are sent. |
 
 No file paths, project names, flags, machine ids or account data are sent, and the IP address is used only for rate limiting and is not stored. The request gives up after 1.5 seconds, and failures are ignored, so telemetry never slows down or breaks a command. The first run prints a one-line notice.
 

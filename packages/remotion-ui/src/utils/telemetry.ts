@@ -1,7 +1,8 @@
 /**
  * Anonymous usage events: which command ran, which registry components it
- * touched, whether it succeeded, and the CLI version. Nothing else: no paths,
- * project names, IPs we store, or machine ids.
+ * touched, whether it succeeded (and if not, an error code), and the CLI
+ * version. Nothing else: no error messages, paths, project names, IPs we
+ * store, or machine ids.
  *
  * Off with REMOTION_UI_TELEMETRY=0 or DO_NOT_TRACK=1, and never sent in CI.
  * REMOTION_UI_TELEMETRY_DEBUG=1 prints the event to stderr instead of sending.
@@ -14,6 +15,7 @@ import http from "node:http";
 import https from "node:https";
 import os from "node:os";
 import path from "node:path";
+import { RemotionUiError } from "./errors.js";
 
 export const TELEMETRY_ENDPOINT = "https://remotionui.com/api/telemetry";
 
@@ -34,12 +36,14 @@ const CI_VARS = [
   "TF_BUILD",
   "JENKINS_URL",
 ];
+/** Error codes are sent, messages never are: messages can contain paths. */
+const ERROR_CODE = /^[A-Z][A-Z0-9_]{0,39}$/;
 const FALSY = new Set(["0", "false", "off", "no"]);
 
 const NOTICE = [
   "",
   "RemotionUI collects anonymous usage data: the command, registry component",
-  "names, success or failure, and the CLI version. No paths or personal data.",
+  "names, success or an error code, and the CLI version. No paths or personal data.",
   "Turn it off with REMOTION_UI_TELEMETRY=0 (or DO_NOT_TRACK=1).",
   "Details: https://remotionui.com/docs/cli#telemetry",
   "",
@@ -53,6 +57,7 @@ export interface TelemetryEvent {
   components: string[];
   ok: boolean;
   cliVersion: string;
+  errorCode?: string;
 }
 
 export interface CommandRun {
@@ -61,6 +66,7 @@ export interface CommandRun {
   options: Readonly<Record<string, unknown>>;
   ok: boolean;
   cliVersion: string;
+  errorCode?: string;
 }
 
 export type Post = (endpoint: string, body: string, timeoutMs: number) => Promise<void>;
@@ -87,17 +93,25 @@ function componentNames(args: readonly unknown[]): string[] {
   return [...new Set(names)].slice(0, MAX_COMPONENTS);
 }
 
+/** A fixed code for a failure: RemotionUiError codes and Node codes like ENOENT. */
+export function errorCodeOf(error: unknown): string {
+  if (error instanceof RemotionUiError) return error.code;
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  return typeof code === "string" && ERROR_CODE.test(code) ? code : "UNKNOWN";
+}
+
 export function buildEvent(run: CommandRun): TelemetryEvent {
   // Names from a custom registry may be private, so only default-registry
   // names are ever sent.
   const sendsNames =
     COMPONENT_COMMANDS.has(run.command) && !run.options.registryUrl;
-  return {
+  const event: TelemetryEvent = {
     command: run.command,
     components: sendsNames ? componentNames(run.args) : [],
     ok: run.ok,
     cliVersion: run.cliVersion,
   };
+  return !run.ok && run.errorCode ? { ...event, errorCode: run.errorCode } : event;
 }
 
 export function resolveEndpoint(env: Env = process.env): string {

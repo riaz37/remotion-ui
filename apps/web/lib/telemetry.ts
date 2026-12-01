@@ -31,6 +31,8 @@ export const telemetryEventSchema = z
       .default([]),
     ok: z.boolean(),
     cliVersion: z.string().max(40).regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/),
+    // A fixed code such as CONFIG_NOT_FOUND or ENOENT, never a message.
+    errorCode: z.string().regex(/^[A-Z][A-Z0-9_]{0,39}$/).optional(),
   })
   .strict();
 
@@ -73,6 +75,7 @@ export async function recordCliEvent(
       components: event.components,
       ok: event.ok,
       cli_version: event.cliVersion,
+      error_code: event.errorCode ?? null,
     }),
   });
 

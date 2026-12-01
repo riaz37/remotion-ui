@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **`add` run from the wrong folder now says where the project is.** After `init my-video`, running `add` without `cd my-video` said `Run "remotion-ui init" first`, which sent people back to `init`. It now names the subfolder to `cd` into, and when there is none it explains both `init` and `init --existing`.
+
+### Changed
+
+- **Failed commands send an error code with their telemetry event,** such as `CONFIG_NOT_FOUND` or `ENOENT`. The code is fixed text, never the error message, so no paths are sent.
+
 ## 0.11.0
 
 ### Added
