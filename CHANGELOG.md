@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **28 components now install the packages they import.** Scenes such as `logo-wall`, `pricing-card` and `notification-stack` import `@remotion/google-fonts` (and the two marquees `@remotion/layout-utils`) without declaring it, so adding one to a fresh project failed `tsc` and the bundler with "Cannot find module". A test now checks every registry import against the item's dependency closure.
+- **`data-story` and `podcast-clip` work right after `add`.** Both required props that `add` does not pass, which broke `tsc` in `Root.tsx`. They now ship sample data; `podcast-clip` defaults to a hosted demo track until you pass your own `audioSrc`.
+
 ## 0.11.1
 
 ### Fixed

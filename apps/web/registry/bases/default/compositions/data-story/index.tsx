@@ -43,12 +43,48 @@ const SCENE_DURATIONS = {
 
 const FADE = transitionFade({ durationInFrames: DURATION.fast });
 
+// Sample data so the composition renders as soon as `add` registers it.
+const DEFAULT_BAR_DATA: ChartDatum[] = [
+  { label: "Shorts", value: 124000, delta: "+32%" },
+  { label: "Podcast", value: 82000, delta: "+11%" },
+  { label: "Docs", value: 64000, delta: "+4%" },
+  { label: "Launch", value: 48000, delta: "-6%" },
+];
+
+const DEFAULT_METRICS: MetricTickerItem[] = [
+  {
+    label: "Views",
+    value: 124000,
+    delta: "+18%",
+    trend: [62, 71, 68, 84, 96, 112, 124],
+  },
+  {
+    label: "Watch time",
+    value: 48,
+    suffix: "min",
+    delta: "+6%",
+    trend: [39, 41, 40, 43, 45, 44, 48],
+  },
+  {
+    label: "Shares",
+    value: 3200,
+    delta: "-4%",
+    trend: [3.6, 3.5, 3.7, 3.4, 3.3, 3.35, 3.2],
+  },
+];
+
+const DEFAULT_STEPS: TimelineStep[] = [
+  { title: "Hook", description: "Lead with the sharpest insight." },
+  { title: "Proof", description: "Show the chart and metrics." },
+  { title: "CTA", description: "Close with one clear next step." },
+];
+
 export type DataStoryProps = {
   title?: string;
   subtitle?: string;
-  barData: ChartDatum[];
-  metrics: MetricTickerItem[];
-  steps: TimelineStep[];
+  barData?: ChartDatum[];
+  metrics?: MetricTickerItem[];
+  steps?: TimelineStep[];
   chartTitle?: string;
   metricsTitle?: string;
   timelineTitle?: string;
@@ -61,9 +97,9 @@ export type DataStoryProps = {
 export const DataStory: React.FC<DataStoryProps> = ({
   title = "Quarterly reach by channel",
   subtitle = "Short-form climbed while long-form held attention",
-  barData,
-  metrics,
-  steps,
+  barData = DEFAULT_BAR_DATA,
+  metrics = DEFAULT_METRICS,
+  steps = DEFAULT_STEPS,
   chartTitle = "Views by format",
   metricsTitle = "Signals that mattered",
   timelineTitle = "How we read the quarter",
