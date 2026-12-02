@@ -12,6 +12,7 @@ import { PageAiActions } from "@/components/docs/page-ai-actions";
 import { getMDXComponents } from "@/mdx-components";
 import { getPageMarkdown } from "@/lib/page-markdown";
 import { source } from "@/lib/source";
+import { getDocsSeo } from "@/lib/docs-seo";
 import { siteConfig } from "@/lib/site-config";
 import { faqPageJsonLd, docsFaqJsonLdBySlug } from "@/lib/site-metadata";
 
@@ -94,8 +95,12 @@ export async function generateMetadata(props: {
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
-  const title = page.data.title;
-  const description = page.data.description;
+  // Heading keeps the display name; search and share text get the keyword phrase.
+  const { title, description } = getDocsSeo({
+    path: page.path,
+    title: page.data.title,
+    description: page.data.description,
+  });
   // Served by app/og/docs/[...slug]/route.tsx; the /docs index has no slugs.
   const ogImage = {
     url: `/og/docs/${[...page.slugs, "image.png"].join("/")}`,
