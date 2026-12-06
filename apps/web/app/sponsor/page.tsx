@@ -5,7 +5,7 @@ import { memfindNavLink } from "@/components/memfind/memfind-nav-link";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteLogo } from "@/components/site-logo";
 import { githubStarNavLink, xNavLink } from "@/lib/github-nav-link";
-import { getSponsorTraffic } from "@/lib/sponsor-traffic";
+import { SPONSOR_PRICE, getSponsorTraffic } from "@/lib/sponsor-traffic";
 import { navLinks, siteConfig } from "@/lib/site-config";
 
 const title = "Sponsor";
@@ -35,12 +35,19 @@ const OFFER = [
   },
   {
     title: "Monthly, cancel anytime",
-    body: "Billed monthly. We agree the price up front and share the traffic numbers each month.",
+    body: "Billed monthly by invoice. We send you the traffic numbers each month, and you can stop at the end of any month.",
   },
 ];
 
-export default async function SponsorPage() {
-  const traffic = await getSponsorTraffic();
+const INCLUDED = [
+  "Logo, one line and a link at the foot of every component page",
+  "Logo and link in the GitHub README",
+  "The only sponsor on the site while you hold the slot",
+  "Monthly traffic report",
+];
+
+export default function SponsorPage() {
+  const traffic = getSponsorTraffic();
 
   return (
     <HomeLayout
@@ -70,10 +77,7 @@ export default async function SponsorPage() {
             Sponsorship keeps it free and keeps new components shipping.
           </p>
 
-          <div className="mt-12">
-          </div>
-
-          <dl className="mt-4 grid max-w-[720px] gap-px overflow-hidden rounded-sm border border-[var(--bay-border)] bg-[var(--bay-border)] sm:grid-cols-3">
+          <dl className="mt-12 grid max-w-[720px] gap-px overflow-hidden rounded-sm border border-[var(--bay-border)] bg-[var(--bay-border)] sm:grid-cols-3">
             {traffic.stats.map((stat) => (
               <div key={stat.label} className="bg-[var(--bay-bg)] p-6">
                 <dt className="text-mono-xs uppercase text-fd-muted-foreground">
@@ -84,8 +88,7 @@ export default async function SponsorPage() {
             ))}
           </dl>
           <p className="mt-3 text-xs text-fd-muted-foreground">
-            Last 30 days, from Vercel Web Analytics
-            {traffic.live ? ", updated hourly." : "."}
+            {traffic.caption}
           </p>
         </div>
       </section>
@@ -108,18 +111,40 @@ export default async function SponsorPage() {
         </div>
       </section>
 
-      <section className="border-b border-[var(--bay-border)]">
-        <div className="mx-auto max-w-[1120px] px-6 py-[104px]">
+      <section id="book" className="border-b border-[var(--bay-border)]">
+        <div className="mx-auto grid max-w-[1120px] gap-12 px-6 py-[104px] md:grid-cols-2">
+          <div className="rounded-sm border border-[var(--bay-border-strong)] p-8">
+            <p className="text-mono-xs uppercase text-[var(--bay-phosphor)]">
+              The sponsor slot
+            </p>
+            <p className="mt-4 flex items-baseline gap-2">
+              <span className="text-display-xl">{SPONSOR_PRICE.amount}</span>
+              <span className="text-fd-muted-foreground">
+                / {SPONSOR_PRICE.period}
+              </span>
+            </p>
+            <ul className="mt-6 space-y-2 text-[0.9375rem] leading-relaxed">
+              {INCLUDED.map((line) => (
+                <li key={line} className="flex gap-2">
+                  <span aria-hidden className="text-[var(--bay-phosphor)]">
+                    +
+                  </span>
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </div>
           <div>
-            <h2 className="text-display-lg">Sponsoring as a company</h2>
+            <h2 className="text-display-lg">Book the slot</h2>
             <p className="mt-4 max-w-[46ch] text-[0.9375rem] leading-relaxed text-fd-muted-foreground">
-              Leave a work email and we&apos;ll reply within two days with
-              pricing and the current numbers.
+              Leave a work email. We&apos;ll reply within two days to confirm
+              the start date and send the first invoice. The slot goes to
+              whoever books first.
             </p>
             <EarlyAccessForm
               source="sponsor-inquiry"
-              submitLabel="Request details"
-              successCopy="Thanks. We'll email you within two days."
+              submitLabel="Book the slot"
+              successCopy="Thanks. We'll email you within two days to confirm."
               className="mt-6 max-w-lg"
             />
           </div>
