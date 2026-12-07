@@ -1,7 +1,8 @@
 name: CLI on Windows
 
 # `add` must work where most failing installs come from. This runs the real
-# init -> add flow on a Windows runner, not a mock.
+# init -> add flow on a Windows runner, not a mock. Published 0.11.1 failed
+# here with `spawnSync npm ENOENT` (run 47881272269).
 on:
   push:
     branches: [fix/cli-add-windows-install]
@@ -16,24 +17,6 @@ env:
   REMOTION_UI_TELEMETRY: "0"
 
 jobs:
-  published:
-    # Baseline: the CLI users have today. Expected to fail until the fix ships.
-    runs-on: windows-latest
-    continue-on-error: true
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - name: init (published 0.11.1)
-        working-directory: ${{ runner.temp }}
-        run: npx -y remotion-ui@0.11.1 init demo --yes --no-agent-skill
-      - name: add fade-in (published 0.11.1)
-        working-directory: ${{ runner.temp }}/demo
-        run: npx -y remotion-ui@0.11.1 add fade-in
-
   branch:
     runs-on: windows-latest
     defaults:
