@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.11.2
 
 ### Fixed
 
+- **`add` works on Windows.** It installed component files and then failed with `spawnSync npm ENOENT` while installing their npm packages, because npm, pnpm, yarn and bun are `.cmd` shims that Node cannot start without a shell. This was the most common failure in telemetry. A Windows CI job now runs `init` then `add` on every CLI change.
 - **28 components now install the packages they import.** Scenes such as `logo-wall`, `pricing-card` and `notification-stack` import `@remotion/google-fonts` (and the two marquees `@remotion/layout-utils`) without declaring it, so adding one to a fresh project failed `tsc` and the bundler with "Cannot find module". A test now checks every registry import against the item's dependency closure.
 - **`data-story` and `podcast-clip` work right after `add`.** Both required props that `add` does not pass, which broke `tsc` in `Root.tsx`. They now ship sample data; `podcast-clip` defaults to a hosted demo track until you pass your own `audioSrc`.
 
