@@ -113,3 +113,5 @@ var/
 
 # Cloudflare wrangler local state
 .wrangler/
+.vercel
+.env*

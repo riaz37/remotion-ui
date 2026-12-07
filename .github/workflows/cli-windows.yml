@@ -23,12 +23,12 @@ jobs:
     defaults:
       run:
         shell: pwsh
-        working-directory: ${{ runner.temp }}
     steps:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: init (published 0.11.1)
+        working-directory: ${{ runner.temp }}
         run: npx -y remotion-ui@0.11.1 init demo --yes --no-agent-skill
       - name: add fade-in (published 0.11.1)
         working-directory: ${{ runner.temp }}/demo
