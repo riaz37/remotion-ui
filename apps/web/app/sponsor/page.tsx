@@ -10,7 +10,7 @@ import { navLinks, siteConfig } from "@/lib/site-config";
 
 const title = "Sponsor";
 const description =
-  "Sponsor RemotionUI: one placement on every component page, seen by developers building videos with React and Remotion.";
+  "Sponsor RemotionUI: the homepage banner, a corner card, a nav link and a slot on every component page, seen by developers building videos with React and Remotion.";
 
 export const metadata: Metadata = {
   title,
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 const OFFER = [
   {
     title: "One slot, no rotation",
-    body: "Your logo and one line on every component page, plus the README on GitHub. You are the only sponsor shown.",
+    body: "Every ad spot on the site is yours: the homepage banner, the corner card, the nav link and every component page, plus the README. You are the only sponsor shown.",
   },
   {
     title: "A focused audience",
@@ -40,6 +40,9 @@ const OFFER = [
 ];
 
 const INCLUDED = [
+  "Homepage banner above the nav",
+  "Corner card with your icon, a line and a button",
+  "Link in the top nav on every page",
   "Logo, one line and a link at the foot of every component page",
   "Logo and link in the GitHub README",
   "The only sponsor on the site while you hold the slot",
@@ -133,6 +136,10 @@ export default function SponsorPage() {
                 </li>
               ))}
             </ul>
+            <p className="mt-6 text-xs leading-relaxed text-fd-muted-foreground">
+              See it live: the Memfind ad (our own app) fills these spots until
+              a sponsor books them.
+            </p>
           </div>
           <div>
             <h2 className="text-display-lg">Book the slot</h2>

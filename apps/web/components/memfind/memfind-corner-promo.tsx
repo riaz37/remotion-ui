@@ -3,7 +3,9 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { memfindOffer } from "@/components/memfind/memfind-offer";
+import { SPONSOR_PRICE } from "@/lib/sponsor-traffic";
 
 const STORAGE_KEY = "remotionui:memfind-corner-promo";
 
@@ -70,7 +72,7 @@ export function MemfindCornerPromo() {
             />
             <div>
               <p className="text-mono-xs uppercase text-[var(--bay-phosphor)]">
-                From the RemotionUI maker
+                Ad
               </p>
               <p className="text-sm font-medium tracking-tight text-fd-foreground">
                 {memfindOffer.name} for iPhone, iPad & Mac
@@ -110,6 +112,13 @@ export function MemfindCornerPromo() {
           >
             Learn more about {memfindOffer.name}
           </a>
+          <Link
+            href="/sponsor"
+            onClick={close}
+            className="mt-1 block w-fit text-xs text-fd-muted-foreground underline decoration-fd-muted-foreground/40 underline-offset-4 transition-colors hover:text-fd-foreground hover:decoration-fd-foreground"
+          >
+            Advertise here · {SPONSOR_PRICE.amount}/mo
+          </Link>
         </motion.div>
       ) : null}
     </AnimatePresence>
