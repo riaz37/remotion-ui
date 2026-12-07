@@ -13,7 +13,7 @@ export function SponsorSlot() {
           Sponsor slot open
         </p>
         <p className="mt-1 text-sm text-fd-foreground">
-          Put your product in front of developers building videos in React.
+          Put your product in front of developers building videos in React. $99/month.
         </p>
       </div>
       <Link
