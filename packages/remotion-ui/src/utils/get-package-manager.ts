@@ -6,6 +6,11 @@ export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
 export type InstallCommand = {
   command: string;
   args: string[];
+  /**
+   * npm, pnpm, yarn and bun are .cmd shims on Windows, which Node can only
+   * start through a shell: without one the spawn fails with ENOENT/EINVAL.
+   */
+  shell: boolean;
 };
 
 export async function detectPackageManager(
@@ -33,19 +38,18 @@ export async function detectPackageManager(
 export function getInstallCommand(
   pm: PackageManager,
   packages: string[],
+  platform: NodeJS.Platform = process.platform,
 ): InstallCommand {
   const deps = packages.map(validateDependencySpec);
+  const args = [pm === "npm" ? "install" : "add", ...deps];
 
-  switch (pm) {
-    case "pnpm":
-      return { command: "pnpm", args: ["add", ...deps] };
-    case "yarn":
-      return { command: "yarn", args: ["add", ...deps] };
-    case "bun":
-      return { command: "bun", args: ["add", ...deps] };
-    default:
-      return { command: "npm", args: ["install", ...deps] };
+  if (platform !== "win32") {
+    return { command: pm, args, shell: false };
   }
+
+  // Specs are validated above and never contain a double quote, so quoting
+  // is safe; it stops cmd.exe from reading ^ in ranges as its escape char.
+  return { command: pm, args: args.map((arg) => `"${arg}"`), shell: true };
 }
 
 function validateDependencySpec(spec: string): string {

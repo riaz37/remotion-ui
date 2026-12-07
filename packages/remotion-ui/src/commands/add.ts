@@ -91,12 +91,13 @@ export async function addCommand(
 
     if (dependencies.size > 0) {
       const pm = await detectPackageManager(cwd);
-      const { command, args } = getInstallCommand(pm, [...dependencies]);
+      const { command, args, shell } = getInstallCommand(pm, [...dependencies]);
       if (!quiet) {
         console.log(`Installing dependencies: ${[...dependencies].join(", ")}`);
       }
       execFileSync(command, args, {
         cwd,
+        shell,
         stdio: quiet ? "pipe" : "inherit",
       });
     }

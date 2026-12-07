@@ -1,0 +1,59 @@
+name: CLI on Windows
+
+# `add` must work where most failing installs come from. This runs the real
+# init -> add flow on a Windows runner, not a mock.
+on:
+  push:
+    branches: [fix/cli-add-windows-install]
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/remotion-ui/**"
+      - ".github/workflows/cli-windows.yml"
+  workflow_dispatch:
+
+env:
+  REMOTION_UI_TELEMETRY: "0"
+
+jobs:
+  published:
+    # Baseline: the CLI users have today. Expected to fail until the fix ships.
+    runs-on: windows-latest
+    continue-on-error: true
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: init (published 0.11.1)
+        run: npx -y remotion-ui@0.11.1 init demo --yes --no-agent-skill
+      - name: add fade-in (published 0.11.1)
+        working-directory: ${{ runner.temp }}/demo
+        run: npx -y remotion-ui@0.11.1 add fade-in
+
+  branch:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter remotion-ui build
+      - name: init (this branch)
+        working-directory: ${{ runner.temp }}
+        run: node "${{ github.workspace }}/packages/remotion-ui/dist/index.js" init demo --yes --no-agent-skill
+      - name: add components with npm dependencies (this branch)
+        working-directory: ${{ runner.temp }}/demo
+        run: |
+          node "${{ github.workspace }}/packages/remotion-ui/dist/index.js" add fade-in counter stat-card
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path src/remotion/primitives/fade-in.tsx)) { throw "fade-in.tsx was not written" }
