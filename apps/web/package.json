@@ -54,7 +54,7 @@
     "react": "~19.3.0",
     "react-dom": "~19.3.0",
     "remotion": "^4.0.545",
-    "tailwindcss": "^4.3.0",
+    "tailwindcss": "^4.3.5",
     "three": "^0.186.0",
     "zod": "^4.6.7"
   },
