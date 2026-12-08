@@ -49,6 +49,15 @@ describe("earlyAccessInputSchema", () => {
     expect(result.success).toBe(true);
   });
 
+  it("accepts RemotionUI Pro waitlist signups from /pro", () => {
+    const result = earlyAccessInputSchema.safeParse({
+      email: "a@b.co",
+      source: "pro-waitlist",
+    });
+
+    expect(result.success).toBe(true);
+  });
+
   it("rejects a filled honeypot", () => {
     const result = earlyAccessInputSchema.safeParse({
       email: "a@b.co",

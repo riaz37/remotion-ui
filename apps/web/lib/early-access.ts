@@ -15,6 +15,8 @@ export const EARLY_ACCESS_SOURCES = [
   "linkedin",
   /** A company asking about the sponsor slot on /sponsor, not a Kine signup. */
   "sponsor-inquiry",
+  /** Someone asking to hear when RemotionUI Pro templates go on sale. */
+  "pro-waitlist",
 ] as const;
 
 export type EarlyAccessSource = (typeof EARLY_ACCESS_SOURCES)[number];
