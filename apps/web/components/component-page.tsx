@@ -12,6 +12,7 @@ import { source } from "@/lib/source";
 import { CompositionPlaygroundSection } from "./composition-playground-section";
 import { InstallCommand } from "./install-command";
 import { PropsTable } from "./props-table";
+import { ProCallout } from "./pro-callout";
 import { SponsorSlot } from "./sponsor-slot";
 
 const categoryLabels = {
@@ -198,6 +199,7 @@ export function ComponentPage({
         </>
       ) : null}
 
+      <ProCallout />
       <SponsorSlot />
     </>
   );
