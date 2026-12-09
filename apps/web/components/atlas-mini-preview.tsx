@@ -249,6 +249,7 @@ const PREVIEWS: Record<string, PreviewLoader> = {
   "ik-rig": () => import("./previews/ik-rig").then((m) => ({ default: m.IkRigPreview })),
   "track-matte": () => import("./previews/track-matte").then((m) => ({ default: m.TrackMattePreview })),
   "follow-through": () => import("./previews/follow-through").then((m) => ({ default: m.FollowThroughPreview })),
+  "sfx-cues": () => import("./previews/sfx-cues").then((m) => ({ default: m.SfxCuesPreview })),
 };
 
 /**

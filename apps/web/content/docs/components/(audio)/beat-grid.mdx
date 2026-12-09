@@ -1,0 +1,56 @@
+---
+title: Beat Grid
+description: State an edit in bars and beats and get frames back. bpm to frames, at(bar, beat), the position and pulse of any frame, and the trim that lands a track's drop on a bar.
+---
+
+<InstallCommand name="beat-grid" />
+
+Music-led edits cut on the beat. Write every boundary as a bar and a beat, and
+changing `bpm` re-times the whole video. Every function is pure. Positions are
+rounded from the absolute beat count, so a tempo like 119.85 BPM at 30 fps
+never drifts, even 100 bars in.
+
+Bars are 1-indexed, like a DAW. Beats inside a bar are 0-indexed and can be
+fractional: `0.25` is the 16th note after the beat.
+
+<CodeSnippet label="Bars and beats to frames" code={`import { createBeatGrid } from "@/remotion/lib/beat-grid";
+
+const grid = createBeatGrid({ bpm: 120, fps: 30 }); // beatsPerBar: 4, offsetFrames: 0
+
+grid.beats(1);      // 15 frames
+grid.bars(15);      // 900: use it as durationInFrames
+grid.at(9);         // 480: bar 9, beat 0
+grid.at(7, 2);      // 390
+grid.frames([[1], [4], [9, 0.5]]); // a cue list`} />
+
+## Land the drop on a bar
+
+Find the drop in the track (in seconds), pick the bar it should hit, and trim
+the file so the two line up.
+
+<CodeSnippet label="Track offset" code={`import { Audio } from "@remotion/media";
+import { staticFile } from "remotion";
+import { createBeatGrid, trackOffsetFor } from "@/remotion/lib/beat-grid";
+
+const grid = createBeatGrid({ bpm: 120, fps: 30 });
+const offset = trackOffsetFor(grid, { dropSeconds: 34.2, bar: 9 }); // 18.2
+
+<Audio src={staticFile("music.mp3")} trimBefore={Math.round(offset * grid.fps)} />`} />
+
+## React to the beat
+
+`useBeatGrid` builds the grid at the composition's fps and reads the current
+frame. `pulse` is 1 on each beat and eases to 0, which is handy for scale or glow.
+
+<InstallCommand name="use-beat-grid" />
+
+<CodeSnippet label="Hook" code={`import { useBeatGrid } from "@/remotion/hooks/use-beat-grid";
+
+const { bar, beat, beatProgress, pulse, grid } = useBeatGrid({ bpm: 120 });
+
+<div style={{ transform: \`scale(\${1 + pulse * 0.06})\` }} />`} />
+
+Inside a `<Sequence>`, `useCurrentFrame()` is relative to that sequence. Pass
+`frame` with the composition's frame to stay on the song's grid.
+
+Pairs with [`sfx-cues`](/docs/components/sfx-cues) to put sounds on the same grid.

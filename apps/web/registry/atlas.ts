@@ -409,6 +409,7 @@ export const REGISTRY_ATLAS: Record<string, AtlasMeta> = {
   "ik-rig": { lane: "motion", drive: "time", tier: "advanced", tags: ["rigging", "plotter"] },
   "track-matte": { lane: "motion", drive: "time", tier: "advanced", tags: ["matte", "masking"] },
   "follow-through": { lane: "motion", drive: "time", tier: "advanced", tags: ["secondary-motion"] },
+  "sfx-cues": { lane: "signals", drive: "time", tier: "core", tags: ["audio", "sfx", "timing"] },
 };
 
 export function getAtlasMeta(name: string): AtlasMeta | undefined {

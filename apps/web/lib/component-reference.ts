@@ -5399,6 +5399,29 @@ import { easyEase } from "@/remotion/lib/ae-motion";
     note: "Deterministic: the chain is integrated from frame 0 with a fixed sub-step and memoised per leader, so any frame renders identically in any order.",
     related: ["ik-rig", "motion-trail", "effector-field"],
   },
+  "sfx-cues": {
+    category: "primitive",
+    usage: `import { staticFile } from "remotion";
+import { SfxCues } from "@/remotion/primitives/sfx-cues";
+import { createBeatGrid } from "@/remotion/lib/beat-grid";
+
+const grid = createBeatGrid({ bpm: 120, fps: 30 });
+
+<SfxCues
+  volume={0.5}
+  cues={[
+    { src: staticFile("sfx/whoosh.wav"), at: grid.at(4) },
+    { src: staticFile("sfx/mouse-click.wav"), at: grid.at(6, 2), volume: 0.7 },
+  ]}
+/>`,
+    note: "Renders no pixels: one @remotion/media <Audio> per cue, placed with from, so each sound is its own clip in the Studio timeline. Copy sound files into public/ and use staticFile() so renders never fetch remote audio; remote URLs must be CORS-enabled. Installs @remotion/media.",
+    props: [
+      { name: "cues", type: "SfxCue[]", required: true, description: "{ src, at, volume?, durationInFrames?, playbackRate?, name? }. at is the start frame; use beat-grid's grid.at(bar, beat) to cue on the music." },
+      { name: "volume", type: "number", default: "1", description: "Track volume multiplied into every cue, so effects sit under the music." },
+      { name: "muted", type: "boolean", default: "false", description: "Silence every cue without removing it." },
+      { name: "premountFor", type: "number", default: "15", description: "Frames each cue mounts early so it has buffered by its first frame." },
+    ],
+  },
 };
 
 export function getComponentReference(name: string): ComponentReference | undefined {
