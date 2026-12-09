@@ -2,36 +2,37 @@
 
 > Official: [https://www.remotion.dev/docs/use-current-frame](https://www.remotion.dev/docs/use-current-frame)
 > Source MDX: [https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/use-current-frame.mdx](https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/use-current-frame.mdx)
-> Mirrored: 2026-08-04
+> Mirrored: 2026-12-09
 
-With this hook, you can retrieve the current frame of the video. Frames are 0-indexed, meaning the first frame is `0`, the last frame is the duration of the composition in frames minus one. To learn more about how Remotion works with time, read the page about [the fundamentals](/docs/the-fundamentals).
+With this hook, you can retrieve the current frame of the video. Frames are 0-indexed, meaning the first frame is `0`, the last frame is the duration of the composition in frames minus one. To learn more about how Remotion works with time, read the page about [the core idea](/docs/idea).
 
 If the component you are writing is inside a component with a [`from`](/docs/sequence#from) prop, `useCurrentFrame()` will return the frame relative to when the parent starts.
 
-Say the timeline marker is positioned at frame 25. In the example below, `useCurrentFrame()` will return `25`, except within the `Subtitle` component, where it will return `15` because it is inside an [``](/docs/absolute-fill) that starts at frame 10.
+Say the timeline marker is positioned at frame 25. In the example below, `useCurrentFrame()` will return `25`, except within the `Subtitle` component, where it will return `15` because it is inside an [`<AbsoluteFill>`](/docs/absolute-fill) that starts at frame 10.
 
 ```tsx twoslash
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Title = () => {
   const frame = useCurrentFrame(); // 25
-  return {frame};
+  return <div>{frame}</div>;
 };
 
 const Subtitle = () => {
   const frame = useCurrentFrame(); // 15
-  return {frame};
+  return <div>{frame}</div>;
 };
 
 const MyVideo = () => {
   const frame = useCurrentFrame(); // 25
 
   return (
-    
-      
-      
-        
-      
-    
+    <div>
+      <Title />
+      <AbsoluteFill from={10}>
+        <Subtitle />
+      </AbsoluteFill>
+    </div>
   );
 };
 ```
@@ -43,10 +44,10 @@ Using timing props, you can compose multiple elements together and time-shift th
 In rare circumstances, you want access to the absolute frame of the timeline inside a timed component. Call `useCurrentFrame()` in the top-level component and pass it down as a prop.
 
 ```tsx twoslash
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
-// ---cut---
 
-const Subtitle: React.FC = ({absoluteFrame}) => {
+const Subtitle: React.FC<{absoluteFrame: number}> = ({absoluteFrame}) => {
   console.log(useCurrentFrame()); // 15
   console.log(absoluteFrame); // 25
 
@@ -57,9 +58,9 @@ const MyVideo = () => {
   const frame = useCurrentFrame(); // 25
 
   return (
-    
-      
-    
+    <AbsoluteFill from={10}>
+      <Subtitle absoluteFrame={frame} />
+    </AbsoluteFill>
   );
 };
 ```
@@ -71,5 +72,5 @@ const MyVideo = () => {
 ## See also
 
 - [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/core/src/use-current-frame.ts)
-- [useVideoConfig()](/docs/use-video-config)
-- [``](/docs/sequence)
+- [`useVideoConfig()`](/docs/use-video-config)
+- [`<Sequence />`](/docs/sequence)

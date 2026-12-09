@@ -2,7 +2,10 @@
 
 > Official: [https://www.remotion.dev/docs/series](https://www.remotion.dev/docs/series)
 > Source MDX: [https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/series.mdx](https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/series.mdx)
-> Mirrored: 2026-08-04
+> Mirrored: 2026-12-09
+
+# &lt;Series&gt;
+
 
 Using this component, you can easily stitch together scenes that should play sequentially after another.
 
@@ -11,27 +14,27 @@ Using this component, you can easily stitch together scenes that should play seq
 ### Code
 
 ```twoslash include example
-const Square: React.FC = () => 
+const Square: React.FC<{color: string}> = () => <div></div>
 // - Square
 ```
 
 ```tsx twoslash title="src/Example.tsx"
 // @include: example-Square
-// ---cut---
+import {Series} from 'remotion';
 
 export const Example: React.FC = () => {
   return (
-    
-      
-        
-      
-      
-        
-      
-      
-        
-      
-    
+    <Series>
+      <Series.Sequence durationInFrames={40}>
+        <Square color={'#3498db'} />
+      </Series.Sequence>
+      <Series.Sequence durationInFrames={20}>
+        <Square color={'#5ff332'} />
+      </Series.Sequence>
+      <Series.Sequence durationInFrames={70}>
+        <Square color={'#fdc321'} />
+      </Series.Sequence>
+    </Series>
   );
 };
 ```
@@ -40,25 +43,27 @@ export const Example: React.FC = () => {
 
 
 
-## `` props
+## `<Series>` props
 
-Since , `` is a [``](/docs/sequence) under the hood and accepts all of its props, with `layout` defaulting to `"none"`.
+Since v4.0.443, `<Series>` is a [`<Sequence>`](/docs/sequence) under the hood and accepts all of its props, with `layout` defaulting to `"none"`.
 
-Apart from the props listed below, all props from [``](/docs/sequence) are accepted.
+Apart from the props listed below, all props from [`<Sequence>`](/docs/sequence) are accepted.
 
 ### `layout?`
 
-Either `"absolute-fill"` or `"none"` _(default)_. If set to `"absolute-fill"`, the series is wrapped in an [``](/docs/absolute-fill) container.
+Either `"absolute-fill"` or `"none"` _(default)_. If set to `"absolute-fill"`, the series is wrapped in an [`<AbsoluteFill>`](/docs/absolute-fill) container.
 
-## `` props
+## `<Series.Sequence>` props
 
-A `` component accepts the following props:
+A `<Series.Sequence />` component accepts the following props:
 
-### `durationInFrames?`
+### `durationInFrames`
 
-For how many frames the sequence should be displayed. Children are unmounted if they are not within the time range of display.
+For how many frames of the child timeline the sequence should be displayed. Children are unmounted if they are not within the time range of display. The next sequence starts after `durationInFrames / playbackRate` frames.
 
-Only the last `` instance is allowed to have `Infinity` as a duration, all previous one must have a positive integer.
+To loop within a series scene, put a looping `<Sequence>` inside `<Series.Sequence>`.
+
+Only the last `<Series.Sequence />` instance is allowed to have `Infinity` as a duration, all previous one must have a positive integer.
 
 ### `offset?`
 
@@ -71,11 +76,17 @@ The offset does not apply to sequences that come before, but the sequences that 
 
 ### `trimBefore?`
 
-Trims frames from the beginning without changing where the sequence starts. See [`trimBefore`](/docs/sequence#trimbefore) on [``](/docs/sequence).
+Trims frames from the beginning without changing where the sequence starts. See [`trimBefore`](/docs/sequence#trimbefore) on [`<Sequence>`](/docs/sequence).
+
+### `playbackRate?`
+
+Changes the speed of the children. Defaults to `1` and must remain constant across frames. The next sequence starts after `durationInFrames / playbackRate` frames. See [`playbackRate`](/docs/sequence#playbackrate) on [`<Sequence>`](/docs/sequence).
+
+Setting `playbackRate` on `<Series>` speeds up the whole series, including transitions between its sequences.
 
 ### `freeze?`
 
-Freezes the children of the sequence at the specified frame. See [`freeze`](/docs/sequence#freeze) on [``](/docs/sequence).
+Freezes the children of the sequence at the specified frame. See [`freeze`](/docs/sequence#freeze) on [`<Sequence>`](/docs/sequence).
 
 ### `layout?`
 
@@ -96,32 +107,35 @@ Whether this sequence should be shown in the timeline in the Studio. See [`showI
 ### `premountFor?`
 
 [Premount](/docs/player/premounting) the sequence for a set number of frames.
-From [v5.0](/docs/5-0-migration), the default value changes from `0` to `fps` (1 second).
+The [Studio default](/docs/player/premounting#default-premounting-in-studio) is `2` seconds starting in v4.0.535. The general default, used by the [Player](/docs/player/premounting#default-premounting-in-the-player), is `0` seconds in v4 and `2` seconds in [v5](/docs/5-0-migration#default-premount-duration-is-now-2-seconds). Seconds are converted to frames. An explicit `premountFor` takes precedence.
 
 ### `ref?`
 
-You can add a [React ref](https://react.dev/learn/manipulating-the-dom-with-refs) to a ``. If you use TypeScript, you need to type it with `HTMLDivElement`:
+You can add a [React ref](https://react.dev/learn/manipulating-the-dom-with-refs) to a `<Series.Sequence>`. If you use TypeScript, you need to type it with `HTMLDivElement`:
 
 ```tsx twoslash title="src/Example.tsx"
-const Square: React.FC = () => null;
-// ---cut---
+const Square: React.FC<{
+  color: string;
+}> = () => null;
+import React, {useRef} from 'react';
+import {Series} from 'remotion';
 
 export const Example: React.FC = () => {
-  const first = useRef(null);
-  const second = useRef(null);
+  const first = useRef<HTMLDivElement>(null);
+  const second = useRef<HTMLDivElement>(null);
 
   return (
-    
-      
-        
-      
-      
-        
-      
-      
-        
-      
-    
+    <Series>
+      <Series.Sequence durationInFrames={40} ref={first}>
+        <Square color={'#3498db'} />
+      </Series.Sequence>
+      <Series.Sequence durationInFrames={20} ref={second}>
+        <Square color={'#5ff332'} />
+      </Series.Sequence>
+      <Series.Sequence durationInFrames={70}>
+        <Square color={'#fdc321'} />
+      </Series.Sequence>
+    </Series>
   );
 };
 ```
@@ -133,4 +147,4 @@ export const Example: React.FC = () => {
 ## See also
 
 - [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/core/src/series/index.tsx)
-- [``](/docs/sequence)
+- [`<Sequence />`](/docs/sequence)

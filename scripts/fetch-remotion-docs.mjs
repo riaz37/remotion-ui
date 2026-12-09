@@ -29,19 +29,44 @@ const PAGES = [
   { slug: "layout-utils", mdx: "layout-utils/index.mdx" },
   { slug: "media-utils", mdx: "media-utils/index.mdx" },
   { slug: "paths", mdx: "paths/index.mdx" },
+  { slug: "paths/interpolate-paths", mdx: "paths/interpolate-paths.mdx" },
+  { slug: "loop", mdx: "loop.mdx" },
+  { slug: "player/premounting", mdx: "player/premounting.mdx" },
+  { slug: "motion-blur", mdx: "motion-blur/index.mdx" },
+  { slug: "motion-blur/common-mistake", mdx: "motion-blur/common-mistake.mdx" },
+  { slug: "motion-blur/html-in-canvas-motion-blur", mdx: "motion-blur/html-in-canvas-motion-blur.mdx" },
+  { slug: "effects", mdx: "effects/index.mdx" },
+  { slug: "html-in-canvas-guide", mdx: "html-in-canvas-guide.mdx" },
+  { slug: "html-in-canvas-bugs", mdx: "html-in-canvas-bugs.mdx" },
+  { slug: "options/allow-html-in-canvas", mdx: "options/allow-html-in-canvas.mdx" },
+  { slug: "media", mdx: "media/index.mdx" },
+  { slug: "media/audio", mdx: "media/audio.mdx" },
+  { slug: "audio/sfx", mdx: "audio/sfx.mdx" },
 ];
 
 function stripMdxFrontmatter(text) {
   return text.replace(/^---[\s\S]*?---\n/, "");
 }
 
+/** Replace fenced and inline code with placeholders so prose-only rewrites leave code intact. */
+function protectCode(text) {
+  const saved = [];
+  const stash = (m) => `\u0000${saved.push(m) - 1}\u0000`;
+  const masked = text.replace(/```[\s\S]*?```/g, stash).replace(/`[^`\n]+`/g, stash);
+  const restore = (out) => out.replace(/\u0000(\d+)\u0000/g, (_, i) => saved[Number(i)]);
+  return { masked, restore };
+}
+
 function mdxToMarkdown(text) {
-  return stripMdxFrontmatter(text)
-    .replace(/import\s+[\s\S]*?from\s+['"][^'"]+['"];?\n/g, "")
+  const { masked, restore } = protectCode(stripMdxFrontmatter(text));
+  const prose = masked
+    .replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];?\n/gm, "")
     .replace(/<(?:Note|Info|Warning|Tip)[^>]*>([\s\S]*?)<\/(?:Note|Info|Warning|Tip)>/gi, "\n> $1\n")
     .replace(/<Tab[^>]*>([\s\S]*?)<\/Tab>/gi, "$1\n")
     .replace(/<Tabs[^>]*>([\s\S]*?)<\/Tabs>/gi, "$1\n")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<[^>]+>/g, "");
+  return restore(prose)
+    .replace(/^\/\/ ---cut---\n/gm, "")
     .trim();
 }
 

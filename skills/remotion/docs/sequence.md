@@ -2,258 +2,247 @@
 
 > Official: [https://www.remotion.dev/docs/sequence](https://www.remotion.dev/docs/sequence)
 > Source MDX: [https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/sequence.mdx](https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/sequence.mdx)
-> Mirrored: 2026-08-04
+> Mirrored: 2026-12-09
 
-```twoslash include example
-const BlueSquare: React.FC = () => 
-// - BlueSquare
-```
+`<Sequence>` is the base component for placing content on the timeline.  
+It provides timing props such as `from`, `durationInFrames` and `trimBefore`.
 
-By using a sequence, you can time-shift the display of your components or parts of your animation in the video.
+These components use the same timing props:
 
-```tsx twoslash title="MyTrailer.tsx"
+- [`<Track>`](/docs/track).
+- [`Interactive` elements](/docs/interactive), such as `<Interactive.Div>`, and [`<AbsoluteFill>`](/docs/absolute-fill).
+- [`<Img>`](/docs/img), [`<CanvasImage>`](/docs/canvasimage), [`<AnimatedImage>`](/docs/animatedimage), [`<Solid>`](/docs/solid) and [`<HtmlInCanvas>`](/docs/remotion/html-in-canvas).
+- [`<HtmlInCanvasMotionBlur>`](/docs/motion-blur/html-in-canvas-motion-blur) from `@remotion/motion-blur`.
+- [`<Gif>`](/docs/gif/gif), [`<Lottie>`](/docs/lottie), [`<ThreeCanvas>`](/docs/three-canvas) and [`<RemotionRiveCanvas>`](/docs/rive/remotionrivecanvas).
+- [`@remotion/shapes`](/docs/shapes), [`@remotion/rough-notation`](/docs/rough-notation/api) and [`<MacOSCursor>`](/docs/mac-cursors/mac-os-cursor).
+- [`<Audio>`](/docs/media/audio) and [`<Video>`](/docs/media/video) from `@remotion/media`.
+- Custom components built with [`Interactive.create()`](/docs/interactive-create) that expose these props.
 
-export const Intro = () => <>;
-export const Clip = () => <>;
-export const Outro = () => <>;
+See [Timing and trimming](/docs/timing) for examples of using these props directly on components.
 
-// ---cut---
+## Make a component inherit from Sequence
 
-const MyTrailer = () => {
+Wrap a custom component with [`Interactive.create()`](/docs/interactive-create) to give it the timing props listed below.  
+You can then set those props directly on the component, and Studio shows it as a single timeline layer.  
+See the linked API page for an example.
+
+## Using `<Sequence>` directly
+
+It is not recommended anymore to use `<Sequence>` directly, but it is possible.  
+You will see this often in legacy Remotion code.
+
+```tsx twoslash title="SequenceExample.tsx"
+import {Sequence} from 'remotion';
+
+const SequenceExample = () => {
   return (
     <>
-      
-        
-      
-      
-        
-      
-      
-        
-      
-    
+      <Sequence durationInFrames={30}>
+        <div>Intro</div>
+      </Sequence>
+      <Sequence from={30} durationInFrames={30}>
+        <div>Clip</div>
+      </Sequence>
+      <Sequence from={60}>
+        <div>Outro</div>
+      </Sequence>
+    </>
   );
 };
 ```
 
-- `` will show from frame 0–29.
-- `` will show from frame 30 until frame 59.
-- `` will show from frame 60 until the end of the composition.
+- Intro shows from frame 0–29.
+- Clip shows from frame 30 through frame 59.
+- Outro shows from frame 60 until the end of the composition.
 
-All children of a `` that call [`useCurrentFrame()`](/docs/use-current-frame) will receive a value that is shifted by [`from`](#from).
+All children of a `<Sequence>` that call [`useCurrentFrame()`](/docs/use-current-frame) will receive a value that is shifted by [`from`](#from).
 
 ```tsx twoslash title="MyTrailer.tsx"
+import {Sequence, useCurrentFrame} from 'remotion';
 
-const Intro = () => {useCurrentFrame()};
+const Intro = () => <div>{useCurrentFrame()}</div>;
 
 const MyTrailer = () => {
   return (
     <>
-      
-      
-        
-      
-    
+      <Intro />
+      <Sequence from={30}>
+        <Intro />
+      </Sequence>
+    </>
   );
 };
 ```
 
-- At frame `0`, this would render `0`.
-- At frame `30`, this would render `300`.
+- At frame `0`, this would render `<div>0</div>`.
+- At frame `30`, this would render `<div>30</div><div>0</div>`.
 
-Using the [`durationInFrames`](#durationinframes) prop, you can define for how long the children of a `` should be mounted.
+Using the [`durationInFrames`](#durationinframes) prop, you can define for how long the children of a `<Sequence>` should be mounted.
 
-By default, the children of a `` are wrapped in an [``](/docs/absolute-fill) component. If you don't want this behavior, add [`layout="none"`](#layout) as a prop.
+By default, the children of a `<Sequence>` are wrapped in an [`<AbsoluteFill>`](/docs/absolute-fill) component.  
+If you don't want this behavior, add [`layout="none"`](#layout) as a prop.
 
 ## Cascading
 
 You can nest sequences within each other and they will cascade.  
 For example, a sequence that starts at frame 60 which is inside a sequence that starts at frame 30 will have it's children start at frame 90.
 
-## Examples
-
-All the examples below are based on the following animation of a blue square:
-
-
-
-
-
-```tsx twoslash title="MyVideo.tsx"
-// @include: example-BlueSquare
-// ---cut---
-const MyVideo = () => {
-  return ;
-};
-```
-
-### Delay
-
-If you would like to delay the content by say 30 frames, you can wrap it in  ``.
-
-
-
-
-```tsx twoslash title="delay.tsx"
-// @include: example-BlueSquare
-// ---cut---
-const MyVideo = () => {
-  return (
-    
-      
-    
-  );
-};
-```
-
-### Trim end
-
-Wrap your component in a `` with a finite `durationInFrames` prop to make it unmount after the duration has passed.
-
-
-
-
-```tsx twoslash title="trim-end.tsx"
-// @include: example-BlueSquare
-// ---cut---
-const ClipExample: React.FC = () => {
-  return (
-    
-      
-    
-  );
-};
-```
-
-### Trim start
-
-Pass `trimBefore` to trim the beginning of the content.
-The animation has already progressed by 15 frames when the content appears.
-
-
-
-
-```tsx title="trim-start.tsx"
-const TrimStartExample: React.FC = () => {
-  return (
-    
-      
-    
-  );
-};
-```
-
-### Trim and delay
-
-Wrap the content in two ``'s.  
-To the inner one, pass a negative start value `from={-15}` to trim away the first 15 frames of the content.  
-To the outer one we pass a positive value `from={30}` to then shift it forwards by 30 frames.
-
-
-
-
-```tsx twoslash title="trim-and-delay.tsx"
-// @include: example-BlueSquare
-// ---cut---
-const TrimAndDelayExample: React.FC = () => {
-  return (
-    
-      
-        
-      
-    
-  );
-};
-```
-
-## Play Sequences sequentially
-
-See the [``](/docs/series) helper component, which helps you calculate markup that makes sequences play after each other.
-
 ## Props
 
-The Sequence component is a high order component and accepts, besides children, the following props:
+`<Sequence>` accepts children and the following props.  
+Custom components built with [`Interactive.create()`](/docs/interactive-create) also receive timing props.
 
 ### `from?`
 
-(optional from v3.2.36, _required_ in previous versions)
-
-At which frame it's children should assume the video starts. When the sequence is at `frame`, it's children are at frame `0`.
-From v3.2.36 onwards, this prop will be optional; by default, it will be 0.
+At which frame it's children should assume the video starts.  
+When the sequence is at `frame`, it's children are at frame `0`.  
+Optional since v3.2.36. Previously required. By default, it is 0.
 
 ### `durationInFrames?`
 
-For how many frames the sequence should be displayed. Children are unmounted if they are not within the time range of display. By default it will be `Infinity` to avoid limit the duration of the sequence.
+For how many frames of the child timeline the sequence should be displayed, starting at [`trimBefore`](#trimbefore).  
+By default it will be `Infinity` to avoid limiting the duration of the sequence.
+
+The sequence occupies `durationInFrames / playbackRate` frames in its parent.  
+When `loop` is enabled, `durationInFrames` is the loop length and the sequence repeats until its parent ends.
 
 ### `trimBefore?`
 
-Trims the beginning of the child timeline by the specified number of frames.
+Trims the beginning of the child timeline by the specified number of frames.  
 Default: `0`.
 
 The sequence still starts at [`from`](#from), but children using [`useCurrentFrame()`](/docs/use-current-frame) receive a frame that is advanced by `trimBefore`.
 
 ```tsx twoslash title="MyVideo.tsx"
+import {Sequence, useCurrentFrame} from 'remotion';
 
-const Child = () => {useCurrentFrame()};
+const Child = () => <div>{useCurrentFrame()}</div>;
 
-// ---cut---
 export const MyVideo = () => {
   return (
-    
-      
-    
+    <Sequence from={30} trimBefore={15}>
+      <Child />
+    </Sequence>
   );
 };
 ```
 
 In the example above, `Child` mounts at composition frame `30` and receives frame `15`.
 
-### `freeze?`
+### `loop?`
 
-Freezes the children of the sequence at the specified frame.
-Pass `null` or omit the prop to keep the sequence unfrozen.
+Repeats the child range selected by [`trimBefore`](#trimbefore) and [`durationInFrames`](#durationinframes) until the parent ends.  
+Default: `false`.
+
+Requires a finite `durationInFrames`, because a sequence has no intrinsic duration.  
+Each cycle lasts `durationInFrames / playbackRate` frames in the parent timeline.  
+Wrap it in an outer `<Sequence>` to set a finite total duration.
 
 ```tsx twoslash title="MyVideo.tsx"
+import {Sequence, useCurrentFrame} from 'remotion';
 
-const Child = () => {useCurrentFrame()};
-
-// ---cut---
+const Child = () => <div>{useCurrentFrame()}</div>;
 
 export const MyVideo = () => {
   return (
-    
-      
-    
+    <Sequence durationInFrames={90}>
+      <Sequence trimBefore={30} playbackRate={2} durationInFrames={30} loop>
+        <Child />
+      </Sequence>
+    </Sequence>
   );
 };
 ```
 
-This is equivalent to wrapping the children in [``](/docs/freeze), but without remounting the sequence.
+In the example above, `Child` receives frames `30` through `59` in a cycle of `15` composition frames, repeated six times.
+
+[`Loop.useLoop()`](/docs/loop#useloop) returns the current iteration inside a looping sequence.  
+To repeat a duration measured in the parent timeline, use [`<Loop>`](/docs/loop).
+
+### `playbackRate?`
+
+Changes the speed of the children, including their animations and media.  
+Default: `1`.  
+Use `2` for double speed or `0.5` for half speed.  
+The value must be positive and finite, and must remain constant across frames.
+
+`durationInFrames` and `trimBefore` are measured in the child timeline, so changing `playbackRate` changes the mounted duration.
+
+```tsx twoslash title="MyVideo.tsx"
+import {Sequence, useCurrentFrame} from 'remotion';
+
+const Child = () => <div>{useCurrentFrame()}</div>;
+
+export const MyVideo = () => (
+  <Sequence from={30} durationInFrames={60} trimBefore={10} playbackRate={2}>
+    <Child />
+  </Sequence>
+);
+```
+
+At composition frame `30`, `Child` receives frame `10`.  
+At frame `40`, it receives frame `30`: `(40 - 30) * 2 + 10`.  
+The sequence remains visible through composition frame `59`.
+
+Nested playback rates multiply.  
+A sequence with `playbackRate={2}` inside one with `playbackRate={0.5}` plays at the original speed.  
+A media component's own `playbackRate` also multiplies with its parent sequences' rates.
+
+The rate applies to [`useCurrentFrame()`](/docs/use-current-frame) called inside descendant components.  
+Animations calculated in the parent and passed as the sequence's `style` or as child props keep the parent's clock.
+
+See [Order of operations](/docs/timing#order-of-operations) for how the timing props combine.
+
+### `freeze?`
+
+Freezes the children of the sequence at the specified frame.  
+Pass `null` or omit the prop to keep the sequence unfrozen.
+
+```tsx twoslash title="MyVideo.tsx"
+import {Sequence, useCurrentFrame} from 'remotion';
+
+const Child = () => <div>{useCurrentFrame()}</div>;
+
+
+export const MyVideo = () => {
+  return (
+    <Sequence freeze={20}>
+      <Child />
+    </Sequence>
+  );
+};
+```
+
+This is equivalent to wrapping the children in [`<Freeze frame={20}>`](/docs/freeze), but without remounting the sequence.
 
 ### `height?`
 
-Gives the sequence a specific `style={{height: height}}` style and overrides `height` that is returned by the [`useVideoConfig()`](/docs/use-video-config) hook in child components. Useful for including a component that was designed for a specific height.
+Gives the sequence a specific `style={{height: height}}` style and overrides `height` that is returned by the [`useVideoConfig()`](/docs/use-video-config) hook in child components.  
+Useful for including a component that was designed for a specific height.
 
 ### `width?`
 
-Gives the sequence a specific `style={{width: width}}` style and overrides `width` that is returned by the [`useVideoConfig()`](/docs/use-video-config) hook in child components. Useful for including a component that was designed for a specific width.
+Gives the sequence a specific `style={{width: width}}` style and overrides `width` that is returned by the [`useVideoConfig()`](/docs/use-video-config) hook in child components.  
+Useful for including a component that was designed for a specific width.
 
 ### `name?`
 
-You can give your sequence a name and it will be shown as the label of the sequence in the timeline of the Remotion Studio. This property is purely for helping you keep track of sequences in the timeline.
-
-### `controls?`
-
-The control state created by [`Interactive.withSchema()`](/docs/interactive-with-schema).
-
-When [making a custom component interactive](/docs/studio/make-component-interactive), forward `controls` unchanged from the inner component to the `` that represents it in the timeline. Do not create this object manually.
+You can give your sequence a name and it will be shown as the label of the sequence in the timeline of the Remotion Studio.  
+This property is purely for helping you keep track of sequences in the timeline.
 
 ### `layout?`
 
-Either `"absolute-fill"` _(default)_ or `"none"`. By default, your sequences will be absolutely positioned, so they will overlay each other. If you would like to opt out of it and handle layouting yourself, pass `layout="none"`. Available since v1.4.
+Either `"absolute-fill"` _(default)_ or `"none"`.  
+By default, your sequences will be absolutely positioned, so they will overlay each other.  
+If you would like to opt out of it and handle layouting yourself, pass `layout="none"`.  
+Available since v1.4.
+
+Remotion Studio discovers selection outlines automatically. By default, it outlines the wrapper created by `<Sequence>`. With `layout="none"`, it outlines the rendered element or the bounds of multiple rendered roots.
 
 ### `cropLeft?`
 
-Crops the Sequence from the left edge without changing its size or transform origin. The value is a ratio between `0` and `1`: `0` does not crop the edge, while `1` crops the full width.
+Crops the Sequence from the left edge without changing its size or transform origin.  
+The value is a ratio between `0` and `1`: `0` does not crop the edge, while `1` crops the full width.
 
 ### `cropRight?`
 
@@ -274,56 +263,70 @@ If `cropTop` and `cropBottom` overlap, both edges meet in the center.
 All four crop props are only supported with `layout="absolute-fill"` and can be animated:
 
 :::note
-If inline [`border-radius`](https://developer.mozilla.org/en-US/docs/Web/CSS/border-radius) styles are set using `style.borderRadius` or its four corner longhands, the cropped rectangle uses the same corner radii. Border radii applied through a CSS class are not inherited by the crop.
+If inline [`border-radius`](https://developer.mozilla.org/en-US/docs/Web/CSS/border-radius) styles are set using `style.borderRadius` or its four corner longhands, the cropped rectangle uses the same corner radii.  
+Border radii applied through a CSS class are not inherited by the crop.
 :::
 
 ```tsx twoslash title="MyVideo.tsx"
+import {interpolate, Sequence, useCurrentFrame} from 'remotion';
 
 export const MyVideo = () => {
   const frame = useCurrentFrame();
-  const cropLeft = interpolate(frame, [0, 30], [0, 0.5], {
-    extrapolateRight: 'clamp',
-  });
 
   return (
-    
-      Revealed from the left
-    
+    <Sequence
+      cropLeft={interpolate(frame, [0, 30], [0, 0.5], {
+        extrapolateRight: 'clamp',
+      })}
+    >
+      <div>Revealed from the left</div>
+    </Sequence>
   );
 };
 ```
 
-### `outlineRef?`
+### `refForOutline?`
 
-A React ref pointing to the element that the Remotion Studio should use for drawing the selection outline in the preview.
-
-By default, the Studio outlines the wrapper created by ``. If you use `layout="none"`, no wrapper exists, so pass `outlineRef` to make the rendered element selectable in the preview.
+Pass a React ref attached to the element that Studio should measure for the selection outline. Omit this prop to use the default outline for the sequence's [layout](#layout).
 
 ```tsx twoslash title="MyVideo.tsx"
+import {useRef} from 'react';
+import {Sequence} from 'remotion';
 
 export const MyVideo = () => {
-  const outlineRef = useRef(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   return (
-    
-      Selectable in the Studio preview
-    
+    <Sequence layout="none" refForOutline={canvasRef}>
+      <div>
+        <canvas ref={canvasRef} width={420} height={112} />
+      </div>
+    </Sequence>
   );
 };
 ```
+
+### ~~`outlineRef?`~~
+
+:::info Deprecated
+This prop has no effect since v4.0.535. Remotion Studio discovers selection outlines automatically.
+Remove this prop.
+:::
 
 ### `style?`
 
-CSS styles to be applied to the container. If `layout` is set to `none`, there is no container and setting this style is not allowed.
+CSS styles to be applied to the container.  
+If `layout` is set to `none`, there is no container and setting this style is not allowed.
 
 ### `className?`
 
-A class name to be applied to the container. If `layout` is set to `none`, there is no container and setting this style is not allowed.
+A class name to be applied to the container.  
+If `layout` is set to `none`, there is no container and setting this style is not allowed.
 
 ### `premountFor?`
 
 [Premount](/docs/player/premounting) the sequence for a set number of frames.
-From [v5.0](/docs/5-0-migration), the default value changes from `0` to `fps` (1 second).
+The [Studio default](/docs/player/premounting#default-premounting-in-studio) is `2` seconds starting in v4.0.535. The general default, used by the [Player](/docs/player/premounting#default-premounting-in-the-player), is `0` seconds in v4 and `2` seconds in [v5](/docs/5-0-migration#default-premount-duration-is-now-2-seconds). Seconds are converted to frames. An explicit `premountFor` takes precedence.
 
 ### `postmountFor?`
 
@@ -335,10 +338,16 @@ Use this only if you expect the user to frequently seek backwards in the timelin
 CSS styles to be applied to the container while the sequence is premounted.  
 The `style` is still applied, but `styleWhilePremounted` can override properties.
 
+### `styleWhilePostmounted?`
+
+CSS styles to be applied to the container while the sequence is postmounted.  
+The `style` is still applied, but `styleWhilePostmounted` can override properties.  
+Defaults to no overrides.
+
 ### `showInTimeline?`
 
 If set to `false`, the track will not be shown in the Studio's timeline.  
-Child ``'s will show by default, unless `showInTimeline` is also set to false.  
+Child `<Sequence>`'s will show by default, unless `showInTimeline` is also set to false.  
 This behavior is stable as of v4.0.110, previously the behavior was different, but this prop not documented.
 
 ### `hidden?`
@@ -349,26 +358,29 @@ The eye icon in the Studio timeline toggles this prop and persists it to your so
 
 ## Adding a ref
 
-You can add a [React ref](https://react.dev/learn/manipulating-the-dom-with-refs) to an `` from version `v3.2.13` on. If you use TypeScript, you need to type it with `HTMLDivElement`:
+You can add a [React ref](https://react.dev/learn/manipulating-the-dom-with-refs) to a `<Sequence>` from v3.2.13 on, if the sequence does not use `layout="none"`.  
+If you use TypeScript, you need to type it with `HTMLDivElement`:
 
 ```tsx twoslash
+import {useRef} from 'react';
+import {Sequence} from 'remotion';
 
-const content = Hello, World;
-// ---cut---
+const content = <div>Hello, World</div>;
 const MyComp = () => {
-  const ref = useRef(null);
+  const ref = useRef<HTMLDivElement>(null);
   return (
-    
+    <Sequence from={10} ref={ref}>
       {content}
-    
+    </Sequence>
   );
 };
 ```
 
 ## Note for `@remotion/three`
 
-A `` by default will return a `` component which is not allowed inside a [``](/docs/three-canvas).  
-Avoid an error by passing `layout="none"` to ``. Example: ``.
+A `<Sequence>` by default will return a `<div>` component which is not allowed inside a [`<ThreeCanvas>`](/docs/three-canvas).  
+Avoid an error by passing `layout="none"` to `<Sequence>`.  
+Example: `<Sequence layout="none">`.
 
 ## Compatibility
 
@@ -377,6 +389,6 @@ Avoid an error by passing `layout="none"` to ``. Example: ``.
 ## See also
 
 - [Source code for this component](https://github.com/remotion-dev/remotion/blob/main/packages/core/src/Sequence.tsx)
-- [Reuse components using Sequences](/docs/reusability)
-- [``](/docs/composition)
-- [``](/docs/series)
+- [Composing components](/docs/composing)
+- [`<Composition />`](/docs/composition)
+- [`<Series />`](/docs/series)

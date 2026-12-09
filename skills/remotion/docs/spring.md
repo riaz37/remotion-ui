@@ -2,14 +2,14 @@
 
 > Official: [https://www.remotion.dev/docs/spring](https://www.remotion.dev/docs/spring)
 > Source MDX: [https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/spring.mdx](https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/spring.mdx)
-> Mirrored: 2026-08-04
+> Mirrored: 2026-12-09
 
 A physics-based animation primitive.
 
 Example usage:
 
 ```tsx twoslash title="spring-example.ts"
-// ---cut---
+import {spring, useCurrentFrame, useVideoConfig} from 'remotion';
 const frame = useCurrentFrame();
 const {fps} = useVideoConfig();
 
@@ -29,8 +29,6 @@ In the following example, the value controls the [`scale`](/docs/transforms#scal
 To disable the default bounce, increase the [`damping`](#damping) parameter.
 
 
-
-For a more advanced playground, visit [remotion.dev/timing-editor](https://www.remotion.dev/timing-editor).
 
 ## Parameters
 
@@ -86,14 +84,14 @@ Spring stiffness coefficient. Play with this one and it will affect how bouncy y
 
 _Default_: `false`
 
-Determines whether the animation can shoot over the `to` value. If set to true, if the animation goes over `to`, it will just return the value of `to`.
+Determines whether the animation can shoot over the `to` value. If set to true, if the animation goes over `to`, it returns the value of `to`.
 
 ### `durationInFrames?`
 
 Stretches the animation curve so it is exactly as long as you specify.
 
 ```tsx twoslash title="spring-example.ts"
-// ---cut---
+import {spring, useCurrentFrame, useVideoConfig} from 'remotion';
 const frame = useCurrentFrame();
 const {fps} = useVideoConfig();
 
@@ -113,7 +111,7 @@ See also: [Order of operations](#order-of-operations)
 
 How close the animation should be to the end in order to be considered finished for the calculation of the duration. Only has an effect if `durationInFrames` is also specified.
 
-For example, if a `durationRestThreshold` of `0.001` is given, and the durationOfFrames is `30`, it means that after 30 frames, the spring has reached 99.9% (`1 - 0.001 = 0.999`) of it's distance to the end value.
+For example, if a `durationRestThreshold` of `0.001` is given, and the `durationInFrames` is `30`, it means that after 30 frames, the spring has reached 99.9% (`1 - 0.001 = 0.999`) of it's distance to the end value.
 
 ### `delay?`
 
@@ -139,7 +137,6 @@ This function was taken from [Reanimated 2](https://github.com/software-mansion/
 
 ## See also
 
-- [Spring animation example](/docs/animating-properties#using-spring)
 - [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/core/src/spring/index.ts)
 - [`interpolate()`](/docs/interpolate)
 - [`measureSpring()`](/docs/measure-spring)
