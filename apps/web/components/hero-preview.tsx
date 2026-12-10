@@ -11,7 +11,6 @@ export function HeroPreview() {
   useEffect(() => {
     const player = playerRef.current;
     if (!player) return;
-    player.setVolume(0);
     const id = window.requestAnimationFrame(() => player.play());
     return () => window.cancelAnimationFrame(id);
   }, []);
