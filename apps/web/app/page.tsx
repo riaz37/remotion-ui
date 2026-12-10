@@ -7,7 +7,6 @@ import { ComponentContactSheet } from "@/components/landing/component-contact-sh
 import { StudioHero } from "@/components/landing/studio-hero";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteLogo } from "@/components/site-logo";
-import { memfindNavLink } from "@/components/memfind/memfind-nav-link";
 import { githubStarNavLink, xNavLink } from "@/lib/github-nav-link";
 import { navLinks, siteConfig } from "@/lib/site-config";
 
@@ -43,7 +42,6 @@ export default function HomePage() {
           url: link.url,
           active: link.active,
         })),
-        memfindNavLink,
         xNavLink,
         githubStarNavLink,
       ]}
