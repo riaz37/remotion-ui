@@ -13,8 +13,11 @@ const STORAGE_KEY = "remotionui:memfind-corner-promo";
 /** Long enough to not compete with the page's own first paint. */
 const ARM_DELAY_MS = 4_000;
 
-/** Docs readers are mid-task; don't interrupt them. */
-const SUPPRESSED_PREFIXES = ["/docs"];
+/**
+ * Docs readers are mid-task; don't interrupt them. /sponsor already has a
+ * Memfind card in "Other ways to support", so the popup would repeat it.
+ */
+const SUPPRESSED_PREFIXES = ["/docs", "/sponsor"];
 
 /** A persistent corner card (not an exit trap) with one outbound CTA. */
 export function MemfindCornerPromo() {
