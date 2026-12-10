@@ -34,7 +34,6 @@ export function SceneMonitorPreview({
   useEffect(() => {
     const player = playerRef.current;
     if (!player) return;
-    player.setVolume(0);
 
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
