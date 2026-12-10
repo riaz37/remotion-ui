@@ -1,16 +1,18 @@
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import type { Metadata } from "next";
 import { EarlyAccessForm } from "@/components/early-access/early-access-form";
-import { memfindNavLink } from "@/components/memfind/memfind-nav-link";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteLogo } from "@/components/site-logo";
+import { OtherSupport } from "@/components/sponsors/other-support";
+import { SponsorTiers } from "@/components/sponsors/sponsor-tiers";
+import { SponsorWall } from "@/components/sponsors/sponsor-wall";
 import { githubStarNavLink, xNavLink } from "@/lib/github-nav-link";
-import { SPONSOR_PRICE, getSponsorTraffic } from "@/lib/sponsor-traffic";
+import { getSponsorTraffic } from "@/lib/sponsor-traffic";
 import { navLinks, siteConfig } from "@/lib/site-config";
 
 const title = "Sponsor";
 const description =
-  "Sponsor RemotionUI: the homepage banner, a corner card, a nav link and a slot on every component page, seen by developers building videos with React and Remotion.";
+  "Sponsor RemotionUI from $10 a month: your name or logo on the site and in the README, or the one Featured slot on every component page.";
 
 export const metadata: Metadata = {
   title,
@@ -24,31 +26,6 @@ export const metadata: Metadata = {
   alternates: { canonical: `${siteConfig.url}/sponsor` },
 };
 
-const OFFER = [
-  {
-    title: "One slot, no rotation",
-    body: "Every ad spot on the site is yours: the homepage banner, the corner card, the nav link and every component page, plus the README. You are the only sponsor shown.",
-  },
-  {
-    title: "A focused audience",
-    body: "People reading install commands and prop tables for video components: React developers mid-build, not casual browsers.",
-  },
-  {
-    title: "Monthly, cancel anytime",
-    body: "Billed monthly by invoice. We send you the traffic numbers each month, and you can stop at the end of any month.",
-  },
-];
-
-const INCLUDED = [
-  "Homepage banner above the nav",
-  "Corner card with your icon, a line and a button",
-  "Link in the top nav on every page",
-  "Logo, one line and a link at the foot of every component page",
-  "Logo and link in the GitHub README",
-  "The only sponsor on the site while you hold the slot",
-  "Monthly traffic report",
-];
-
 export default function SponsorPage() {
   const traffic = getSponsorTraffic();
 
@@ -61,7 +38,6 @@ export default function SponsorPage() {
           url: link.url,
           active: link.active,
         })),
-        memfindNavLink,
         xNavLink,
         githubStarNavLink,
       ]}
@@ -96,65 +72,66 @@ export default function SponsorPage() {
         </div>
       </section>
 
-      <section className="border-b border-[var(--bay-border)] bg-[var(--bay-surface)]">
+      <section
+        id="tiers"
+        className="scroll-mt-20 border-b border-[var(--bay-border)] bg-[var(--bay-surface)]"
+      >
         <div className="mx-auto max-w-[1120px] px-6 py-[104px]">
-          <h2 className="text-display-lg">What a sponsor gets</h2>
-          <ul className="mt-10 grid gap-px overflow-hidden rounded-sm border border-[var(--bay-border)] bg-[var(--bay-border)] md:grid-cols-3">
-            {OFFER.map((item) => (
-              <li key={item.title} className="bg-[var(--bay-bg)] p-7">
-                <h3 className="font-[family-name:var(--font-display)] text-lg font-medium tracking-tight">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-[0.9375rem] leading-relaxed text-fd-muted-foreground">
-                  {item.body}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <h2 className="text-display-lg">Pick a tier</h2>
+          <p className="mt-4 max-w-[60ch] text-[0.9375rem] leading-relaxed text-fd-muted-foreground">
+            Monthly through Gumroad, cancel any month. Payments are not
+            refunded; your credit stays up until the month you paid for ends.
+            After you pay, reply to the receipt email with your name, logo and
+            link; credits go live within two days.
+          </p>
+          <div className="mt-10">
+            <SponsorTiers />
+          </div>
         </div>
       </section>
 
-      <section id="book" className="border-b border-[var(--bay-border)]">
+      <section id="other-ways" className="border-b border-[var(--bay-border)]">
+        <div className="mx-auto max-w-[1120px] px-6 py-[88px]">
+          <h2 className="text-mono-xs uppercase text-fd-muted-foreground">
+            Other ways to support
+          </h2>
+          <div className="mt-8">
+            <OtherSupport />
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="sponsors"
+        className="border-b border-[var(--bay-border)] bg-[var(--bay-surface)]"
+      >
+        <div className="mx-auto max-w-[1120px] px-6 py-[104px]">
+          <h2 className="text-display-lg text-center">Current sponsors</h2>
+          <div className="mt-10">
+            <SponsorWall />
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="invoice"
+        className="border-b border-[var(--bay-border)]"
+      >
         <div className="mx-auto grid max-w-[1120px] gap-12 px-6 py-[104px] md:grid-cols-2">
-          <div className="rounded-sm border border-[var(--bay-border-strong)] p-8">
-            <p className="text-mono-xs uppercase text-[var(--bay-phosphor)]">
-              The sponsor slot
-            </p>
-            <p className="mt-4 flex items-baseline gap-2">
-              <span className="text-display-xl">{SPONSOR_PRICE.amount}</span>
-              <span className="text-fd-muted-foreground">
-                / {SPONSOR_PRICE.period}
-              </span>
-            </p>
-            <ul className="mt-6 space-y-2 text-[0.9375rem] leading-relaxed">
-              {INCLUDED.map((line) => (
-                <li key={line} className="flex gap-2">
-                  <span aria-hidden className="text-[var(--bay-phosphor)]">
-                    +
-                  </span>
-                  {line}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-6 text-xs leading-relaxed text-fd-muted-foreground">
-              See it live: the Memfind ad (our own app) fills these spots until
-              a sponsor books them.
-            </p>
-          </div>
           <div>
-            <h2 className="text-display-lg">Book the slot</h2>
+            <h2 className="text-display-lg">Paying by invoice?</h2>
             <p className="mt-4 max-w-[46ch] text-[0.9375rem] leading-relaxed text-fd-muted-foreground">
-              Leave a work email. We&apos;ll reply within two days to confirm
-              the start date and send the first invoice. The slot goes to
-              whoever books first.
+              Companies that need an invoice instead of a card checkout, or
+              want to be next in line for the Featured slot: leave a work email
+              and we&apos;ll reply within two days.
             </p>
-            <EarlyAccessForm
-              source="sponsor-inquiry"
-              submitLabel="Book the slot"
-              successCopy="Thanks. We'll email you within two days to confirm."
-              className="mt-6 max-w-lg"
-            />
           </div>
+          <EarlyAccessForm
+            source="sponsor-inquiry"
+            submitLabel="Get in touch"
+            successCopy="Thanks. We'll email you within two days."
+            className="max-w-lg md:self-end"
+          />
         </div>
       </section>
 

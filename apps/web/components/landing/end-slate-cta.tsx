@@ -12,27 +12,27 @@ export function EndSlateCta() {
       <PerforationRule />
       <div className="mx-auto max-w-[680px] px-6 py-[136px] text-center">
         <Reveal>
-          <h2 className="text-display-lg">Own the source. Ship the clip.</h2>
+          <h2 className="text-display-lg">Launch videos, ready to render.</h2>
         </Reveal>
         <Reveal index={1}>
           <p className="mx-auto mt-4 max-w-md text-[0.9375rem] leading-relaxed text-fd-muted-foreground">
-            No runtime dependency. Files land in your project. Render when
-            ready.
+            RemotionUI Pro: full launch-film templates built from these
+            components. Join the waitlist for the early price.
           </p>
         </Reveal>
         <Reveal index={2}>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
-              href="/docs/installation"
+              href="/pro#waitlist"
               className="inline-flex items-center rounded-sm border border-[var(--bay-border-strong)] bg-[var(--bay-surface-raised)] px-4 py-2.5 text-sm font-medium text-fd-foreground transition-[border-color,transform] duration-200 hover:border-[var(--bay-phosphor)] active:translate-y-px"
             >
-              Get started
+              Join the Pro waitlist
             </Link>
             <Link
-              href="/docs/components"
+              href="/docs/installation"
               className="link-phosphor inline-flex items-center px-1 py-2.5 text-sm font-medium"
             >
-              Browse components
+              Or start free
             </Link>
           </div>
         </Reveal>

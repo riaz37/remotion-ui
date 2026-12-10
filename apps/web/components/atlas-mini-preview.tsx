@@ -336,7 +336,6 @@ function LivePreview({
   useEffect(() => {
     const player = playerRef.current;
     if (!live || !player) return;
-    player.setVolume(0);
     const id = window.requestAnimationFrame(() => player.play());
     return () => window.cancelAnimationFrame(id);
   }, [live]);

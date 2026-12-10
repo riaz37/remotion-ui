@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { memfindOffer } from "@/components/memfind/memfind-offer";
-import { SPONSOR_PRICE } from "@/lib/sponsor-traffic";
+import {
+  memfindOffer,
+  memfindRedeemUrl,
+} from "@/components/memfind/memfind-offer";
 
 const STORAGE_KEY = "remotionui:memfind-banner-2026-11";
 
@@ -30,13 +31,13 @@ export function MemfindBanner() {
   return (
     <div className="relative flex items-center justify-center gap-2 bg-fd-secondary px-10 py-2.5 text-center text-sm">
       <a
-        href={memfindOffer.redeemUrl}
+        href={memfindRedeemUrl("banner")}
         target="_blank"
         rel="noopener"
         className="group inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1"
       >
         <span className="text-mono-xs rounded-full border border-[var(--bay-phosphor)]/45 px-2 py-0.5 uppercase text-[var(--bay-phosphor)] transition-colors group-hover:border-[var(--bay-phosphor)]">
-          Ad
+          {memfindOffer.label}
         </span>
         <span>
           {memfindOffer.name}: search your phone in your own words.{" "}
@@ -47,12 +48,6 @@ export function MemfindBanner() {
           Redeem →
         </span>
       </a>
-      <Link
-        href="/sponsor"
-        className="hidden shrink-0 text-xs text-fd-muted-foreground underline decoration-fd-muted-foreground/40 underline-offset-4 transition-colors hover:text-fd-foreground md:inline"
-      >
-        Advertise here · {SPONSOR_PRICE.amount}/mo
-      </Link>
 
       <button
         type="button"
