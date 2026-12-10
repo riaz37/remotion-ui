@@ -3,11 +3,11 @@ import type { Metadata } from "next";
 import { EarlyAccessForm } from "@/components/early-access/early-access-form";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteLogo } from "@/components/site-logo";
+import { OtherSupport } from "@/components/sponsors/other-support";
 import { SponsorTiers } from "@/components/sponsors/sponsor-tiers";
 import { SponsorWall } from "@/components/sponsors/sponsor-wall";
 import { githubStarNavLink, xNavLink } from "@/lib/github-nav-link";
 import { getSponsorTraffic } from "@/lib/sponsor-traffic";
-import { SUPPORT_URL } from "@/lib/sponsors";
 import { navLinks, siteConfig } from "@/lib/site-config";
 
 const title = "Sponsor";
@@ -87,22 +87,26 @@ export default function SponsorPage() {
           <div className="mt-10">
             <SponsorTiers />
           </div>
-          <p className="mt-6 text-sm text-fd-muted-foreground">
-            Rather give once?{" "}
-            <a
-              href={SUPPORT_URL}
-              className="text-fd-foreground underline decoration-fd-muted-foreground/40 underline-offset-4 hover:decoration-[var(--bay-phosphor)]"
-            >
-              Pay what you want, from $1
-            </a>
-            .
-          </p>
         </div>
       </section>
 
-      <section id="sponsors" className="border-b border-[var(--bay-border)]">
+      <section id="other-ways" className="border-b border-[var(--bay-border)]">
+        <div className="mx-auto max-w-[1120px] px-6 py-[88px]">
+          <h2 className="text-mono-xs uppercase text-fd-muted-foreground">
+            Other ways to support
+          </h2>
+          <div className="mt-8">
+            <OtherSupport />
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="sponsors"
+        className="border-b border-[var(--bay-border)] bg-[var(--bay-surface)]"
+      >
         <div className="mx-auto max-w-[1120px] px-6 py-[104px]">
-          <h2 className="text-display-lg">Current sponsors</h2>
+          <h2 className="text-display-lg text-center">Current sponsors</h2>
           <div className="mt-10">
             <SponsorWall />
           </div>
@@ -111,7 +115,7 @@ export default function SponsorPage() {
 
       <section
         id="invoice"
-        className="border-b border-[var(--bay-border)] bg-[var(--bay-surface)]"
+        className="border-b border-[var(--bay-border)]"
       >
         <div className="mx-auto grid max-w-[1120px] gap-12 px-6 py-[104px] md:grid-cols-2">
           <div>

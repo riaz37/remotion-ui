@@ -3,6 +3,7 @@ import { SPONSOR_PRICE } from "./sponsor-traffic";
 import {
   SPONSOR_TIERS,
   SUPPORT_URL,
+  creditRoll,
   featuredSponsor,
   sponsorHref,
   sponsorsByTier,
@@ -83,5 +84,15 @@ describe("sponsorHref", () => {
   it("keeps query params the sponsor already uses", () => {
     const href = new URL(sponsorHref({ ...acme, url: "https://acme.dev/?ref=x" }, "home"));
     expect(href.searchParams.get("ref")).toBe("x");
+  });
+});
+
+describe("creditRoll", () => {
+  it("lists every tier highest first, empty ones included", () => {
+    expect(creditRoll([sue])).toEqual([
+      { tier: "featured", sponsors: [] },
+      { tier: "supporter", sponsors: [sue] },
+      { tier: "backer", sponsors: [] },
+    ]);
   });
 });
