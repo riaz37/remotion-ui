@@ -2,68 +2,74 @@
 
 > Official: [https://www.remotion.dev/docs/easing](https://www.remotion.dev/docs/easing)
 > Source MDX: [https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/easing.mdx](https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/easing.mdx)
-> Mirrored: 2026-08-04
+> Mirrored: 2026-12-09
 
 The `Easing` module implements common easing functions. You can use it with the [`interpolate()`](/docs/interpolate) API.
 
 You can find a visualization of some common easing functions at http://easings.net/
 
-### Predefined animations
+## Predefined animations
 
 The `Easing` module provides several predefined animations through the following methods:
 
-- [`back`](/docs/easing#back) provides a basic animation where the object goes slightly back before moving forward
-- [`bounce`](/docs/easing#bounce) provides a bouncing animation
-- [`ease`](/docs/easing#ease) provides a basic inertial animation
-- [`elastic`](/docs/easing#elastic) provides a basic spring interaction
-- [`spring`](/docs/easing#spring) provides a physics-based spring animation
+- [`back()`](/docs/easing#back) provides a basic animation where the object goes slightly back before moving forward
+- [`bounce()`](/docs/easing#bounce) provides a bouncing animation
+- [`ease()`](/docs/easing#ease) provides a basic inertial animation
+- [`elastic()`](/docs/easing#elastic) provides a basic spring interaction
+- [`spring()`](/docs/easing#spring) provides a physics-based spring animation
 
-### Standard functions
+## Standard functions
 
 Three standard easing functions are provided:
 
-- [`linear`](/docs/easing#linear)
-- [`quad`](/docs/easing#quad)
-- [`cubic`](/docs/easing#cubic)
+- [`linear()`](/docs/easing#linear)
+- [`quad()`](/docs/easing#quad)
+- [`cubic()`](/docs/easing#cubic)
 
-The [`poly`](/docs/easing#poly) function can be used to implement quartic, quintic, and other higher power functions.
+The [`poly()`](/docs/easing#poly) function can be used to implement quartic, quintic, and other higher power functions.
 
-### Additional functions
+## Additional functions
 
 Additional mathematical functions are provided by the following methods:
 
-- [`bezier`](/docs/easing#bezier) provides a cubic bezier curve
-- [`circle`](/docs/easing#circle) provides a circular function
-- [`sin`](/docs/easing#sin) provides a sinusoidal function
-- [`exp`](/docs/easing#exp) provides an exponential function
+- [`bezier()`](/docs/easing#bezier) provides a cubic bezier curve
+- [`circle()`](/docs/easing#circle) provides a circular function
+- [`sin()`](/docs/easing#sin) provides a sinusoidal function
+- [`exp()`](/docs/easing#exp) provides an exponential function
 
 The following helpers are used to modify other easing functions.
 
-- [`in`](/docs/easing#ineasing) runs an easing function forwards
-- [`inOut`](/docs/easing#inout) makes any easing function symmetrical
-- [`out`](/docs/easing#out) runs an easing function backwards
+- [`in()`](/docs/easing#ineasing) runs an easing function forwards
+- [`inOut()`](/docs/easing#inout) makes any easing function symmetrical
+- [`out()`](/docs/easing#out) runs an easing function backwards
 
 ## Example
 
-```tsx twoslash
-// ---cut---
+```tsx twoslash title="MyScene.tsx"
+import { Interactive, useCurrentFrame } from "remotion";
+import { Easing, interpolate } from "remotion";
 
-const MyVideo: React.FC = () => {
+export const MyScene: React.FC = () => {
   const frame = useCurrentFrame();
-  const interpolated = interpolate(frame, [0, 100], [0, 1], {
-    easing: Easing.bezier(0.8, 0.22, 0.96, 0.65),
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
   return (
-    
+    <Interactive.Div
+      name="Scaling background"
+      style={{
+        position: "absolute",
+        inset: 0,
+        scale: interpolate(frame, [0, 100], [0, 1], {
+          easing: Easing.bezier(0.8, 0.22, 0.96, 0.65),
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        }),
+        backgroundColor: "red",
+      }}
+    />
   );
 };
 ```
 
 ---
-
-# Reference
 
 ## Methods
 
@@ -207,7 +213,7 @@ Creates a spring easing function for [`interpolate()`](/docs/interpolate).
 The curve is normalized to the interpolation progress, so it does not take `frame`, `fps` or `durationInFrames`.
 
 ```tsx twoslash title="MyComponent.tsx"
-// ---cut---
+import {Easing, interpolate} from 'remotion';
 const scale = interpolate(30, [0, 60], [0, 1], {
   easing: Easing.spring({
     damping: 200,
@@ -250,7 +256,7 @@ Allows the spring to continue past the end of the interpolation segment. Default
 When enabled, `interpolate()` lets the spring tail continue after the segment end. In multi-keyframe interpolations, the previous spring tail can keep settling while the next segment already starts.
 
 ```tsx twoslash title="MyComponent.tsx"
-// ---cut---
+import {Easing, interpolate} from 'remotion';
 const translate = interpolate(
   45,
   [0, 30, 60],
@@ -280,7 +286,7 @@ const translate = interpolate(
 static back(s): (t) => number
 ```
 
-Use with `Animated.parallel()` to create a basic effect where the object animates back slightly as the animation starts.
+Provides a basic effect where the object animates back slightly as the animation starts.
 
 ---
 

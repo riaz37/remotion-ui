@@ -2,12 +2,12 @@
 
 > Official: [https://www.remotion.dev/docs/absolute-fill](https://www.remotion.dev/docs/absolute-fill)
 > Source MDX: [https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/absolute-fill.mdx](https://raw.githubusercontent.com/remotion-dev/remotion/main/packages/docs/docs/absolute-fill.mdx)
-> Mirrored: 2026-08-04
+> Mirrored: 2026-12-09
 
-A helper component - it is an absolutely positioned `` with the following styles:
+A helper component - it is an absolutely positioned `<div>` with the following styles:
 
 ```ts twoslash title="Styles of AbsoluteFill"
-// ---cut---
+import React from 'react';
 const style: React.CSSProperties = {
   position: 'absolute',
   top: 0,
@@ -24,17 +24,19 @@ const style: React.CSSProperties = {
 This component is useful for layering content on top of each other. For example, you can use it to create a full-screen video background:
 
 ```tsx twoslash title="Layer example"
+import {AbsoluteFill} from 'remotion';
+import {Video} from '@remotion/media';
 
 const MyComp = () => {
   return (
-    
-      
-        
-      
-      
-        This text is written on top!
-      
-    
+    <AbsoluteFill>
+      <AbsoluteFill>
+        <Video src="https://example.com/video.mp4" />
+      </AbsoluteFill>
+      <AbsoluteFill>
+        <h1>This text is written on top!</h1>
+      </AbsoluteFill>
+    </AbsoluteFill>
   );
 };
 ```
@@ -45,42 +47,40 @@ The layers that get rendered last appear on top - this is because of how HTML wo
 
 ### Inherited props
 
-`` inherits [`from`](/docs/sequence#from), [`durationInFrames`](/docs/sequence#durationinframes), [`trimBefore`](/docs/sequence#trimbefore), [`freeze`](/docs/sequence#freeze), [`hidden`](/docs/sequence#hidden), [`name`](/docs/sequence#name) and [`showInTimeline`](/docs/sequence#showintimeline) from [``](/docs/sequence).
+`<AbsoluteFill>` inherits [`from`](/docs/sequence#from), [`durationInFrames`](/docs/sequence#durationinframes), [`trimBefore`](/docs/sequence#trimbefore), [`playbackRate`](/docs/sequence#playbackrate), [`loop`](/docs/sequence#loop), [`freeze`](/docs/sequence#freeze), [`hidden`](/docs/sequence#hidden), [`name`](/docs/sequence#name) and [`showInTimeline`](/docs/sequence#showintimeline) from [`<Sequence>`](/docs/sequence).
 
-It is registered as a layer in the [Remotion Studio](/docs/studio) timeline.
-
-:::note
-You can still wrap `` in an outer [``](/docs/sequence). Timing [cascades](/docs/sequence#cascading) like nested sequences.
-:::
+From v4.0.528, it also inherits [`premountFor`](/docs/sequence#premountfor), [`postmountFor`](/docs/sequence#postmountfor), [`styleWhilePremounted`](/docs/sequence#stylewhilepremounted) and [`styleWhilePostmounted`](/docs/sequence#stylewhilepostmounted) from [`<Sequence>`](/docs/sequence).
 
 ```tsx twoslash title="Clip starting at frame 30, lasting 90 frames"
+import {AbsoluteFill} from 'remotion';
 
 export const MyComp: React.FC = () => {
   return (
-    
+    <AbsoluteFill name="Background" from={30} durationInFrames={90}>
       This layer is visible from frame 30 to 119.
-    
+    </AbsoluteFill>
   );
 };
 ```
 
 ### `ref?`
 
-You can add a [React ref](https://react.dev/learn/manipulating-the-dom-with-refs) to an `` from version `v3.2.13` on. If you use TypeScript, type it with `HTMLDivElement`:
+You can add a [React ref](https://react.dev/learn/manipulating-the-dom-with-refs) to an `<AbsoluteFill>` (from v3.2.13). If you use TypeScript, type it with `HTMLDivElement`:
 
 ```tsx twoslash title="MyComp.tsx"
+import {useRef} from 'react';
+import {AbsoluteFill} from 'remotion';
 
-const content = Hello, World;
-// ---cut---
+const content = <div>Hello, World</div>;
 const MyComp = () => {
-  const ref = useRef(null);
-  return {content};
+  const ref = useRef<HTMLDivElement>(null);
+  return <AbsoluteFill ref={ref}>{content}</AbsoluteFill>;
 };
 ```
 
 ### Other props
 
-All props of a regular `` element are forwarded, including `className`, `style` and event handlers.
+All props of a regular `<div>` element are forwarded, including `className`, `style` and event handlers.
 
 ## TailwindCSS class detection
 
@@ -89,7 +89,7 @@ This component has a `style` object, which has higher importance than `className
 In order to make this behave like you expect (row layout):
 
 ```tsx
-
+<AbsoluteFill className="flex flex-row" />
 ```
 
 We detect conflicting Tailwind classes and disable the corresponding inline styles if they are present from Remotion v4.0.249.  
