@@ -30,7 +30,6 @@ export function RemotionPreview({
     if (!player) return;
 
     // Browsers block unmuted autoplay: start muted, then play explicitly.
-    player.setVolume(0);
     const id = window.requestAnimationFrame(() => {
       player.play();
     });

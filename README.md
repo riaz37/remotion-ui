@@ -136,6 +136,14 @@ Component ideas, bug reports, and PRs are welcome — see [CONTRIBUTING.md](CONT
 
 Built by [@riaz37](https://github.com/riaz37). If RemotionUI saved you a render, a ⭐ is how other people find it.
 
+## Sponsors
+
+RemotionUI is free and MIT-licensed. Sponsors keep it that way and keep new components shipping.
+
+No sponsors yet. [Yours could be the first name here.](https://remotionui.com/sponsor)
+
+[Become a sponsor](https://remotionui.com/sponsor#tiers) from $10 a month, or [give once](https://remotionui.gumroad.com/l/support), pay what you want.
+
 ## License
 
 MIT

@@ -1,7 +1,6 @@
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import type { Metadata } from "next";
 import { EarlyAccessForm } from "@/components/early-access/early-access-form";
-import { memfindNavLink } from "@/components/memfind/memfind-nav-link";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteLogo } from "@/components/site-logo";
 import { githubStarNavLink, xNavLink } from "@/lib/github-nav-link";
@@ -24,7 +23,7 @@ export const metadata: Metadata = {
   alternates: { canonical: `${siteConfig.url}/pro` },
 };
 
-const DEMO_VIDEO = "/showcase/remotionui-launch.mp4";
+const DEMO_VIDEO = "/pro/remotionui-launch.mp4";
 
 const PILLARS = [
   {
@@ -64,7 +63,6 @@ export default function ProPage() {
           url: link.url,
           active: link.active,
         })),
-        memfindNavLink,
         xNavLink,
         githubStarNavLink,
       ]}

@@ -4,10 +4,10 @@ import { InstallStrip } from "@/components/landing/install-strip";
 import { EndSlateCta } from "@/components/landing/end-slate-cta";
 import { MemfindBanner } from "@/components/memfind/memfind-banner";
 import { ComponentContactSheet } from "@/components/landing/component-contact-sheet";
+import { SponsoredByRow } from "@/components/landing/sponsored-by-row";
 import { StudioHero } from "@/components/landing/studio-hero";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteLogo } from "@/components/site-logo";
-import { memfindNavLink } from "@/components/memfind/memfind-nav-link";
 import { githubStarNavLink, xNavLink } from "@/lib/github-nav-link";
 import { navLinks, siteConfig } from "@/lib/site-config";
 
@@ -43,7 +43,6 @@ export default function HomePage() {
           url: link.url,
           active: link.active,
         })),
-        memfindNavLink,
         xNavLink,
         githubStarNavLink,
       ]}
@@ -52,6 +51,7 @@ export default function HomePage() {
       <StudioHero />
       <ComponentContactSheet />
       <InstallStrip />
+      <SponsoredByRow />
       <EndSlateCta />
       <SiteFooter />
       </HomeLayout>

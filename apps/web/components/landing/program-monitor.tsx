@@ -132,7 +132,6 @@ export function ProgramMonitor({ children }: ProgramMonitorProps) {
     const player = playerRef.current;
     if (!player) return;
 
-    player.setVolume(0);
 
     // Reduced motion keeps the composition mounted and parked on OPEN_FRAME.
     const reduced = window.matchMedia(

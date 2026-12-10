@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { GitHubIcon, XIcon } from "@/components/brand-icons";
+import { memfindOffer } from "@/components/memfind/memfind-offer";
 import { siteConfig } from "@/lib/site-config";
 
 export function SiteFooter() {
@@ -33,6 +34,14 @@ export function SiteFooter() {
           <Link href="/sponsor" className="transition-colors hover:text-fd-foreground">
             Sponsor
           </Link>
+          <a
+            href={memfindOffer.siteUrl}
+            target="_blank"
+            rel="noopener"
+            className="transition-colors hover:text-fd-foreground"
+          >
+            {memfindOffer.name}
+          </a>
           <a
             href={siteConfig.githubUrl}
             target="_blank"
