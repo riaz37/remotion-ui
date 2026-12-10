@@ -1,7 +1,6 @@
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import type { Metadata } from "next";
 import { EarlyAccessForm } from "@/components/early-access/early-access-form";
-import { memfindNavLink } from "@/components/memfind/memfind-nav-link";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteLogo } from "@/components/site-logo";
 import { githubStarNavLink, xNavLink } from "@/lib/github-nav-link";
@@ -10,7 +9,7 @@ import { navLinks, siteConfig } from "@/lib/site-config";
 
 const title = "Sponsor";
 const description =
-  "Sponsor RemotionUI: the homepage banner, a corner card, a nav link and a slot on every component page, seen by developers building videos with React and Remotion.";
+  "Sponsor RemotionUI: your logo and link at the foot of every component page and in the README, seen by developers building videos with React and Remotion.";
 
 export const metadata: Metadata = {
   title,
@@ -27,7 +26,7 @@ export const metadata: Metadata = {
 const OFFER = [
   {
     title: "One slot, no rotation",
-    body: "Every ad spot on the site is yours: the homepage banner, the corner card, the nav link and every component page, plus the README. You are the only sponsor shown.",
+    body: "Your logo and link at the foot of every component page, the pages that carry most of the site's views, plus the README. You are the only sponsor shown.",
   },
   {
     title: "A focused audience",
@@ -40,9 +39,6 @@ const OFFER = [
 ];
 
 const INCLUDED = [
-  "Homepage banner above the nav",
-  "Corner card with your icon, a line and a button",
-  "Link in the top nav on every page",
   "Logo, one line and a link at the foot of every component page",
   "Logo and link in the GitHub README",
   "The only sponsor on the site while you hold the slot",
@@ -61,7 +57,6 @@ export default function SponsorPage() {
           url: link.url,
           active: link.active,
         })),
-        memfindNavLink,
         xNavLink,
         githubStarNavLink,
       ]}
@@ -136,10 +131,6 @@ export default function SponsorPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-6 text-xs leading-relaxed text-fd-muted-foreground">
-              See it live: the Memfind ad (our own app) fills these spots until
-              a sponsor books them.
-            </p>
           </div>
           <div>
             <h2 className="text-display-lg">Book the slot</h2>
