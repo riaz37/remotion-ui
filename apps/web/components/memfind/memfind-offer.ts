@@ -16,6 +16,7 @@ export const MEMFIND_PLACEMENTS = {
   banner: "rui-banner",
   corner: "rui-corner",
   footer: "rui-footer",
+  sponsorPage: "rui-sponsor-page",
 } as const;
 
 export type MemfindPlacement = keyof typeof MEMFIND_PLACEMENTS;

@@ -85,14 +85,19 @@ const TIER_ORDER: readonly SponsorTierId[] = ["featured", "supporter", "backer"]
 
 export type SponsorGroup = { tier: SponsorTierId; sponsors: Sponsor[] };
 
+/** Every tier, highest first, empty ones included: the /sponsor credits. */
+export function creditRoll(list: readonly Sponsor[] = SPONSORS): SponsorGroup[] {
+  return TIER_ORDER.map((tier) => ({
+    tier,
+    sponsors: list.filter((s) => s.tier === tier),
+  }));
+}
+
 /** Highest tier first; tiers with nobody in them are left out. */
 export function sponsorsByTier(
   list: readonly Sponsor[] = SPONSORS,
 ): SponsorGroup[] {
-  return TIER_ORDER.map((tier) => ({
-    tier,
-    sponsors: list.filter((s) => s.tier === tier),
-  })).filter((group) => group.sponsors.length > 0);
+  return creditRoll(list).filter((group) => group.sponsors.length > 0);
 }
 
 export type SponsorPlacement = "sidebar" | "component-page" | "home" | "sponsor-page";
