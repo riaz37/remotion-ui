@@ -7,6 +7,9 @@
 /cutaway         /  302
 /early-access    /  302
 
+# Showcase page was retired; its launch film now lives on /pro.
+/showcase        /pro  301
+
 /docs/components          /docs/components/browse  301
 /docs/atlas               /docs/components/browse  301
 /docs/atlas/*             /docs/components/browse  301

@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   alternates: { canonical: `${siteConfig.url}/pro` },
 };
 
-const DEMO_VIDEO = "/showcase/remotionui-launch.mp4";
+const DEMO_VIDEO = "/pro/remotionui-launch.mp4";
 
 const PILLARS = [
   {
