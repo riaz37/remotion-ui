@@ -290,6 +290,7 @@ export const PREVIEW_META: Record<string, PreviewMeta> = {
   "ik-rig": { durationInFrames: 252 },
   "track-matte": { durationInFrames: 150 },
   "follow-through": { durationInFrames: 150 },
+  "sfx-cues": { durationInFrames: 120 },
 };
 
 export function previewMeta(slug: string): Required<PreviewMeta> {

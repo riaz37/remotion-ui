@@ -4881,6 +4881,52 @@
           "type": "registry:ui"
         }
       ]
+    },
+    {
+      "name": "beat-grid",
+      "type": "registry:lib",
+      "description": "Musical time as pure functions: bpm and meter to frames, at(bar, beat), the position and pulse of any frame, and the trim that lands a track's drop on a bar",
+      "dependencies": [],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "registry/bases/default/lib/beat-grid.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "use-beat-grid",
+      "type": "registry:hook",
+      "description": "The beat grid at the composition's fps, plus the current bar, beat, progress and pulse",
+      "dependencies": [
+        "remotion"
+      ],
+      "registryDependencies": [
+        "beat-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/bases/default/hooks/use-beat-grid.ts",
+          "type": "registry:hook"
+        }
+      ]
+    },
+    {
+      "name": "sfx-cues",
+      "type": "registry:ui",
+      "description": "Schedule sound effects on frames or beats: one @remotion/media Audio clip per cue, validated and ordered, under a track volume",
+      "dependencies": [
+        "remotion",
+        "@remotion/media"
+      ],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "registry/bases/default/primitives/sfx-cues.tsx",
+          "type": "registry:ui"
+        }
+      ]
     }
   ]
 }

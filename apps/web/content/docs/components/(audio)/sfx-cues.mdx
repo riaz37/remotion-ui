@@ -1,0 +1,50 @@
+---
+title: SFX Cues
+description: Schedule sound effects on frames or beats, one Audio clip per cue. Install with npx remotion-ui@latest add sfx-cues.
+---
+
+import { SfxCuesPreview } from '@/components/previews/sfx-cues';
+
+<ComponentPage name="sfx-cues" preview={SfxCuesPreview}>
+
+A cue sheet for sound effects. Each cue becomes one `@remotion/media` `<Audio>`
+placed with `from`, so it renders in sync and shows up as its own clip in the
+Studio timeline. It draws nothing. Unmute the preview to hear it.
+
+```tsx
+import { staticFile } from "remotion";
+import { SfxCues } from "@/remotion/primitives/sfx-cues";
+import { createBeatGrid } from "@/remotion/lib/beat-grid";
+
+const grid = createBeatGrid({ bpm: 120, fps: 30 });
+
+<SfxCues
+  volume={0.5}
+  cues={[
+    { src: staticFile("sfx/whoosh.wav"), at: grid.at(4) },
+    { src: staticFile("sfx/mouse-click.wav"), at: grid.at(6, 2), volume: 0.7 },
+  ]}
+/>
+```
+
+## Cue on the music
+
+`at` is a frame. With [`beat-grid`](/docs/components/beat-grid) you write it in
+bars and beats instead, and a tempo change moves every sound with the edit.
+
+## Sit under the music
+
+`volume` multiplies into every cue. Keep effect peaks about 6 dB under the
+music: `volume={0.5}` is a good start.
+
+## Bundle your sounds
+
+Copy files into `public/` and pass `staticFile()`. Remote URLs must be
+CORS-enabled and add a fetch to every render. If you take sounds from
+`@remotion/sfx` or `remotion.media`, check each one's license page first. Many
+are CC0, but not all.
+
+Bad cues fail loudly: an empty `src`, a negative `at`, or a negative volume
+throws an error that names the cue's index.
+
+</ComponentPage>
