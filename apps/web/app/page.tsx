@@ -4,6 +4,7 @@ import { InstallStrip } from "@/components/landing/install-strip";
 import { EndSlateCta } from "@/components/landing/end-slate-cta";
 import { MemfindBanner } from "@/components/memfind/memfind-banner";
 import { ComponentContactSheet } from "@/components/landing/component-contact-sheet";
+import { SponsoredByRow } from "@/components/landing/sponsored-by-row";
 import { StudioHero } from "@/components/landing/studio-hero";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteLogo } from "@/components/site-logo";
@@ -50,6 +51,7 @@ export default function HomePage() {
       <StudioHero />
       <ComponentContactSheet />
       <InstallStrip />
+      <SponsoredByRow />
       <EndSlateCta />
       <SiteFooter />
       </HomeLayout>
