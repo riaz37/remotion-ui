@@ -20,6 +20,15 @@ export type SimulatedCursorProps = {
   accent?: string;
   size?: number;
   clickFrames?: number[];
+  /**
+   * Easing for each hop, e.g. `Easing.bezier(0.35, 0, 0.35, 0.95)`. When set, hops
+   * use `interpolate` with this curve instead of the default spring.
+   */
+  easing?: (t: number) => number;
+  /** Label chip background. */
+  labelBackground?: string;
+  /** Label chip text color. */
+  labelColor?: string;
 };
 
 const DEFAULT_POINTS: SimulatedCursorPoint[] = [
@@ -38,6 +47,9 @@ export const SimulatedCursor: React.FC<SimulatedCursorProps> = ({
   accent = "#e8b86d",
   size = 26,
   clickFrames = [48],
+  easing,
+  labelBackground = "rgba(8,8,16,0.92)",
+  labelColor = "#ececec",
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -61,12 +73,18 @@ export const SimulatedCursor: React.FC<SimulatedCursorProps> = ({
       break;
     }
 
-    const travel = spring({
-      frame: frame - from.frame,
-      fps,
-      config: springSmooth,
-      durationInFrames: Math.max(1, to.frame - from.frame),
-    });
+    const travel = easing
+      ? interpolate(frame, [from.frame, Math.max(from.frame + 1, to.frame)], [0, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing,
+        })
+      : spring({
+          frame: frame - from.frame,
+          fps,
+          config: springSmooth,
+          durationInFrames: Math.max(1, to.frame - from.frame),
+        });
     position = {
       x: interpolate(travel, [0, 1], [from.x, to.x]),
       y: interpolate(travel, [0, 1], [from.y, to.y]),
@@ -176,9 +194,9 @@ export const SimulatedCursor: React.FC<SimulatedCursorProps> = ({
             top: size * 0.9,
             padding: "6px 12px",
             borderRadius: 6,
-            background: "rgba(8,8,16,0.92)",
+            background: labelBackground,
             border: "1px solid rgba(255,255,255,0.12)",
-            color: "#ececec",
+            color: labelColor,
             fontSize: 18,
             fontWeight: 500,
             whiteSpace: "nowrap",
