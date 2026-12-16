@@ -2417,8 +2417,11 @@ import { transitionFade } from "@/remotion/primitives/transition-fade";
       { name: "color", type: "string", default: '"#f4f4f5"', description: "Pointer fill." },
       { name: "accent", type: "string", default: '"#e8b86d"', description: "Ripple and target ring color." },
       { name: "size", type: "number", default: "26", description: "Cursor size in px." },
+      { name: "easing", type: "(t: number) => number", description: "Easing for each hop (e.g. Easing.bezier). Replaces the default spring." },
+      { name: "labelBackground", type: "string", default: '"rgba(8,8,16,0.92)"', description: "Label chip background." },
+      { name: "labelColor", type: "string", default: '"#ececec"', description: "Label chip text color." },
     ],
-    note: "Each hop runs its own spring, so the cursor decelerates into a target instead of gliding at a fixed rate.",
+    note: "By default each hop runs its own spring, so the cursor decelerates into a target instead of gliding at a fixed rate.",
     related: ["cursor-path", "tutorial-clip"],
   },
   "confetti-burst": {
