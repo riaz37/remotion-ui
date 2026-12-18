@@ -1,0 +1,6 @@
+# Shows the "Sponsor" button on the GitHub repo page.
+# Sponsorships are handled on Gumroad; see https://remotionui.com/sponsor
+custom:
+  - https://remotionui.com/sponsor
+  - https://remotionui.gumroad.com/l/sponsor
+  - https://remotionui.gumroad.com/l/support
