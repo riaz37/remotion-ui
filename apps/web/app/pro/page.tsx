@@ -23,7 +23,8 @@ export const metadata: Metadata = {
   alternates: { canonical: `${siteConfig.url}/pro` },
 };
 
-const DEMO_VIDEO = "/pro/remotionui-launch.mp4";
+const DEMO_VIDEO = "/pro/launch-film.mp4";
+const DEMO_POSTER = "/pro/launch-film-poster.jpg";
 
 const PILLARS = [
   {
@@ -85,6 +86,7 @@ export default function ProPage() {
           <figure className="mt-12 overflow-hidden rounded-sm border border-[var(--bay-border)] bg-black">
             <video
               src={DEMO_VIDEO}
+              poster={DEMO_POSTER}
               controls
               muted
               playsInline
@@ -93,8 +95,8 @@ export default function ProPage() {
             />
           </figure>
           <p className="mt-3 text-xs text-fd-muted-foreground">
-            The RemotionUI launch video, made with the free components. Pro
-            templates start from this level of finish.
+            The Launch Film template, rendered with the Shipnote demo brand.
+            The same file renders at 16:9, 9:16 and 1:1.
           </p>
         </div>
       </section>
