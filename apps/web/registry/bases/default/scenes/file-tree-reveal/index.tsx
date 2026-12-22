@@ -1,180 +1,136 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type FileNode = {
   name: string;
-  /** Present means folder, absent means file. An empty array is a folder with
-   * nothing in it, which is why this is not a `kind` field. */
+  /** Present means folder, absent means file. An empty array is an empty folder. */
   children?: FileNode[];
 };
 
 export type FileTreeRevealProps = {
   nodes?: FileNode[];
-  /** Title bar over the tree — the repo or project name. */
+  /** Heading over the tree: the repo or project name. */
   title?: string;
-  /** Slash-joined path of the file that lights up at the end, e.g.
-   * `src/scenes/lower-third.tsx`. Omit to leave nothing selected. */
+  /** Slash-joined path of the file a slab sweeps under at the end. Omit for none. */
   selectedPath?: string;
-  /** Seconds between one row appearing and the next. */
+  /** Seconds between one row and the next. */
   rowStagger?: number;
-  /**
-   * Seconds the finished tree holds before the panel retreats. Omit to leave it
-   * on screen for the rest of the scene.
-   */
+  /** Seconds before the tree wipes off. Omit to hold. */
   holdSeconds?: number;
+  /** Colour of the selection slab. */
   accentColor?: string;
   backgroundColor?: string;
   theme?: "dark" | "light";
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
 
 const DEFAULT_NODES: FileNode[] = [
-  {
-    name: "src",
-    children: [
-      {
-        name: "scenes",
-        children: [{ name: "hook-card.tsx" }, { name: "lower-third.tsx" }],
-      },
-      { name: "lib", children: [{ name: "motion-tokens.ts" }] },
-      { name: "index.ts" },
-    ],
-  },
+  { name: "src", children: [{ name: "scenes", children: [{ name: "hook-card.tsx" }, { name: "lower-third.tsx" }] }, { name: "lib", children: [{ name: "motion-tokens.ts" }] }, { name: "index.ts" }] },
   { name: "public", children: [{ name: "logo.svg" }] },
   { name: "remotion.config.ts" },
   { name: "package.json" },
 ];
+const ROWS_AT = 0.4;
+const EXIT_FOR = 0.4;
 
-/** Beat plan in seconds. Row times are derived from `rowStagger`, so only the
- * frame around them lives here. */
-const T = {
-  panel: 0,
-  panelFor: 0.46,
-  header: 0.16,
-  /** First row appears. */
-  rows: 0.42,
-  rowFor: 0.34,
-  /** Pause after the last row before the selection lands. */
-  beforeSelect: 0.24,
-  selectFor: 0.4,
-  exitFor: 0.42,
-} as const;
+export type FlatRow = { name: string; path: string; depth: number; isFolder: boolean; parent: number; lastChild: number };
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+/** The tree as rows in reading order, each pointing at its parent and its last descendant. */
+export function flattenTree(nodes: FileNode[]): FlatRow[] {
+  const rows: FlatRow[] = [];
+  const walk = (list: FileNode[], depth: number, parent: number, prefix: string) => {
+    for (const node of list) {
+      const index = rows.length;
+      const path = prefix ? `${prefix}/${node.name}` : node.name;
+      rows.push({ name: node.name, path, depth, isFolder: Array.isArray(node.children), parent, lastChild: index });
+      if (node.children) walk(node.children, depth + 1, index, path);
+      rows[index] = { ...rows[index], lastChild: rows.length - 1 };
+    }
+  };
+  walk(nodes, 0, -1, "");
+  return rows;
+}
 
-/** Panel metrics in `u`, shared by the fit calculation and the layout. */
-const HEADER_U = 42;
-const ROW_U = 31;
-/** Vertical padding above and below the rows. */
-const PAD_U = 24;
+type BodyProps = Required<Omit<FileTreeRevealProps, "backgroundColor" | "theme" | "holdSeconds" | "selectedPath" | "title">> &
+  Pick<FileTreeRevealProps, "holdSeconds" | "selectedPath" | "title"> & { field: string };
 
-type FlatRow = {
-  name: string;
-  path: string;
-  depth: number;
-  isFolder: boolean;
-  /** Reveal index of this row's first child, for timing the chevron. */
-  firstChildIndex: number | null;
+const TreeBody: React.FC<BodyProps> = ({ nodes, title, selectedPath, rowStagger, holdSeconds, accentColor, field, fontFamily, speed }) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const ink = inkOn(field);
+  const display = (s: string) => textEm(s, fontFamily);
+  const pad = short * 0.08;
+  const rows = flattenTree(nodes);
+  const head = title ? fitBlock({ text: title, maxWidth: W - pad * 2, maxHeight: short * 0.14, maxSize: short * 0.1, maxLines: 1, width: display }) : undefined;
+  const headH = head ? head.size * 1.1 + short * 0.04 : 0;
+  const rowH = Math.min(short * 0.1, (H - pad * 2 - headH) / Math.max(1, rows.length));
+  const indent = rowH * 0.9;
+  // A shared cap; a long name only shrinks itself.
+  const size = Math.min(rowH * 0.62, short * 0.07);
+  const sizeOf = (r: FlatRow) => Math.max(short * 0.04, Math.min(size, (W - pad * 2 - r.depth * indent - rowH) / Math.max(0.01, display(r.isFolder ? `${r.name}/` : r.name))));
+  const treeH = headH + rows.length * rowH;
+  const top = (H - treeH) / 2;
+  const rowsTop = top + headH;
+  const stroke = Math.max(2, short * 0.005);
+  const rowAt = (i: number) => ROWS_AT + i * rowStagger;
+  const selected = rows.findIndex((r) => r.path === selectedPath);
+  const sweep = selected >= 0 ? enterProgress(t, rowAt(rows.length - 1) + 0.4, 0.45, EASING_SETTLE) : 0;
+  const leave = leaveProgress(t, holdSeconds, 0, EXIT_FOR);
+  const left = pad;
+
+  return (
+    <AbsoluteFill style={{ fontFamily, color: ink, whiteSpace: "nowrap", clipPath: `inset(0 0 0 ${leave * 100}%)`, scale: `${drift(frame, fps, 0.006)}` }}>
+      {head ? (
+        <div style={{ position: "absolute", left, top, fontSize: head.size, fontWeight: 800, letterSpacing: `${POSTER_TRACKING}em`, clipPath: `inset(0 ${(1 - enterProgress(t, 0.05, 0.45, EASING_SETTLE)) * 100}% 0 0)` }}>{head.lines[0]}</div>
+      ) : null}
+      {/* A guide line runs down from each folder as its children arrive. */}
+      {rows.map((row, i) => {
+        if (!row.isFolder || row.lastChild === i) return null;
+        const grow = enterProgress(t, rowAt(i + 1), (row.lastChild - i) * rowStagger, EASING_SETTLE);
+        const lastDirect = rows.reduce((found, r, j) => (r.parent === i ? j : found), i);
+        const length = (lastDirect - i) * rowH - rowH * 0.5;
+        return <div key={`g${i}`} style={{ position: "absolute", left: left + row.depth * indent + size * 0.35, top: rowsTop + (i + 1) * rowH - rowH * 0.2, width: stroke, height: Math.max(0, length) * grow, background: ink }} />;
+      })}
+      {rows.map((row, i) => {
+        const inP = enterProgress(t, rowAt(i), 0.35, EASING_SETTLE);
+        if (inP <= 0) return null;
+        const x = left + row.depth * indent + (row.depth > 0 ? size * 0.35 + rowH * 0.3 : 0);
+        const isSel = i === selected;
+        const text = row.isFolder ? `${row.name}/` : row.name;
+        const own = sizeOf(row);
+        const w = display(text) * own;
+        return (
+          <div key={row.path} style={{ position: "absolute", left: x, top: rowsTop + i * rowH, height: rowH, display: "flex", alignItems: "center", clipPath: `inset(-10% ${(1 - inP) * 100}% -10% 0)`, translate: `${-(1 - inP) * indent}px 0` }}>
+            {isSel ? <div style={{ position: "absolute", left: -size * 0.15, top: rowH * 0.12, height: rowH * 0.76, width: (w + size * 0.3) * sweep, background: accentColor }} /> : null}
+            {row.depth > 0 ? <div style={{ position: "absolute", left: -rowH * 0.3, top: rowH / 2, width: rowH * 0.22, height: stroke, background: ink }} /> : null}
+            <span style={{ position: "relative", fontSize: own, fontWeight: row.isFolder ? 800 : 600, letterSpacing: row.isFolder ? `${POSTER_TRACKING}em` : "-0.02em", color: isSel && sweep > 0.6 ? inkOn(accentColor) : ink }}>{text}</span>
+          </div>
+        );
+      })}
+    </AbsoluteFill>
+  );
 };
 
-/** Depth-first walk in display order — the same order the rows reveal in, so a
- * row's index is also its beat. */
-function flatten(nodes: FileNode[], depth = 0, parent = "", out: FlatRow[] = []) {
-  for (const node of nodes) {
-    const path = parent ? `${parent}/${node.name}` : node.name;
-    const row: FlatRow = {
-      name: node.name,
-      path,
-      depth,
-      isFolder: node.children !== undefined,
-      firstChildIndex: null,
-    };
-    out.push(row);
-    if (node.children && node.children.length > 0) {
-      row.firstChildIndex = out.length;
-      flatten(node.children, depth + 1, path, out);
-    }
-  }
-  return out;
-}
-
-/** File names take their colour from the extension, using the same token
- * palette the code components use, so a tree next to a code block agrees with
- * it. */
-function extensionColor(name: string, palette: (typeof CODE_THEMES)["dark"]) {
-  const extension = name.slice(name.lastIndexOf(".") + 1);
-  if (extension === "tsx" || extension === "jsx") return palette.token.type;
-  if (extension === "ts" || extension === "js" || extension === "mjs")
-    return palette.token.call;
-  if (extension === "json") return palette.token.number;
-  if (extension === "css") return palette.token.prop;
-  if (extension === "md" || extension === "mdx") return palette.token.string;
-  if (extension === "svg" || extension === "png") return palette.token.keyword;
-  return palette.fg;
-}
-
-const FolderGlyph: React.FC<{ size: number; color: string }> = ({ size, color }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <path
-      d="M3.4 6.6a1.8 1.8 0 0 1 1.8-1.8h3.6l2 2.4h8a1.8 1.8 0 0 1 1.8 1.8v8.4a1.8 1.8 0 0 1-1.8 1.8H5.2a1.8 1.8 0 0 1-1.8-1.8V6.6Z"
-      stroke={color}
-      strokeWidth={1.6}
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-const FileGlyph: React.FC<{ size: number; color: string }> = ({ size, color }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <path
-      d="M13.6 3.4H7a1.8 1.8 0 0 0-1.8 1.8v13.6A1.8 1.8 0 0 0 7 20.6h10a1.8 1.8 0 0 0 1.8-1.8V8.6l-5.2-5.2Z"
-      stroke={color}
-      strokeWidth={1.6}
-      strokeLinejoin="round"
-    />
-    <path d="M13.4 3.6v5.2h5.2" stroke={color} strokeWidth={1.6} />
-  </svg>
-);
-
-const ChevronGlyph: React.FC<{ size: number; color: string }> = ({ size, color }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <path
-      d="M9 6.5L15.5 12 9 17.5"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
 /**
- * A project tree opening itself: folders turn their chevron down as their
- * contents arrive, each row takes up its own height so the rows beneath are
- * pushed down rather than fading in on top of a gap, and one file is selected
- * at the end.
- *
- * The reveal order is the depth-first display order, which is why a folder is
- * always on screen before anything inside it — the tree expands, it does not
- * assemble out of order.
+ * A project tree growing. Rows arrive in reading order, each sliding out of
+ * its parent's indent while a guide line runs down from the folder; once the
+ * tree is complete a slab sweeps under the selected file. With
+ * `holdSeconds` the tree wipes off.
  */
 export const FileTreeReveal: React.FC<FileTreeRevealProps> = ({
   nodes = DEFAULT_NODES,
@@ -182,221 +138,16 @@ export const FileTreeReveal: React.FC<FileTreeRevealProps> = ({
   selectedPath = "src/scenes/lower-third.tsx",
   rowStagger = 0.18,
   holdSeconds,
-  accentColor = "#E8B86D",
+  accentColor = POSTER.gold,
   backgroundColor,
-  theme = "dark",
+  theme = "light",
+  fontFamily = POSTER_FONT,
   speed = 1,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  const rows = flatten(nodes);
-
-  // Unit sizing is driven by the row count as well as the frame: a short tree
-  // grows to fill the frame (the whole point of the preview is that the
-  // filenames are readable), a long one shrinks so it still fits vertically.
-  const panelUnits = HEADER_U + PAD_U + rows.length * ROW_U;
-  const fitU = portrait
-    ? Math.min(width / 560, height / 1000)
-    : Math.min(width / 640, height / 360);
-  const u = Math.min(
-    fitU,
-    (height - safe.paddingTop - safe.paddingBottom) / panelUnits,
-  );
-  const revealAt = (index: number) => T.rows + rowStagger * index;
-  const lastRowEnd =
-    rows.length > 0 ? revealAt(rows.length - 1) + T.rowFor : T.rows;
-  const selectAt = lastRowEnd + T.beforeSelect;
-  const select = selectedPath ? ease(selectAt, selectAt + T.selectFor, EASING.editorial) : 0;
-
-  const panel = spring({
-    frame: frame - at(T.panel),
-    fps,
-    config: { damping: 18, stiffness: 130, mass: 0.85 },
-  });
-  const open = ease(T.panel, T.panel + T.panelFor, EASING.editorial);
-  const headerIn = ease(T.header, T.header + 0.4);
-
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
-
-  const panelW = Math.min(width - safe.paddingLeft - safe.paddingRight, 480 * u);
-  const rowH = ROW_U * u;
-  const indent = 19 * u;
-  // The rows column keeps its full height from the first frame, so the panel is
-  // already full size while the tree is still opening. Without it the 15%
-  // sample is a two-row sliver on an otherwise empty stage.
-  const rowsH = rows.length * rowH;
-
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
   return (
-    <AbsoluteFill
-      style={{
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: `${safe.paddingTop}px ${safe.paddingRight}px`,
-      }}
-    >
-      <div
-        style={{
-          width: panelW,
-          borderRadius: 18 * u,
-          background: palette.window,
-          border: `1px solid ${palette.border}`,
-          boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${24 * u}px ${
-            60 * u
-          }px ${palette.shadow}`,
-          overflow: "hidden",
-          clipPath: `inset(0 0 ${(1 - open) * 100}% 0 round ${18 * u}px)`,
-          opacity: 1 - exit,
-          translate: `0 ${(1 - panel) * 22 * u + exit * 30 * u}px`,
-        }}
-      >
-        {title ? (
-          <div
-            style={{
-              height: HEADER_U * u,
-              display: "flex",
-              alignItems: "center",
-              gap: 9 * u,
-              padding: `0 ${16 * u}px`,
-              background: palette.header,
-              borderBottom: `1px solid ${palette.border}`,
-              opacity: headerIn,
-            }}
-          >
-            <FolderGlyph size={17 * u} color={accentColor} />
-            <span
-              style={{
-                color: palette.fg,
-                fontSize: 15 * u,
-                fontWeight: 600,
-                letterSpacing: "0.01em",
-              }}
-            >
-              {title}
-            </span>
-            <span
-              style={{
-                marginLeft: "auto",
-                color: palette.faint,
-                fontSize: 13 * u,
-                fontWeight: 500,
-                fontVariantNumeric: "tabular-nums",
-              }}
-            >
-              {rows.filter((row) => !row.isFolder).length} files
-            </span>
-          </div>
-        ) : null}
-
-        <div
-          style={{
-            padding: `${10 * u}px ${12 * u}px ${14 * u}px`,
-            minHeight: rowsH,
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          {rows.map((row, index) => {
-            const rowIn = ease(revealAt(index), revealAt(index) + T.rowFor);
-            // Chevron turns as the folder's first child starts arriving, so the
-            // opening gesture and the contents are the same event.
-            const childAt =
-              row.firstChildIndex === null ? null : revealAt(row.firstChildIndex);
-            const turn = childAt === null ? 0 : ease(childAt - 0.08, childAt + 0.22);
-            const selected = selectedPath === row.path;
-            const lit = selected ? select : 0;
-            const nameColor = row.isFolder
-              ? palette.fg
-              : extensionColor(row.name, palette);
-
-            return (
-              <div
-                key={row.path}
-                style={{
-                  position: "relative",
-                  // Rows take their height as they arrive, which is what pushes
-                  // the tree open instead of cross-fading rows onto a fixed grid.
-                  height: rowH * rowIn,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8 * u,
-                  paddingLeft: 8 * u + row.depth * indent,
-                  paddingRight: 10 * u,
-                  borderRadius: 8 * u,
-                  background: selected ? `${accentColor}${lit > 0.4 ? "1C" : "00"}` : "none",
-                  opacity: rowIn,
-                  overflow: "hidden",
-                }}
-              >
-                {selected ? (
-                  <span
-                    style={{
-                      position: "absolute",
-                      left: 0,
-                      top: 4 * u,
-                      bottom: 4 * u,
-                      width: 2.5 * u,
-                      borderRadius: 999,
-                      background: accentColor,
-                      opacity: lit,
-                      scale: `1 ${interpolate(lit, [0, 1], [0.3, 1])}`,
-                    }}
-                  />
-                ) : null}
-
-                <span
-                  style={{
-                    display: "flex",
-                    width: 13 * u,
-                    justifyContent: "center",
-                    opacity: row.isFolder ? 1 : 0,
-                    rotate: `${turn * 90}deg`,
-                  }}
-                >
-                  <ChevronGlyph size={13 * u} color={palette.faint} />
-                </span>
-
-                {row.isFolder ? (
-                  <FolderGlyph size={16 * u} color={palette.dim} />
-                ) : (
-                  <FileGlyph size={16 * u} color={`${nameColor}B3`} />
-                )}
-
-                <span
-                  style={{
-                    color: selected && lit > 0.4 ? accentColor : nameColor,
-                    fontSize: 16 * u,
-                    fontWeight: row.isFolder ? 600 : 500,
-                    whiteSpace: "nowrap",
-                    // Rows slide in from the left of their own indent, which
-                    // reads as coming out of the parent folder.
-                    translate: `${(1 - rowIn) * -14 * u}px`,
-                  }}
-                >
-                  {row.name}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </AbsoluteFill>
+    <PosterFrame background={field} fontFamily={fontFamily} speed={speed} blur={[]}>
+      <TreeBody {...{ nodes, title, selectedPath, rowStagger, holdSeconds, accentColor, field, fontFamily, speed }} />
+    </PosterFrame>
   );
 };

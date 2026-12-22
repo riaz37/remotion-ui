@@ -44,7 +44,7 @@ export function ScenePreviewPlate({
       <AbsoluteFill
         style={{
           background: mediaSrc
-            ? "linear-gradient(to bottom, rgba(5,5,16,0.35) 0%, rgba(8,8,16,0.72) 100%)"
+            ? "linear-gradient(to bottom, rgba(11,11,10,0.2) 0%, rgba(11,11,10,0.55) 100%)"
             : SCENE_PREVIEW_GRADIENT,
         }}
       />

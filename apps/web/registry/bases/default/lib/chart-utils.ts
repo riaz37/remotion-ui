@@ -54,6 +54,39 @@ export type PlottedPoint = {
   label?: string;
 };
 
+/**
+ * Longest text a counter shows on its way from `from` to `to`. A count to
+ * "124K" passes through "121.1K", so sizing for the final text alone lets the
+ * digits run into whatever sits beside them.
+ */
+export function longestCount(
+  from: number,
+  to: number,
+  format: (value: number) => string,
+): number {
+  const steps = 40;
+  return Array.from({ length: steps + 1 }, (_, step) =>
+    format(from + ((to - from) * step) / steps).length,
+  ).reduce((longest, length) => Math.max(longest, length), 1);
+}
+
+/**
+ * A counter's value at `progress`, rounded to the precision of where it lands.
+ * A count to 124,000 steps in thousands, so it never flashes "121.1K".
+ */
+export function countTo(value: number, progress: number): number {
+  if (progress >= 1 || value === 0) return value;
+  const whole = Math.abs(value);
+  let step = 1;
+  if (!Number.isInteger(whole)) {
+    step = 0.1;
+  } else if (whole >= 1000) {
+    const digits = Math.floor(Math.log10(whole)) + 1;
+    while (whole % (step * 10) === 0 && step * 10 < 10 ** (digits - 1)) step *= 10;
+  }
+  return Number((Math.round((value * progress) / step) * step).toPrecision(12));
+}
+
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
 /** Raw min/max of a series. `includeZero` anchors bar charts to a true zero. */

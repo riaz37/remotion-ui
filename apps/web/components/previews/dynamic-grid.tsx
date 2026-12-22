@@ -3,6 +3,7 @@
 import { DynamicGrid } from "../../registry/bases/default/primitives/dynamic-grid";
 import { PreviewFrame } from "./preview-frame";
 import { usePreviewStage } from "./preview-stage";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * The grid is the subject, so nothing sits on top of it but a corner chip.
@@ -18,6 +19,7 @@ import { usePreviewStage } from "./preview-stage";
  * default 0.4px/frame drift covered barely half a cell.
  */
 export const DynamicGridPreview: React.FC = () => {
+  const f30 = useFramesAt30();
   const tokens = usePreviewStage();
 
   return (
@@ -28,7 +30,7 @@ export const DynamicGridPreview: React.FC = () => {
         lineWidth={3}
         spacing={96}
         speed={1.6}
-        sweepDurationInFrames={90}
+        sweepDurationInFrames={f30(90)}
       />
       <div
         style={{

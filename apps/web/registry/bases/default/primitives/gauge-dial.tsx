@@ -1,5 +1,6 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type GaugeDialProps = {
   /** Target the needle sweeps to. */
@@ -79,12 +80,14 @@ export const GaugeDial: React.FC<GaugeDialProps> = ({
   unit = "",
   tickCount = 9,
   valueFormatter = (input: number) => String(Math.round(input)),
-  durationInFrames = 44,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 44);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

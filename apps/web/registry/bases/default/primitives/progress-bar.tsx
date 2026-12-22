@@ -5,7 +5,7 @@ import {
   type MotionSpring,
 } from "@/remotion/lib/motion-primitive";
 import { EASING } from "@/remotion/lib/motion-tokens";
-import { EASING_ENTER } from "@/remotion/lib/timing";
+import { EASING_ENTER, useDefaultFrames } from "@/remotion/lib/timing";
 
 export type ProgressBarProps = {
   /** Value the bar fills to, 0–1. */
@@ -72,7 +72,7 @@ const clamp = {
 export const ProgressBar: React.FC<ProgressBarProps> = ({
   progress = 1,
   from = 0,
-  durationInFrames = 60,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   spring: springProp,
   easing = EASING_ENTER,
@@ -92,6 +92,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   width: widthProp = "100%",
   style,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 60);
   const frame = useCurrentFrame();
   const { width: frameWidth, fps } = useVideoConfig();
 

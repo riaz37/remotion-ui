@@ -1,17 +1,23 @@
 ---
 title: Logo Reveal
-description: Logo mark draw-on with wordmark and tagline beats.
+description: The camera rides the pen while the mark is drawn, then the name slides out from behind it.
 ---
 
 import { LogoRevealPreview } from '@/components/previews/logo-reveal';
 
 <ComponentPage name="logo-reveal" preview={LogoRevealPreview}>
 
-Four beats: a bloom settles, the mark draws on with `path-draw`, the wordmark
-springs up, and the tagline follows. Pass an array to `pathD` for a multi-stroke
-mark: the strokes draw in order.
+The shot starts so close that the line is the whole frame, and pulls back as the
+mark is drawn. Then the mark steps aside and the wordmark comes out from behind
+it. With `holdSeconds` set, the mark takes the name back and undraws.
 
-The mark sizes itself from the frame's short edge and grows when no copy is
-supplied, so the scene fills both a 16:9 outro and a 9:16 clip without tuning.
+Pass an array to `pathD` for a mark with several strokes: they are drawn in order,
+in one continuous move. Landscape sets the name beside the mark, portrait sets it
+underneath. Without a wordmark the mark stays large.
+
+Set your brand with `stroke`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

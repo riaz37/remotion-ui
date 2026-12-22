@@ -5,6 +5,7 @@ import { ProgressBar } from "../../registry/bases/default/primitives/progress-ba
 import { DEMO_COPY, DEMO_PALETTE } from "@/lib/demo-assets";
 import { PreviewFrame } from "./preview-frame";
 import { usePreviewStage } from "./preview-stage";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * An ease-in-out, not the component's default expo-out.
@@ -28,6 +29,7 @@ const STEADY = Easing.bezier(0.45, 0, 0.55, 1);
  * the sample gaps.
  */
 export const ProgressBarPreview: React.FC = () => {
+  const f30 = useFramesAt30();
   const tokens = usePreviewStage();
 
   return (
@@ -46,8 +48,8 @@ export const ProgressBarPreview: React.FC = () => {
         <ProgressBar
           from={0.14}
           progress={0.86}
-          delayInFrames={6}
-          durationInFrames={98}
+          delayInFrames={f30(6)}
+          durationInFrames={f30(98)}
           easing={STEADY}
           height={18}
           labelSize={26}
@@ -60,8 +62,8 @@ export const ProgressBarPreview: React.FC = () => {
         <ProgressBar
           from={0.2}
           progress={1}
-          delayInFrames={26}
-          durationInFrames={76}
+          delayInFrames={f30(26)}
+          durationInFrames={f30(76)}
           spring="smooth"
           height={18}
           labelSize={26}

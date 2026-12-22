@@ -3,6 +3,7 @@ import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { getAbsoluteTimeMs, isTokenActive } from "@/remotion/lib/caption-utils";
 import { scaleFont } from "@/remotion/lib/layout";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type WordPopCaptionsProps = {
   page: TikTokPage;
@@ -55,11 +56,12 @@ export const WordPopCaptions: React.FC<WordPopCaptionsProps> = ({
   uppercase = true,
   popScale = 1.16,
   tiltInDegrees = 2.5,
-  popInFrames = 6,
+  popInFrames: popInFramesProp,
   strokeWidth = 0,
   strokeColor = "#0b0b10",
   frame: frameOverride,
 }) => {
+  const popInFrames = useDefaultFrames(popInFramesProp, 6);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
   const { fps, width } = useVideoConfig();

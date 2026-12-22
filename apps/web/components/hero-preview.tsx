@@ -2,8 +2,11 @@
 
 import { Player, type PlayerRef } from "@remotion/player";
 import { useEffect, useRef } from "react";
+import { previewMeta } from "@/lib/preview-config";
 import { PreviewPanel } from "./preview-panel";
 import { HeroLoopPreview } from "./previews/hero-loop";
+
+const HERO_META = previewMeta("hero-loop");
 
 export function HeroPreview() {
   const playerRef = useRef<PlayerRef>(null);
@@ -20,8 +23,8 @@ export function HeroPreview() {
       <Player
         ref={playerRef}
         component={HeroLoopPreview}
-        durationInFrames={360}
-        fps={30}
+        durationInFrames={HERO_META.durationInFrames}
+        fps={HERO_META.fps}
         compositionWidth={1920}
         compositionHeight={1080}
         style={{ width: "100%", height: "100%", display: "block" }}

@@ -122,13 +122,17 @@ export type TransitionCardFlipConfig = CardFlipProps & {
 
 /** Card flip transition config for use with TransitionSeries.Transition */
 export function transitionCardFlip({
-  durationInFrames = 24,
+  durationInFrames,
   variant = "editorial",
   ...presentationProps
 }: TransitionCardFlipConfig = {}) {
   return {
     presentation: cardFlip(presentationProps),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 24,
+      variant,
+    }),
   };
 }
 

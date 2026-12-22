@@ -117,24 +117,12 @@ const BroadcastBackdrop: React.FC = () => (
   </AbsoluteFill>
 );
 
-/**
- * The clock runs the whole window and three baskets land at 0.45s, 1.85s and
- * 3.35s, so every one of the audit's samples (frames 18 / 60 / 108 of 120)
- * sits inside a `flashFor` window: the flash is the component's signature
- * beat and it used to decay to zero in the gaps between samples.
- *
- * `holdSeconds={3.28}` puts frame 108 mid-exit: the exit curve is
- * `Easing.in(Easing.cubic)`, so the sample wants `0.9·window/fps − 0.79·exitFor`,
- * not the linear `− exitFor/2`. `scale={1.8}` is framing, not motion: at the
- * default broadcast size the bug covered 4.5% of the tile.
- * See docs-internal/preview-audit-rubric.md.
- */
 export const SportsScorebugPreview: React.FC = () => (
   <PreviewFrame lane="blocks" padding={0}>
     <BroadcastBackdrop />
     <SportsScorebug
-      away={{ abbr: "NOR", score: 66, color: "#7DD3E8" }}
-      home={{ abbr: "VAL", score: 71, color: "#E8B86D", possession: true }}
+      away={{ abbr: "NOR", score: 66 }}
+      home={{ abbr: "VAL", score: 71, possession: true }}
       period="Q4"
       clockSeconds={154}
       changes={[

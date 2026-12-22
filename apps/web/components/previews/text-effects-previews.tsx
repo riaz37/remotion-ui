@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AbsoluteFill, Easing, useDelayRender } from "remotion";
+import { AbsoluteFill, Easing, useDelayRender, useVideoConfig } from "remotion";
 import { loadFont as loadMarqueeFont } from "@remotion/google-fonts/Inter";
 import { BlurFocusIn } from "../../registry/bases/default/primitives/blur-focus-in";
 import { InfiniteMarquee } from "../../registry/bases/default/primitives/infinite-marquee";
@@ -14,7 +14,12 @@ import { SlotRoll } from "../../registry/bases/default/primitives/slot-roll";
 import { StaggeredFadeUp } from "../../registry/bases/default/primitives/staggered-fade-up";
 import { TrackingIn } from "../../registry/bases/default/primitives/tracking-in";
 import { DEMO_COPY } from "@/lib/demo-assets";
-import { PreviewFrame, PreviewGhostStack, PreviewKicker } from "./preview-frame";
+import {
+  PreviewFrame,
+  PreviewGhostStack,
+  PreviewKicker,
+} from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const sample = DEMO_COPY.productLaunch.featureTitle;
 const sub = DEMO_COPY.tutorial.calloutSubtitle;
@@ -35,11 +40,7 @@ const center = {
   textAlign: "center" as const,
 };
 
-const maskedSlideLines = [
-  sample,
-  "Drop scenes into",
-  "TransitionSeries",
-];
+const maskedSlideLines = [sample, "Drop scenes into", "TransitionSeries"];
 
 const maskedSlideGhostStyle = {
   display: "grid",
@@ -70,59 +71,71 @@ const ENTER_SAMPLE_FRAME = 18;
  * This one deliberately does not use `ENTER_SAMPLE_FRAME`: that constant is
  * calibrated against the 120-frame default window.
  */
-export const BlurFocusInPreview = () => (
+export const BlurFocusInPreview = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={center}>
+        <BlurFocusIn
+          text={sample}
+          delayInFrames={f30(4)}
+          durationInFrames={f30(54)}
+        />
+      </div>
+    </PreviewFrame>
+  );
+};
+
+export const StaggeredFadeUpPreview = () => (
   <PreviewFrame lane="atoms" padding={72}>
     <div style={center}>
-      <BlurFocusIn text={sample} delayInFrames={4} durationInFrames={54} />
+      <StaggeredFadeUp text={`${sample} ${sub}`} />
     </div>
   </PreviewFrame>
 );
 
-export const StaggeredFadeUpPreview = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={center}><StaggeredFadeUp text={`${sample} ${sub}`} /></div>
-  </PreviewFrame>
-);
-
-export const MaskedSlideRevealPreview = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <PreviewGhostStack
-      ghost={
-        <div style={maskedSlideGhostStyle}>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: "0.18em",
-              fontSize: 64,
-              fontWeight: 600,
-              color: "#f4f4f5",
-              lineHeight: 1.12,
-              letterSpacing: "-0.02em",
-            }}
-          >
-            {maskedSlideLines.map((line) => (
-              <span key={line}>{line}</span>
-            ))}
+export const MaskedSlideRevealPreview = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <PreviewGhostStack
+        ghost={
+          <div style={maskedSlideGhostStyle}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "0.18em",
+                fontSize: 64,
+                fontWeight: 600,
+                color: "#f4f4f5",
+                lineHeight: 1.12,
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {maskedSlideLines.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </div>
           </div>
+        }
+      >
+        <div style={maskedSlideGhostStyle}>
+          {/* The 6/16 default landed all three lines by frame 28, so every sample
+              caught a settled headline. Stretched so one line is still climbing
+              out of its mask at each sample. */}
+          <MaskedSlideReveal
+            lines={maskedSlideLines}
+            delayInFrames={f30(10)}
+            staggerInFrames={f30(18)}
+            durationInFrames={f30(26)}
+          />
         </div>
-      }
-    >
-      <div style={maskedSlideGhostStyle}>
-        {/* The 6/16 default landed all three lines by frame 28, so every sample
-            caught a settled headline. Stretched so one line is still climbing
-            out of its mask at each sample. */}
-        <MaskedSlideReveal
-          lines={maskedSlideLines}
-          delayInFrames={10}
-          staggerInFrames={18}
-          durationInFrames={26}
-        />
-      </div>
-    </PreviewGhostStack>
-  </PreviewFrame>
-);
+      </PreviewGhostStack>
+    </PreviewFrame>
+  );
+};
 
 /**
  * The one preview in this file that does not run on the 120-frame window, so it
@@ -140,18 +153,21 @@ export const MaskedSlideRevealPreview = () => (
  * tracking is wider than the 816px content box. Fourteen characters at 68px
  * leave room for the whole 0.28em to be on screen.
  */
-export const TrackingInPreview = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={center}>
-      <TrackingIn
-        text={DEMO_COPY.productLaunch.title}
-        fontSize={68}
-        delayInFrames={-10}
-        durationInFrames={92}
-      />
-    </div>
-  </PreviewFrame>
-);
+export const TrackingInPreview = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={center}>
+        <TrackingIn
+          text={DEMO_COPY.productLaunch.title}
+          fontSize={68}
+          delayInFrames={-10}
+          durationInFrames={f30(92)}
+        />
+      </div>
+    </PreviewFrame>
+  );
+};
 
 /**
  * A sweep is a travelling highlight, not an entrance, so the shine has to be on
@@ -175,20 +191,23 @@ export const TrackingInPreview = () => (
  * unlit grey type at that value on the `#050505` stage is barely there at a
  * 308px tile.
  */
-export const LightSweepTextPreview = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={center}>
-      <LightSweepText
-        text={sample}
-        delayInFrames={-20}
-        durationInFrames={175}
-        bandWidth={14}
-        easing={Easing.linear}
-        baseColor="#83838d"
-      />
-    </div>
-  </PreviewFrame>
-);
+export const LightSweepTextPreview = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={center}>
+        <LightSweepText
+          text={sample}
+          delayInFrames={-20}
+          durationInFrames={f30(175)}
+          bandWidth={14}
+          easing={Easing.linear}
+          baseColor="#83838d"
+        />
+      </div>
+    </PreviewFrame>
+  );
+};
 
 /**
  * The 40-frame default with no delay finished the roll at frame 40 of 120 and
@@ -198,19 +217,22 @@ export const LightSweepTextPreview = () => (
  * number, frame 60 catches the tail of the roll, and frame 108 holds the landed
  * value, which is the pose the component is *for*.
  */
-export const SlotRollPreview = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={center}>
-      <SlotRoll
-        from="12840"
-        to="50291"
-        delayInFrames={10}
-        durationInFrames={80}
-        staggerInFrames={5}
-      />
-    </div>
-  </PreviewFrame>
-);
+export const SlotRollPreview = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={center}>
+        <SlotRoll
+          from="12840"
+          to="50291"
+          delayInFrames={f30(10)}
+          durationInFrames={f30(80)}
+          staggerInFrames={f30(5)}
+        />
+      </div>
+    </PreviewFrame>
+  );
+};
 
 /**
  * The default 50-frame decode finishes at frame 50 of a 120-frame window, so
@@ -219,38 +241,44 @@ export const SlotRollPreview = () => (
  * puts the front roughly halfway through the string at frame 60 and lands the
  * last character just before the exit sample at 108.
  */
-export const MatrixDecodePreview = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={center}>
-      {/* 48px, not the width-scaled 36: 25 monospace characters at 48px is
-          722px of the 816px content box, which is as wide as the line can go
-          before `whiteSpace: "pre"` pushes it off the frame. */}
-      <MatrixDecode
-        text={sample.toUpperCase()}
-        delayInFrames={6}
-        durationInFrames={100}
-        fontSize={48}
-      />
-    </div>
-  </PreviewFrame>
-);
+export const MatrixDecodePreview = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={center}>
+        {/* 48px, not the width-scaled 36: 25 monospace characters at 48px is
+            722px of the 816px content box, which is as wide as the line can go
+            before `whiteSpace: "pre"` pushes it off the frame. */}
+        <MatrixDecode
+          text={sample.toUpperCase()}
+          delayInFrames={f30(6)}
+          durationInFrames={f30(100)}
+          fontSize={48}
+        />
+      </div>
+    </PreviewFrame>
+  );
+};
 
-export const RgbGlitchTextPreview = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={center}>
-      {/* Three bursts spread across the window: the first is still tearing at
-          the enter sample, the second peaks past the middle, and the signal has
-          settled by the exit sample. A 34-frame glitch fell entirely between
-          samples and never appeared. */}
-      <RgbGlitchText
-        text="SIGNAL LOCK"
-        glitchStartFrame={ENTER_SAMPLE_FRAME - 8}
-        glitchDurationInFrames={96}
-        maxWidth="100%"
-      />
-    </div>
-  </PreviewFrame>
-);
+export const RgbGlitchTextPreview = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={center}>
+        {/* Three bursts spread across the window: the first is still tearing at
+            the enter sample, the second peaks past the middle, and the signal has
+            settled by the exit sample. A 34-frame glitch fell entirely between
+            samples and never appeared. */}
+        <RgbGlitchText
+          text="SIGNAL LOCK"
+          glitchStartFrame={ENTER_SAMPLE_FRAME - 8}
+          glitchDurationInFrames={f30(96)}
+          maxWidth="100%"
+        />
+      </div>
+    </PreviewFrame>
+  );
+};
 
 /**
  * One marquee on an empty stage reads as an unstyled div, and a single row can
@@ -290,34 +318,38 @@ const marqueeRows = [
   },
 ];
 
-export const InfiniteMarqueePreview = () => (
-  <PreviewFrame lane="atoms" padding={0}>
-    <div
-      style={{
-        width: "100%",
-        display: "flex",
-        flexDirection: "column",
-        gap: 56,
-      }}
-    >
-      {marqueeRows.map((row) => (
-        <div key={row.label} style={{ display: "grid", gap: 10 }}>
-          <div style={{ paddingInline: 48 }}>
-            <PreviewKicker lane="atoms">{row.label}</PreviewKicker>
+export const InfiniteMarqueePreview = () => {
+  // Row speeds are pixels a frame at 30 fps; this keeps them at that pace at any rate.
+  const perFrame = 30 / useVideoConfig().fps;
+  return (
+    <PreviewFrame lane="atoms" padding={0}>
+      <div
+        style={{
+          width: "100%",
+          display: "flex",
+          flexDirection: "column",
+          gap: 56,
+        }}
+      >
+        {marqueeRows.map((row) => (
+          <div key={row.label} style={{ display: "grid", gap: 10 }}>
+            <div style={{ paddingInline: 48 }}>
+              <PreviewKicker lane="atoms">{row.label}</PreviewKicker>
+            </div>
+            <InfiniteMarquee
+              text={row.text}
+              direction={row.direction}
+              speed={row.speed * perFrame}
+              fontSize={row.fontSize}
+              color={row.color}
+              fade={row.fade}
+            />
           </div>
-          <InfiniteMarquee
-            text={row.text}
-            direction={row.direction}
-            speed={row.speed}
-            fontSize={row.fontSize}
-            color={row.color}
-            fade={row.fade}
-          />
-        </div>
-      ))}
-    </div>
-  </PreviewFrame>
-);
+        ))}
+      </div>
+    </PreviewFrame>
+  );
+};
 
 /**
  * A floor marquee lives in the lower third (that is the geometry, not a bug),
@@ -355,56 +387,61 @@ export const PerspectiveMarqueePreview = () => {
   }, [continueRender, handle]);
 
   return (
-  <PreviewFrame lane="atoms" padding={0} justifyContent="stretch" alignItems="stretch">
-    <AbsoluteFill>
-      {fontReady ? (
-        <PerspectiveMarquee
-          text={sample}
-          fontSize={44}
-          fontFamily={marqueeFont.fontFamily}
-          floorTilt={62}
-          lineWidth={2}
-          nearGlow
-        />
-      ) : null}
-    </AbsoluteFill>
-    <AbsoluteFill
-      style={{
-        alignItems: "center",
-        justifyContent: "flex-start",
-        // The horizon sits at 26% of the frame (140px of 540). The title block
-        // ends above it: a full-width rule through the middle of a headline
-        // reads as a clipping bug.
-        paddingTop: 22,
-        pointerEvents: "none",
-      }}
+    <PreviewFrame
+      lane="atoms"
+      padding={0}
+      justifyContent="stretch"
+      alignItems="stretch"
     >
-      <div style={{ display: "grid", gap: 8, justifyItems: "center" }}>
-        <div
-          style={{
-            color: "rgba(244,244,245,0.58)",
-            fontSize: 24,
-            fontWeight: 500,
-            letterSpacing: "0.16em",
-            textTransform: "uppercase",
-          }}
-        >
-          {DEMO_COPY.productLaunch.subtitle}
+      <AbsoluteFill>
+        {fontReady ? (
+          <PerspectiveMarquee
+            text={sample}
+            fontSize={44}
+            fontFamily={marqueeFont.fontFamily}
+            floorTilt={62}
+            lineWidth={2}
+            nearGlow
+          />
+        ) : null}
+      </AbsoluteFill>
+      <AbsoluteFill
+        style={{
+          alignItems: "center",
+          justifyContent: "flex-start",
+          // The horizon sits at 26% of the frame (140px of 540). The title block
+          // ends above it: a full-width rule through the middle of a headline
+          // reads as a clipping bug.
+          paddingTop: 22,
+          pointerEvents: "none",
+        }}
+      >
+        <div style={{ display: "grid", gap: 8, justifyItems: "center" }}>
+          <div
+            style={{
+              color: "rgba(244,244,245,0.58)",
+              fontSize: 24,
+              fontWeight: 500,
+              letterSpacing: "0.16em",
+              textTransform: "uppercase",
+            }}
+          >
+            {DEMO_COPY.productLaunch.subtitle}
+          </div>
+          <div
+            style={{
+              color: "#f4f4f5",
+              fontSize: 64,
+              lineHeight: 0.98,
+              fontWeight: 600,
+              textAlign: "center",
+            }}
+          >
+            {DEMO_COPY.productLaunch.title}
+          </div>
         </div>
-        <div
-          style={{
-            color: "#f4f4f5",
-            fontSize: 64,
-            lineHeight: 0.98,
-            fontWeight: 600,
-            textAlign: "center",
-          }}
-        >
-          {DEMO_COPY.productLaunch.title}
-        </div>
-      </div>
-    </AbsoluteFill>
-  </PreviewFrame>
+      </AbsoluteFill>
+    </PreviewFrame>
   );
 };
 

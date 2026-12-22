@@ -34,6 +34,17 @@ describe("cuts batch 2 durations", () => {
     },
   );
 
+  it.each(DURATION_HELPERS)(
+    "%s takes the same time at 60 fps",
+    (_slug, helper, expected) => {
+      expect(helper({}, 60)).toBe(expected * 2);
+    },
+  );
+
+  it.each(DURATION_HELPERS)("%s keeps an explicit length at 60 fps", (_slug, helper) => {
+    expect(helper({ durationInFrames: 31 }, 60)).toBe(31);
+  });
+
   it.each(DURATION_HELPERS)("%s honours an explicit length", (_slug, helper) => {
     expect(helper({ durationInFrames: 31 }, 30)).toBe(31);
   });

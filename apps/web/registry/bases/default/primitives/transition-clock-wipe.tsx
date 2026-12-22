@@ -49,14 +49,18 @@ export type TransitionClockWipeConfig = {
 
 /** Clock wipe transition config for use with TransitionSeries.Transition */
 export function transitionClockWipe({
-  durationInFrames = 26,
+  durationInFrames,
   width,
   height,
   variant = "editorial",
 }: TransitionClockWipeConfig = {}) {
   return {
     presentation: autoClockWipe({ width, height }),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 26,
+      variant,
+    }),
   };
 }
 

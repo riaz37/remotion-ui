@@ -1,5 +1,6 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type GlobePoint = {
   /** Degrees east. */
@@ -144,16 +145,20 @@ export const GlobeArc: React.FC<GlobeArcProps> = ({
   spinPerSecond = 14,
   startLongitude = -40,
   tilt = 18,
-  delayInFrames = 6,
-  durationInFrames = 34,
-  staggerInFrames = 16,
+  delayInFrames: delayInFramesProp,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   sphereColor = "#0E1524",
   graticuleColor = "rgba(125,211,232,0.22)",
   arcColor = "#E8B86D",
   cityColor = "#7DD3E8",
   exitAtInFrames,
-  exitInFrames = 16,
+  exitInFrames: exitInFramesProp,
 }) => {
+  const delayInFrames = useDefaultFrames(delayInFramesProp, 6);
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 34);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 16);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 16);
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const spin = startLongitude + (frame / fps) * spinPerSecond;

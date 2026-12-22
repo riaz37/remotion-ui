@@ -1,24 +1,21 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700", "800"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  mixColor,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type WeatherCondition = "sun" | "cloud" | "rain" | "snow";
 
 export type ForecastDay = {
-  /** Two or three letters — the row divides the card width evenly. */
+  /** Two or three letters. */
   label: string;
   condition: WeatherCondition;
   high: number;
@@ -28,32 +25,39 @@ export type ForecastDay = {
 export type WeatherCardProps = {
   /** Place name across the top. */
   place?: string;
-  /** Line under the place — a time, a date, "feels like". */
+  /** Line under the place: a time, a date, "feels like". */
   detail?: string;
   /** The temperature the card counts up to. */
   temperature?: number;
-  /** Degree suffix. */
+  /** Suffix after every temperature. "°F" reads the numbers as Fahrenheit for the colours. */
   unit?: string;
   condition?: WeatherCondition;
   /** Words under the temperature. */
   conditionLabel?: string;
+  /** Up to seven days. */
   forecast?: ForecastDay[];
   /** Second the temperature starts counting. */
   temperatureAtSeconds?: number;
   /** How long the count takes. */
   countSeconds?: number;
-  /** Second the first forecast day arrives. */
+  /** Second the first forecast day rises. */
   forecastAtSeconds?: number;
   /** Seconds between forecast days. */
   staggerSeconds?: number;
   /**
-   * Seconds the card holds before it retreats. Omit to leave it up — the
-   * iconography keeps moving either way.
+   * Seconds before the forecast drops and the rest wipes away. Omit to hold;
+   * the weather keeps moving either way.
    */
   holdSeconds?: number;
+  /** Colour of the weather drawing and the type. Defaults to ink. */
   accentColor?: string;
+  /**
+   * Fixes the background. Without it the background is the temperature: teal
+   * when cold, gold when mild, red when hot.
+   */
   backgroundColor?: string;
-  theme?: "dark" | "light";
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
@@ -66,388 +70,288 @@ const DEFAULT_FORECAST: ForecastDay[] = [
   { label: "Wed", condition: "sun", high: 21, low: 12 },
 ];
 
-/** Beat plan in seconds. Temperature and forecast times come from the props. */
-const T = {
-  card: 0,
-  cardFor: 0.46,
-  head: 0.14,
-  headFor: 0.42,
-  exitFor: 0.42,
-} as const;
+const EXIT_FOR = 0.45;
+const ICE = mixColor(POSTER.teal, POSTER.paper, 0.55);
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+/** The colour of a temperature in Celsius: ice, teal, gold, red. */
+export function temperatureColor(celsius: number): string {
+  const stops: [number, string][] = [
+    [-5, ICE],
+    [9, POSTER.teal],
+    [19, POSTER.gold],
+    [29, POSTER.red],
+  ];
+  if (celsius <= stops[0][0]) return stops[0][1];
+  const upper = stops.findIndex(([at]) => celsius < at);
+  if (upper === -1) return stops[stops.length - 1][1];
+  const [fromAt, from] = stops[upper - 1];
+  const [toAt, to] = stops[upper];
+  return mixColor(from, to, (celsius - fromAt) / (toAt - fromAt));
+}
 
-const CONDITION_COLORS: Record<WeatherCondition, string> = {
-  sun: "#E8B86D",
-  cloud: "#9AA4B4",
-  rain: "#7DD3E8",
-  snow: "#CFE4F0",
-};
+const toCelsius = (value: number, unit: string) => (/f/i.test(unit) ? ((value - 32) * 5) / 9 : value);
 
-/**
- * Weather iconography that never stops: rays turn, clouds drift, drops and
- * flakes fall on a loop of their own.
- *
- * Every moving part is a pure function of the frame — `frame * rate` wrapped
- * into its own period, with per-particle offsets derived from the particle's
- * index. Nothing accumulates state, so a frame rendered out of order on a render
- * farm is identical to the same frame rendered in sequence.
- */
-const WeatherGlyph: React.FC<{
-  condition: WeatherCondition;
-  size: number;
-  frame: number;
-  fps: number;
-  color: string;
-}> = ({ condition, size, frame, fps, color }) => {
-  const seconds = frame / fps;
-
-  if (condition === "sun") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 48 48" fill="none">
-        <g
-          style={{
-            transformOrigin: "24px 24px",
-            rotate: `${seconds * 22}deg`,
-          }}
-        >
-          {Array.from({ length: 8 }, (_, index) => {
-            const angle = (index / 8) * Math.PI * 2;
-            // Rays breathe out of phase with each other so the sun pulses
-            // rather than scaling as one lump.
-            const beat = 1 + Math.sin(seconds * 3 + index) * 0.08;
-            return (
-              <line
-                key={index}
-                x1={24 + Math.cos(angle) * 13}
-                y1={24 + Math.sin(angle) * 13}
-                x2={24 + Math.cos(angle) * 19 * beat}
-                y2={24 + Math.sin(angle) * 19 * beat}
-                stroke={color}
-                strokeWidth={2.4}
-                strokeLinecap="round"
-                opacity={0.85}
-              />
-            );
-          })}
-        </g>
-        <circle cx={24} cy={24} r={9.5} fill={color} opacity={0.9} />
-      </svg>
-    );
-  }
-
-  const drift = Math.sin(seconds * 1.1) * 2.4;
-
+/** Sun, cloud, rain or snow, drawn in one colour and always moving. */
+const Sky: React.FC<{ condition: WeatherCondition; size: number; color: string; t: number }> = ({
+  condition,
+  size,
+  color,
+  t,
+}) => {
+  const cloud = (
+    <path
+      d="M28 74h46a16 16 0 0 0 0-32 22 22 0 0 0-42-6 18 18 0 0 0-4 38z"
+      fill={color}
+      transform={`translate(${Math.sin(t * 1.3) * 3} 0)`}
+    />
+  );
+  const falling = (snow: boolean) =>
+    Array.from({ length: 6 }, (_, i) => {
+      const x = 30 + i * 9;
+      const y = 76 + ((t * (snow ? 14 : 46) + i * 7) % 22);
+      return snow ? (
+        <circle key={i} cx={x + Math.sin(t * 2 + i) * 2} cy={y} r={2.6} fill={color} />
+      ) : (
+        <line key={i} x1={x} y1={y} x2={x - 2} y2={y + 6} stroke={color} strokeWidth={3.2} strokeLinecap="round" />
+      );
+    });
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none">
-      <g transform={`translate(${drift} 0)`}>
-        <ellipse cx={20} cy={22} rx={11} ry={8} fill={color} opacity={0.85} />
-        <ellipse cx={30} cy={24} rx={9} ry={6.5} fill={color} opacity={0.7} />
-      </g>
-      {condition === "rain" || condition === "snow"
-        ? Array.from({ length: 5 }, (_, index) => {
-            const period = condition === "rain" ? 0.62 : 1.5;
-            // Each drop keeps its own phase, so the fall reads as weather
-            // rather than as five things doing the same thing at once.
-            const phase = ((seconds / period) + index * 0.21) % 1;
-            const x = 12 + index * 6;
-            const y = 32 + phase * 12;
-            return condition === "rain" ? (
-              <line
-                key={index}
-                x1={x}
-                y1={y}
-                x2={x - 1.4}
-                y2={y + 4.2}
-                stroke={CONDITION_COLORS.rain}
-                strokeWidth={1.9}
-                strokeLinecap="round"
-                opacity={0.9 * Math.sin(Math.PI * phase)}
-              />
-            ) : (
-              <circle
-                key={index}
-                cx={x + Math.sin(phase * Math.PI * 2 + index) * 1.6}
-                cy={y}
-                r={1.6}
-                fill={CONDITION_COLORS.snow}
-                opacity={0.9 * Math.sin(Math.PI * phase)}
-              />
-            );
-          })
-        : null}
+    <svg width={size} height={size} viewBox="0 0 100 100" style={{ overflow: "visible" }}>
+      {condition === "sun" ? (
+        <g transform={`rotate(${t * 24} 50 50)`}>
+          <circle cx={50} cy={50} r={20} fill={color} />
+          {Array.from({ length: 10 }, (_, i) => (
+            <rect key={i} x={47.5} y={6} width={5} height={14} fill={color} transform={`rotate(${i * 36} 50 50)`} />
+          ))}
+        </g>
+      ) : (
+        <>
+          {condition === "rain" || condition === "snow" ? falling(condition === "snow") : null}
+          {cloud}
+        </>
+      )}
     </svg>
   );
 };
 
+type BodyProps = Required<
+  Pick<
+    WeatherCardProps,
+    | "place"
+    | "temperature"
+    | "unit"
+    | "condition"
+    | "forecast"
+    | "temperatureAtSeconds"
+    | "countSeconds"
+    | "forecastAtSeconds"
+    | "staggerSeconds"
+    | "fontFamily"
+    | "speed"
+  >
+> &
+  Pick<WeatherCardProps, "detail" | "conditionLabel" | "holdSeconds" | "accentColor" | "backgroundColor">;
+
+const WeatherBody: React.FC<BodyProps> = ({
+  place,
+  detail,
+  temperature,
+  unit,
+  condition,
+  conditionLabel,
+  forecast,
+  temperatureAtSeconds,
+  countSeconds,
+  forecastAtSeconds,
+  staggerSeconds,
+  accentColor,
+  backgroundColor,
+  fontFamily,
+  holdSeconds,
+  speed,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const short = Math.min(W, H);
+  const display = (text: string) => textEm(text, fontFamily);
+  const label = (text: string) => textEm(text, fontFamily, 600, -0.025);
+  const days = forecast.slice(0, 7);
+
+  // Counts up from somewhere cooler, so the frame warms with the number.
+  const from = temperature - (/f/i.test(unit) ? 20 : 12);
+  const counted = enterProgress(t, temperatureAtSeconds, countSeconds, EASING_SETTLE);
+  const now = from + (temperature - from) * counted;
+  const field = backgroundColor ?? temperatureColor(toCelsius(now, unit));
+  const ink = accentColor ?? inkOn(field);
+  const leave = leaveProgress(t, holdSeconds, 0.2, EXIT_FOR);
+  const shown = enterProgress(t, 0, 0.45, EASING_SETTLE) * (1 - leave);
+
+  const pad = short * 0.055;
+  const band = days.length > 0 ? H * (portrait ? 0.24 : 0.32) : 0;
+  const top = H - band;
+  const sky = short * (portrait ? 0.34 : 0.42);
+  const textW = W - pad * 2 - (portrait ? sky * 0.9 : sky + pad);
+  const placeSize = Math.min(short * 0.085, textW / display(place));
+  const detailSize = detail ? Math.min(short * 0.05, textW / label(detail)) : 0;
+  const caption = fitBlock({
+    text: conditionLabel ?? "",
+    maxWidth: W - pad * 2 - (portrait ? 0 : sky + pad),
+    maxHeight: top * 0.14,
+    maxSize: short * 0.06,
+    lineHeight: 1.15,
+    width: label,
+  });
+  const headH = placeSize * 1.05 + (detail ? detailSize * 1.3 : 0);
+  const room = top - pad * 2 - headH - caption.lines.length * caption.size * 1.15;
+  const widest = display(`${Math.round(Math.max(Math.abs(from), Math.abs(temperature)))}`.replace(/\d/g, "0") + unit + (from < 0 || temperature < 0 ? "-" : ""));
+  const big = Math.min(room / 0.86, (W - pad * 2 - (portrait ? 0 : sky)) / widest);
+
+  const highs = days.map((day) => toCelsius(day.high, unit));
+  const lowest = Math.min(...highs);
+  const range = Math.max(1, Math.max(...highs) - lowest);
+  const colW = W / Math.max(1, days.length);
+  const dayTitle = Math.min(short * 0.046, colW * 0.3);
+  const dayHigh = (text: string) => Math.min(short * 0.085, band * 0.3, (colW * 0.8) / display(text));
+  // Narrow columns keep the label and drop the little drawing.
+  const drawn = colW > dayTitle * 4.2;
+
+  return (
+    <AbsoluteFill style={{ background: field, color: ink, fontFamily, overflow: "hidden", whiteSpace: "nowrap" }}>
+      <AbsoluteFill style={{ clipPath: `inset(0 0 ${leave * 100}% 0)` }}>
+        <div style={{ position: "absolute", left: pad, top: pad * 0.8, clipPath: `inset(0 ${(1 - shown) * 100}% -20% 0)` }}>
+          <div style={{ fontSize: placeSize, fontWeight: 800, lineHeight: 1.05, letterSpacing: `${POSTER_TRACKING}em` }}>
+            {place}
+          </div>
+          {detail ? (
+            <div style={{ fontSize: detailSize, fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.025em" }}>{detail}</div>
+          ) : null}
+        </div>
+        <div
+          style={{
+            position: "absolute",
+            left: pad,
+            top: pad + headH,
+            height: room,
+            display: "flex",
+            alignItems: "center",
+            fontSize: big,
+            fontWeight: 800,
+            lineHeight: 0.86,
+            letterSpacing: `${POSTER_TRACKING}em`,
+            fontVariantNumeric: "tabular-nums",
+            opacity: enterProgress(t, temperatureAtSeconds - 0.2, 0.2),
+          }}
+        >
+          {Math.round(now)}
+          {unit}
+        </div>
+        {conditionLabel ? (
+          <div
+            style={{
+              position: "absolute",
+              left: pad,
+              top: pad + headH + room,
+              fontSize: caption.size,
+              fontWeight: 600,
+              lineHeight: 1.15,
+              letterSpacing: "-0.025em",
+              clipPath: `inset(0 ${(1 - enterProgress(t, temperatureAtSeconds + countSeconds * 0.5, 0.45)) * 100}% -20% 0)`,
+            }}
+          >
+            {caption.lines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </div>
+        ) : null}
+        <div
+          style={{
+            position: "absolute",
+            right: pad,
+            top: portrait ? pad * 0.6 : (top - sky) / 2,
+            scale: enterProgress(t, 0.1, 0.7, EASING_SETTLE),
+          }}
+        >
+          <Sky condition={condition} size={portrait ? sky * 0.8 : sky} color={ink} t={t} />
+        </div>
+      </AbsoluteFill>
+
+      {days.map((day, i) => {
+        const tone = temperatureColor(highs[i]);
+        const color = inkOn(tone);
+        const rise = enterProgress(t, forecastAtSeconds + i * staggerSeconds, 0.55, EASING_SETTLE);
+        const drop = leaveProgress(t, holdSeconds, i * 0.04, EXIT_FOR);
+        const tall = band * (0.84 + 0.16 * ((highs[i] - lowest) / range));
+        return (
+          <div
+            key={`${day.label}-${i}`}
+            style={{
+              position: "absolute",
+              left: i * colW,
+              width: colW + 1,
+              top: H - tall * rise + drop * tall,
+              height: tall,
+              background: tone,
+              color,
+              boxSizing: "border-box",
+              padding: `${pad * 0.45}px ${colW * 0.1}px`,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontSize: dayTitle, fontWeight: 600, letterSpacing: "-0.025em" }}>{day.label}</span>
+              {drawn ? <Sky condition={day.condition} size={dayTitle * 1.3} color={color} t={t} /> : null}
+            </div>
+            <div
+              style={{
+                marginTop: dayTitle * 0.3,
+                fontSize: dayHigh(`${day.high}°`),
+                fontWeight: 800,
+                lineHeight: 1,
+                letterSpacing: `${POSTER_TRACKING}em`,
+              }}
+            >
+              {day.high}°
+            </div>
+            <div style={{ fontSize: dayTitle, fontWeight: 600, letterSpacing: "-0.025em" }}>{day.low}°</div>
+          </div>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * The frame is the temperature. Its colour warms or cools with the number as
+ * it counts, the weather keeps moving beside it, and the forecast rises from
+ * the bottom as columns in the colour of each day's high.
+ */
 export const WeatherCard: React.FC<WeatherCardProps> = ({
   place = "Lisbon",
-  detail = "Saturday · 14:20",
+  detail = "Saturday, 14:20",
   temperature = 24,
   unit = "°",
   condition = "sun",
   conditionLabel = "Clear, light breeze",
   forecast = DEFAULT_FORECAST,
   temperatureAtSeconds = 0.4,
-  countSeconds = 1,
-  forecastAtSeconds = 1.4,
-  staggerSeconds = 0.34,
-  holdSeconds,
-  accentColor = "#E8B86D",
-  backgroundColor,
-  theme = "dark",
+  countSeconds = 1.1,
+  forecastAtSeconds = 1.3,
+  staggerSeconds = 0.1,
+  fontFamily = POSTER_FONT,
   speed = 1,
-}) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  // D1. The card was authored against a 1280x720 reference, which resolves to
-  // u = 0.75 on the 960 docs stage — so a 15-unit label landed at 11px, and at
-  // the contact sheet's 3.1x reduction that is 3.6px of mush. The reference is
-  // the whole design's scale, so shrinking it grows the card into the margin it
-  // was leaving empty *and* lifts every tier of type with it, rather than
-  // hand-tuning eight font sizes against a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-
-  const cardIn = spring({
-    frame: frame - at(T.card),
-    fps,
-    config: { damping: 18, stiffness: 130, mass: 0.85 },
-  });
-  const open = ease(T.card, T.card + T.cardFor, EASING.editorial);
-  const headIn = ease(T.head, T.head + T.headFor);
-
-  const count = ease(
-    temperatureAtSeconds,
-    temperatureAtSeconds + countSeconds,
-    EASING.editorial,
-  );
-  const shown = Math.round(interpolate(count, [0, 1], [0, temperature]));
-
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
-
-  const cardW = Math.min(width - safe.paddingLeft - safe.paddingRight, 660 * u);
-  const pad = 34 * u;
-  const glyphColor = CONDITION_COLORS[condition];
-
-  return (
-    <AbsoluteFill
-      style={{
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: `${safe.paddingTop}px ${safe.paddingRight}px`,
-      }}
-    >
-      <div
-        style={{
-          width: cardW,
-          borderRadius: 28 * u,
-          background: palette.window,
-          border: `1px solid ${palette.border}`,
-          boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${26 * u}px ${
-            64 * u
-          }px ${palette.shadow}`,
-          padding: pad,
-          position: "relative",
-          overflow: "hidden",
-          clipPath: `inset(0 0 ${(1 - open) * 100}% 0 round ${28 * u}px)`,
-          opacity: 1 - exit,
-          translate: `0 ${(1 - cardIn) * 22 * u + exit * 30 * u}px`,
-        }}
-      >
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: `radial-gradient(120% 90% at 88% 0%, ${glyphColor}20, transparent 60%)`,
-          }}
-        />
-
-        <div style={{ position: "relative" }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "flex-start",
-              justifyContent: "space-between",
-              opacity: headIn,
-              translate: `0 ${(1 - headIn) * 10 * u}px`,
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  color: palette.fg,
-                  fontSize: 27 * u,
-                  fontWeight: 700,
-                  letterSpacing: "-0.01em",
-                }}
-              >
-                {place}
-              </div>
-              {detail ? (
-                <div
-                  style={{
-                    marginTop: 3 * u,
-                    color: palette.dim,
-                    fontSize: 17.5 * u,
-                    fontWeight: 500,
-                  }}
-                >
-                  {detail}
-                </div>
-              ) : null}
-            </div>
-            <WeatherGlyph
-              condition={condition}
-              size={76 * u}
-              frame={frame}
-              fps={fps}
-              color={glyphColor}
-            />
-          </div>
-
-          <div
-            style={{
-              marginTop: 14 * u,
-              display: "flex",
-              alignItems: "flex-start",
-              opacity: count > 0 ? 1 : 0,
-            }}
-          >
-            <span
-              style={{
-                color: palette.fg,
-                fontSize: 96 * u,
-                fontWeight: 800,
-                letterSpacing: "-0.05em",
-                lineHeight: 1,
-                fontVariantNumeric: "tabular-nums",
-                translate: `0 ${(1 - count) * 10 * u}px`,
-              }}
-            >
-              {shown}
-            </span>
-            <span
-              style={{
-                marginTop: 6 * u,
-                // Brand accent, not the weather colour: the degree symbol
-                // should not change hue when the conditions do.
-                color: accentColor,
-                fontSize: 42 * u,
-                fontWeight: 700,
-              }}
-            >
-              {unit}
-            </span>
-          </div>
-
-          {conditionLabel ? (
-            <div
-              style={{
-                marginTop: 2 * u,
-                color: palette.dim,
-                fontSize: 19 * u,
-                fontWeight: 500,
-                opacity: interpolate(count, [0.5, 1], [0, 1], clamp),
-              }}
-            >
-              {conditionLabel}
-            </div>
-          ) : null}
-
-          <div
-            style={{
-              marginTop: 24 * u,
-              paddingTop: 20 * u,
-              borderTop: `1px solid ${palette.border}`,
-              display: "flex",
-            }}
-          >
-            {forecast.map((day, index) => {
-              const dayAt = forecastAtSeconds + index * staggerSeconds;
-              const dayIn = ease(dayAt, dayAt + 0.36);
-              return (
-                <div
-                  key={day.label}
-                  style={{
-                    flex: 1,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: 6 * u,
-                    opacity: dayIn,
-                    translate: `0 ${(1 - dayIn) * 12 * u}px`,
-                  }}
-                >
-                  <span
-                    style={{
-                      color: palette.dim,
-                      fontSize: 17 * u,
-                      fontWeight: 600,
-                      letterSpacing: "0.04em",
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    {day.label}
-                  </span>
-                  <WeatherGlyph
-                    condition={day.condition}
-                    size={38 * u}
-                    // Each column runs its own clock so the row is never five
-                    // glyphs moving in lockstep.
-                    frame={frame + index * 9}
-                    fps={fps}
-                    color={CONDITION_COLORS[day.condition]}
-                  />
-                  <span
-                    style={{
-                      color: palette.fg,
-                      fontSize: 17 * u,
-                      fontWeight: 700,
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
-                    {day.high}
-                    {unit}
-                  </span>
-                  <span
-                    style={{
-                      color: palette.faint,
-                      fontSize: 17 * u,
-                      fontWeight: 600,
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
-                    {day.low}
-                    {unit}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </AbsoluteFill>
-  );
-};
+  ...rest
+}) => (
+  <PosterFrame
+    background={rest.backgroundColor ?? temperatureColor(toCelsius(temperature, unit))}
+    fontFamily={fontFamily}
+    speed={speed}
+    blur={[]}
+  >
+    <WeatherBody
+      {...rest}
+      {...{ place, detail, temperature, unit, condition, conditionLabel, forecast, temperatureAtSeconds }}
+      {...{ countSeconds, forecastAtSeconds, staggerSeconds, fontFamily, speed }}
+    />
+  </PosterFrame>
+);

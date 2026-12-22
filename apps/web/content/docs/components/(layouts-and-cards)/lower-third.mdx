@@ -1,17 +1,20 @@
 ---
 title: Lower Third
-description: A name plate that wipes on, holds, and retreats the way it came.
+description: A paper ribbon with a name on it, pulled out of the side of the frame.
 ---
 
 import { LowerThirdPreview } from '@/components/previews/lower-third';
 
 <ComponentPage name="lower-third" preview={LowerThirdPreview}>
 
-The plate wipes out from the frame edge, the name rises out of its own mask, the
-role and badge settle, and with `holdSeconds` set it retreats the same way
-instead of being left standing for the rest of the cut.
+The ribbon comes out of the frame edge with the name on it. The role folds down
+from its lower edge and the badge folds up from the upper one. With `holdSeconds`
+set, the strips fold away and the ribbon goes back where it came from.
 
-`align` picks the edge it comes from. Overlay it on footage with an
-`AbsoluteFill`; it renders nothing but the plate.
+It is flat and opaque, so it reads the same over any footage, and it draws nothing
+but the ribbon. Put it on top of your clip in an `AbsoluteFill`. `align` picks the
+edge. A long name takes a second line.
+
+Set your brand with `accentColor`, `backgroundColor` and `fontFamily`.
 
 </ComponentPage>

@@ -9,6 +9,7 @@
     "fade-in",
     "fade-out",
     "glow-pulse",
+    "motion-blur",
     "motion-trail",
     "orbit-motion",
     "parallax-layers",

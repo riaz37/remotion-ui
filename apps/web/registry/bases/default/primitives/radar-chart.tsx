@@ -1,5 +1,6 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type RadarSeries = {
   label: string;
@@ -70,14 +71,18 @@ export const RadarChart: React.FC<RadarChartProps> = ({
   showLabels = true,
   showVertices = true,
   fillOpacity = 0.22,
-  durationInFrames = 18,
-  staggerInFrames = 5,
-  seriesOffsetInFrames = 10,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
+  seriesOffsetInFrames: seriesOffsetInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 18);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 5);
+  const seriesOffsetInFrames = useDefaultFrames(seriesOffsetInFramesProp, 10);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

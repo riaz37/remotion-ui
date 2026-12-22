@@ -67,8 +67,10 @@ export const EcosystemOrbit: React.FC<EcosystemOrbitProps> = ({
   satellites = ["CLI", "Scenes", "Reels", "Docs", "Registry"],
   accentColor = COLORS.center,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height, durationInFrames } = useVideoConfig();
+  const { fps, width, height, durationInFrames: rawDuration } = useVideoConfig();
+  // Timings are authored at 30 fps: `frame` and `durationInFrames` count 30ths of a second.
+  const frame = (useCurrentFrame() * 30) / fps;
+  const durationInFrames = (rawDuration * 30) / fps;
   const safe = getSafeAreaPadding({ width, height });
   const cx = width / 2;
   /** Lifted off centre so the lowest chip clears the caption. */
@@ -77,7 +79,7 @@ export const EcosystemOrbit: React.FC<EcosystemOrbitProps> = ({
   const radius = Math.min(width, height) * 0.33;
   const centerEnter = spring({
     frame,
-    fps,
+    fps: 30,
     config: { damping: 16, stiffness: 100, mass: 0.9 },
     durationInFrames: 30,
   });
@@ -112,7 +114,7 @@ export const EcosystemOrbit: React.FC<EcosystemOrbitProps> = ({
           const stagger = i * 5;
           const sp = spring({
             frame: frame - stagger,
-            fps,
+            fps: 30,
             config: { damping: 18, stiffness: 90, mass: 1 },
             durationInFrames: 45,
           });
@@ -176,7 +178,7 @@ export const EcosystemOrbit: React.FC<EcosystemOrbitProps> = ({
         const stagger = i * 5;
         const sp = spring({
           frame: frame - stagger,
-          fps,
+          fps: 30,
           config: { damping: 18, stiffness: 90, mass: 1 },
           durationInFrames: 45,
         });

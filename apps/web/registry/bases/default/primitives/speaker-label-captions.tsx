@@ -1,6 +1,7 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import type { SubtitleCue } from "@/remotion/lib/caption-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type SpeakerStyle = {
   name: string;
@@ -62,9 +63,10 @@ export const SpeakerLabelCaptions: React.FC<SpeakerLabelCaptionsProps> = ({
   cardColor = "rgba(12,12,18,0.82)",
   maxWidth = 0.7,
   showPrevious = true,
-  enterInFrames = 10,
+  enterInFrames: enterInFramesProp,
   frame: frameOverride,
 }) => {
+  const enterInFrames = useDefaultFrames(enterInFramesProp, 10);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
   const { fps } = useVideoConfig();

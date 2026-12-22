@@ -1,221 +1,292 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { PathDraw } from "@/remotion/primitives/path-draw";
-import { getSafeAreaPadding, scaleFont } from "@/remotion/lib/layout";
-import { DELAY, DURATION, EASING, STAGGER } from "@/remotion/lib/motion-tokens";
-import { springSmooth } from "@/remotion/lib/springs";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["500", "600"],
-  subsets: ["latin"],
-});
+import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from "remotion";
+import { clampProgress, fitViewBox, getPathDrawStyles, pathLength, samplePath } from "@/remotion/lib/path-utils";
+import {
+  fitBlock,
+  groundOf,
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type LogoRevealProps = {
   /** One path, or several drawn in sequence for a multi-stroke mark. */
   pathD: string | string[];
   /** Omit to frame the mark automatically from its bounding box. */
   viewBox?: string;
-  /** Mark size in pixels — defaults to a share of the frame's short edge. */
+  /** Mark size in pixels once it stands beside the name. */
   size?: number;
+  /** Name that slides out from behind the mark. */
   wordmark?: string;
   tagline?: string;
   stroke?: string;
+  /** In the units of the artwork. */
   strokeWidth?: number;
   /** Fill flooded into the mark once the stroke closes. */
   fill?: string;
   backgroundColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
+  /** Ink or paper background. Without it the mark is drawn on gold. */
+  theme?: "dark" | "light";
   /**
-   * Seconds the finished lockup holds before it retreats. Omit to leave it up
-   * for the rest of the scene — inside a `TransitionSeries` the transition
-   * should cover the tail rather than the mark fading under it.
+   * Seconds before the mark takes the name back and undraws. Omit to leave the
+   * lockup up, which is right inside a `TransitionSeries`.
    */
   holdSeconds?: number;
+  /** Animation speed multiplier. */
+  speed?: number;
 };
 
-const COLORS = {
-  bg: "#080810",
-  stroke: "#e8b86d",
-  glow: "rgba(232,184,109,0.22)",
-  ink: "#f4f4f5",
-  muted: "rgba(244,244,245,0.6)",
+/** Beat plan in seconds. */
+const T = {
+  draw: 0,
+  drawFor: 1.15,
+  /** The mark steps aside and the name comes out from behind it. */
+  lock: 1.2,
+  lockFor: 0.6,
+  tagline: 1.6,
+  exitFor: 0.34,
 } as const;
 
-/** Beats: bloom → mark draws → wordmark → tagline. */
-const BEATS = {
-  mark: DELAY.short,
-  wordmark: DELAY.short + DURATION.slow,
-  tagline: DELAY.short + DURATION.slow + STAGGER.relaxed,
-} as const;
+/** How close the camera starts to the pen. */
+const ZOOM = 4.2;
+const EASING_PEN = Easing.bezier(0.45, 0.1, 0.35, 1);
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
 
-/** Length of the retreat once `holdSeconds` is up, in seconds. */
-const EXIT_FOR = 0.42;
+/** Progress of each path when the pen draws them one after the other. */
+function penProgress(lengths: number[], progress: number): number[] {
+  const total = lengths.reduce((a, b) => a + b, 0) || 1;
+  return lengths.map((length, i) => {
+    const before = lengths.slice(0, i).reduce((a, b) => a + b, 0);
+    return clampProgress((progress * total - before) / Math.max(1e-6, length));
+  });
+}
 
-export const LogoReveal: React.FC<LogoRevealProps> = ({
+/** Where the camera looks: the pen, averaged so it never jumps between strokes. */
+function penPoint(paths: string[], lengths: number[], progress: number): { x: number; y: number } {
+  const points = [-0.09, -0.06, -0.03, 0, 0.03, 0.06, 0.09].map((offset) => {
+    const each = penProgress(lengths, clampProgress(progress + offset));
+    const active = each.findIndex((value) => value < 1);
+    const index = active < 0 ? paths.length - 1 : active;
+    return samplePath(paths[index], each[index]);
+  });
+  return {
+    x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
+    y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+  };
+}
+
+type BodyProps = Required<Pick<LogoRevealProps, "pathD" | "fontFamily" | "speed">> &
+  Pick<
+    LogoRevealProps,
+    "viewBox" | "size" | "wordmark" | "tagline" | "strokeWidth" | "fill" | "holdSeconds"
+  > & { stroke: string; field: string; ink: string };
+
+const LogoBody: React.FC<BodyProps> = ({
   pathD,
   viewBox,
   size,
   wordmark,
   tagline,
-  stroke = COLORS.stroke,
+  stroke,
   strokeWidth,
   fill,
-  backgroundColor = COLORS.bg,
+  field,
+  ink,
+  fontFamily,
   holdSeconds,
+  speed,
 }) => {
   const frame = useCurrentFrame();
-  const { width, height, fps } = useVideoConfig();
-  const safeArea = getSafeAreaPadding({ width, height });
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const short = Math.min(W, H);
+  const paths = (Array.isArray(pathD) ? pathD : [pathD]).filter(Boolean);
+  if (paths.length === 0) return <AbsoluteFill style={{ background: field }} />;
 
-  const hasCopy = Boolean(wordmark || tagline);
-  // Without a wordmark the mark carries the whole frame, so it grows to fill
-  // the space the copy would otherwise take.
-  const markSize =
-    size ?? Math.round(Math.min(width, height) * (hasCopy ? 0.4 : 0.56));
-  const lineWidth = strokeWidth ?? Math.max(2, Math.round(markSize * 0.022));
-  const drawFrames = DURATION.slow * 2;
+  const tight = fitViewBox(paths).split(/[\s,]+/).map(Number);
+  const line = strokeWidth ?? Math.max(tight[2], tight[3]) * 0.075;
+  const [bx, by, bw, bh] = (viewBox ?? fitViewBox(paths, line * 0.6)).split(/[\s,]+/).map(Number);
+  const ratio = bw / Math.max(1e-6, bh);
 
-  // The bloom lands first and settles under the mark, so the frame is never
-  // empty while the stroke is still short.
-  const bloom = spring({
-    frame,
-    fps,
-    config: springSmooth,
-    durationInFrames: DURATION.slow,
+  // Lockup: side by side in landscape, stacked in portrait.
+  const em = wordmark ? textEm(wordmark, fontFamily) : 0;
+  const wide = W * (portrait ? 0.88 : 0.86);
+  const name = !wordmark
+    ? 0
+    : portrait
+      ? Math.min(wide / em, H * 0.2)
+      : size
+        ? Math.min((wide - size * ratio * 1.2) / em, H * 0.36)
+        : Math.min(wide / (em + ratio * 1.4), H * 0.36);
+  const alone = short * (portrait ? 0.66 : 0.62);
+  const markHeight = size ?? (wordmark ? (portrait ? short * 0.34 : name * 1.2) : alone);
+  const markWidth = markHeight * ratio;
+  const gap = portrait ? H * 0.02 : name * 0.18;
+  const tag = fitBlock({
+    text: tagline ?? "",
+    maxWidth: W * 0.86,
+    maxHeight: H * 0.12,
+    maxSize: short * 0.066,
+    lineHeight: 1.2,
+    width: (text) => textEm(text, fontFamily, 600, -0.025),
   });
-
-  const wordmarkLift = spring({
-    frame: frame - BEATS.wordmark,
-    fps,
-    config: springSmooth,
-    durationInFrames: DURATION.normal,
-  });
-  const taglineIn = interpolate(
-    frame,
-    [BEATS.tagline, BEATS.tagline + DURATION.normal],
-    [0, 1],
-    {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-      easing: EASING.enter,
-    },
-  );
-
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(
-          frame,
-          [holdSeconds * fps, (holdSeconds + EXIT_FOR) * fps],
-          [0, 1],
-          {
-            easing: EASING.exit,
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          },
-        );
-  // The plate keeps its background and the lockup leaves over it, so a scene
-  // stacked under this one is not revealed by the exit.
-  const leaving = {
-    opacity: 1 - exit,
-    translate: `0 ${exit * -scaleFont(26, width)}px`,
+  const tagHeight = tagline ? tag.lines.length * tag.size * 1.2 + H * 0.035 : 0;
+  const groupWidth = wordmark && !portrait ? markWidth + gap + em * name : markWidth;
+  const groupHeight = wordmark && portrait ? markHeight + gap + name : Math.max(markHeight, name);
+  const top = (H - groupHeight - tagHeight) / 2;
+  const home = {
+    x: portrait || !wordmark ? W / 2 : (W - groupWidth) / 2 + markWidth / 2,
+    y: portrait ? top + markHeight / 2 : top + groupHeight / 2,
   };
 
+  const drawn = enterProgress(t, T.draw, T.drawFor, EASING_PEN);
+  const erased = leaveProgress(t, holdSeconds, 0.26, T.exitFor);
+  const moves = Boolean(wordmark || tagline);
+  const locked =
+    (moves ? enterProgress(t, T.lock, T.lockFor, EASING_SETTLE) : 0) *
+    (1 - leaveProgress(t, holdSeconds, 0, 0.3));
+  const each = penProgress(paths.map(pathLength), drawn);
+  const pen = penPoint(paths, paths.map(pathLength), drawn);
+  // Perceptual zoom: equal ratios per frame, so the pull back has an even speed.
+  const away = enterProgress(t, 0.1, T.drawFor + 0.05, Easing.bezier(0.6, 0, 0.25, 1));
+  const zoom = ZOOM ** (1 - away);
+  const follow = 1 - away;
+  const height = mix(alone, markHeight, locked);
+  const width = height * ratio;
+  const look = {
+    x: ((pen.x - bx) / bw - 0.5) * width * zoom * follow,
+    y: ((pen.y - by) / bh - 0.5) * height * zoom * follow,
+  };
+  const at = { x: mix(W / 2, home.x, locked), y: mix(H / 2, home.y, locked) };
+  const flood = fill ? enterProgress(t, T.drawFor - 0.1, 0.35) * (1 - erased) : 0;
+  const tagIn = enterProgress(t, T.tagline, 0.45, EASING_SETTLE) * (1 - leaveProgress(t, holdSeconds, 0, 0.2));
+
+  // The name is only ever visible on the far side of the mark.
+  const edge = at.x + width / 2 + gap * 0.4;
+  const nameX = portrait ? (W - em * name) / 2 : mix(at.x - em * name, home.x + markWidth / 2 + gap, locked);
+  const nameTop = portrait ? top + markHeight + gap : home.y - name / 2;
+
   return (
-    <div
-      style={{
-        width,
-        height,
-        backgroundColor,
-        paddingLeft: safeArea.paddingLeft,
-        paddingRight: safeArea.paddingRight,
-        paddingTop: safeArea.paddingTop,
-        paddingBottom: safeArea.paddingBottom,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: scaleFont(28, width),
-        position: "relative",
-        fontFamily,
-      }}
-    >
-      <div
-        style={{
-          position: "relative",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          scale: 0.92 + bloom * 0.08,
-          ...leaving,
-        }}
-      >
-        <div
+    <AbsoluteFill style={{ background: field, color: ink, fontFamily, overflow: "hidden" }}>
+      <AbsoluteFill style={{ scale: drift(frame - ((T.lock + 0.3) * fps) / speed, fps / speed, 0.01) }}>
+        {wordmark && locked > 0 ? (
+          <AbsoluteFill
+            style={{
+              clipPath: portrait
+                ? `inset(${at.y + height / 2 + gap * 0.4}px 0 0 0)`
+                : `inset(0 0 0 ${edge}px)`,
+            }}
+          >
+            <div
+              style={{
+                position: "absolute",
+                left: nameX,
+                top: portrait ? mix(nameTop - name * 1.5, nameTop, locked) : nameTop,
+                fontSize: name,
+                fontWeight: 800,
+                lineHeight: 1,
+                letterSpacing: `${POSTER_TRACKING}em`,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {wordmark}
+            </div>
+          </AbsoluteFill>
+        ) : null}
+
+        <svg
+          width={width * zoom}
+          height={height * zoom}
+          viewBox={`${bx} ${by} ${bw} ${bh}`}
           style={{
             position: "absolute",
-            width: markSize * 1.8,
-            height: markSize * 1.8,
-            borderRadius: "50%",
-            background: `radial-gradient(circle, ${COLORS.glow}, transparent 70%)`,
-            filter: `blur(${scaleFont(36, width)}px)`,
-            opacity: bloom * 0.9,
-            scale: 0.8 + bloom * 0.35,
-            pointerEvents: "none",
-          }}
-        />
-        <PathDraw
-          d={pathD}
-          viewBox={viewBox}
-          width={markSize}
-          height={markSize}
-          stroke={stroke}
-          strokeWidth={lineWidth}
-          fill={fill}
-          delayInFrames={BEATS.mark}
-          durationInFrames={drawFrames}
-          staggerInFrames={STAGGER.normal}
-        />
-      </div>
-
-      {wordmark ? (
-        <div
-          style={{
-            color: COLORS.ink,
-            fontSize: scaleFont(84, width),
-            fontWeight: 600,
-            lineHeight: 1,
-            letterSpacing: -0.5,
-            textAlign: "center",
-            opacity: wordmarkLift * (1 - exit),
-            translate: `0 ${
-              (1 - wordmarkLift) * scaleFont(28, width) -
-              exit * scaleFont(26, width)
-            }px`,
+            overflow: "visible",
+            left: at.x - (width * zoom) / 2 - look.x,
+            top: at.y - (height * zoom) / 2 - look.y,
           }}
         >
-          {wordmark}
-        </div>
-      ) : null}
+          {paths.map((path, i) => {
+            const shown = Math.min(each[i], 1 - erased);
+            return (
+              <g key={i}>
+                {fill ? <path d={path} fill={fill} opacity={flood} /> : null}
+                {shown > 0.001 ? (
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke={stroke}
+                    strokeWidth={line}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    {...(shown < 1 ? getPathDrawStyles(shown, path) : {})}
+                  />
+                ) : null}
+              </g>
+            );
+          })}
+        </svg>
 
-      {tagline ? (
-        <div
-          style={{
-            color: COLORS.muted,
-            fontSize: scaleFont(40, width),
-            fontWeight: 500,
-            lineHeight: 1.2,
-            textAlign: "center",
-            maxWidth: width * 0.7,
-            opacity: taglineIn * (1 - exit),
-            translate: `0 ${
-              (1 - taglineIn) * scaleFont(16, width) -
-              exit * scaleFont(26, width)
-            }px`,
-          }}
-        >
-          {tagline}
-        </div>
-      ) : null}
-    </div>
+        {tagline ? (
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              width: W,
+              top: top + groupHeight + H * 0.035,
+              textAlign: "center",
+              fontSize: tag.size,
+              fontWeight: 600,
+              lineHeight: 1.2,
+              letterSpacing: "-0.025em",
+              clipPath: `inset(0 ${(1 - tagIn) * 50}%)`,
+            }}
+          >
+            {tag.lines.map((row) => (
+              <div key={row}>{row}</div>
+            ))}
+          </div>
+        ) : null}
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * The camera rides the pen. It starts so close that the line is the whole
+ * frame, pulls back as the mark is drawn, and then the mark steps aside and
+ * the name comes out from behind it.
+ */
+export const LogoReveal: React.FC<LogoRevealProps> = ({
+  stroke,
+  backgroundColor,
+  fontFamily = POSTER_FONT,
+  theme,
+  holdSeconds,
+  speed = 1,
+  ...rest
+}) => {
+  const field =
+    backgroundColor ?? (theme === "dark" ? POSTER.ink : theme === "light" ? POSTER.paper : POSTER.gold);
+  const ink = inkOn(groundOf(field, theme));
+
+  return (
+    <PosterFrame
+      background={field}
+      fontFamily={fontFamily}
+      speed={speed}
+      blur={[
+        [0, T.tagline + 0.3],
+        ...(holdSeconds === undefined ? [] : [[holdSeconds, holdSeconds + 0.7] as const]),
+      ]}
+    >
+      <LogoBody {...rest} {...{ field, ink, fontFamily, holdSeconds, speed }} stroke={stroke ?? ink} />
+    </PosterFrame>
   );
 };

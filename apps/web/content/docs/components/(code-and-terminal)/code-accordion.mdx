@@ -1,12 +1,18 @@
 ---
 title: Code Accordion
-description: Stepped walkthrough where each section opens, writes its code, and is checked off.
+description: Steps open one at a time; the open row fills with colour and its code is written beneath.
 ---
 
 import { CodeAccordionPreview } from '@/components/previews/code-accordion';
 
 <ComponentPage name="code-accordion" preview={CodeAccordionPreview}>
 
-Steps play in order: a section opens, writes its code, holds, then closes with a check as the next one takes over. Pass `activeIndex` to pin a single step open instead of walking the list.
+Each step is a numbered row. The open step's row fills with `accentColor` from
+the left and its code is written out beneath it; after `stepSeconds` it closes
+as the next one opens, and the last stays open. Pass `activeIndex` to play a
+single step that opens and stays open.
+
+`stepSeconds` was called `holdSeconds` before; `holdSeconds` now wipes the steps
+off at the end.
 
 </ComponentPage>

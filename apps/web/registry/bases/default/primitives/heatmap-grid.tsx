@@ -1,5 +1,6 @@
 import { interpolate, interpolateColors, useCurrentFrame } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type HeatmapGridProps = {
   /** Row-major intensities. Rows may be ragged; short rows are padded empty. */
@@ -61,14 +62,18 @@ export const HeatmapGrid: React.FC<HeatmapGridProps> = ({
   columnLabels,
   labelColor = "rgba(250,250,250,0.5)",
   showLegend = true,
-  durationInFrames = 14,
-  columnStaggerInFrames = 3,
-  rowStaggerInFrames = 1.5,
+  durationInFrames: durationInFramesProp,
+  columnStaggerInFrames: columnStaggerInFramesProp,
+  rowStaggerInFrames: rowStaggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 14);
+  const columnStaggerInFrames = useDefaultFrames(columnStaggerInFramesProp, 3);
+  const rowStaggerInFrames = useDefaultFrames(rowStaggerInFramesProp, 1.5);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

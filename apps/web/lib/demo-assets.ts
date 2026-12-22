@@ -18,15 +18,18 @@ export const DEMO_PALETTE = {
   amber: "#f59e0b",
   teal: "#2dd4bf",
   rose: "#f472b6",
-  bg: "#080810",
-  bgRaised: "#0c0c14",
+  bg: "#0B0B0A",
+  bgRaised: "#161614",
   text: "#fafafa",
   muted: "#71717a",
 } as const;
 
 /** Docs preview backdrop — matches caption-scene / audiogram-scene plate */
-export const SCENE_PREVIEW_GRADIENT =
-  `radial-gradient(circle at 18% 18%, rgba(232,184,109,0.14) 0%, transparent 46%), radial-gradient(circle at 82% 64%, rgba(45,212,191,0.10) 0%, transparent 52%), linear-gradient(to bottom, #050510 0%, ${DEMO_PALETTE.bg} 100%)`;
+/**
+ * Field behind transparent overlay previews: flat ink, no glow. Overlays are
+ * better shown over `DEMO_PHOTO_SRC`; this is the fallback when there is none.
+ */
+export const SCENE_PREVIEW_GRADIENT = `linear-gradient(${DEMO_PALETTE.bg}, ${DEMO_PALETTE.bg})`;
 
 /** Aspect presets for docs preview QA */
 export const PREVIEW_LANDSCAPE = { width: 960, height: 540 } as const;

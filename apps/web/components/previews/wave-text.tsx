@@ -2,6 +2,7 @@
 
 import { WaveText } from "../../registry/bases/default/primitives/wave-text";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * The audit samples at 15% / 50% / 90% of the window (frames 18, 60 and 108 on
@@ -18,21 +19,25 @@ const stage = {
   textAlign: "center" as const,
 };
 
-export const WaveTextPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={stage}>
-      <WaveText
-        text="Ride the sine"
-        amplitude={0.2}
-        wavelength={5}
-        periodInFrames={32}
-        scale={0.08}
-        shade={0.3}
-        delayInFrames={2}
-        staggerInFrames={3}
-        durationInFrames={20}
-        fontSize={82}
-      />
-    </div>
-  </PreviewFrame>
-);
+export const WaveTextPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={stage}>
+        <WaveText
+          text="Ride the sine"
+          amplitude={0.2}
+          wavelength={5}
+          // WaveText scales its period to the frame rate itself.
+          periodInFrames={32}
+          scale={0.08}
+          shade={0.3}
+          delayInFrames={f30(2)}
+          staggerInFrames={f30(3)}
+          durationInFrames={f30(20)}
+          fontSize={82}
+        />
+      </div>
+    </PreviewFrame>
+  );
+};

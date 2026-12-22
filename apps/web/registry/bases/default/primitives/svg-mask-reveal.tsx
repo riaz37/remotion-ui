@@ -8,6 +8,7 @@ import {
 } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
 import { MORPH_SHAPES, type MorphShapeName } from "@/remotion/lib/path-morph";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type SvgMaskRevealProps = {
   /** What the mask reveals. Anything renderable — media, a scene, a gradient. */
@@ -55,12 +56,13 @@ export const SvgMaskReveal: React.FC<SvgMaskRevealProps> = ({
   shape = "circle",
   origin = { x: 0.5, y: 0.5 },
   delayInFrames = 0,
-  durationInFrames = 40,
+  durationInFrames: durationInFramesProp,
   rotation = 0,
   bouncy = false,
   invert = false,
   backgroundColor,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 40);
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   // Mask ids are document-global, and the composition id is shared by every

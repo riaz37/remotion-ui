@@ -1,29 +1,18 @@
 ---
 title: Tab Switch Panel
-description: An app window whose tabs switch on their own, the pill gliding while panels slide through.
+description: A slab slides along the tabs and the new panel pushes the old one out the same way.
 ---
 
 import { TabSwitchPanelPreview } from '@/components/previews/tab-switch-panel';
 
 <ComponentPage name="tab-switch-panel" preview={TabSwitchPanelPreview}>
 
-The pill travels along the tab bar while the outgoing panel slides off and the
-incoming one arrives behind it. Rows trail the headline by a little more each
-step down, so a panel reads as one object with depth rather than as a stack of
-independent fades.
+A slab of `accentColor` slides along the tab row to the next tab, and the new
+panel pushes the old one out in the same direction. Every tab is visited once
+from `startIndex`, then the last holds. Each panel has a large headline, a
+summary and label and value rows.
 
-Tabs share the bar width evenly. That is what lets the pill's travel be pure
-arithmetic: no text measurement, so the indicator can never drift out of
-register with the label beneath it. The trade is that one long label squeezes
-every other tab, so keep labels to a word or two.
-
-The scene walks forward from `startIndex` to the last tab and stops; it does not
-wrap. Total run time is `firstSwitchAtSeconds + switchEverySeconds × (tabs.length - 1 - startIndex) + transitionSeconds`,
-which is the number to check before setting `holdSeconds`: a hold shorter than
-that cuts the window away mid-switch.
-
-Panels cross-fade faster than they travel, on purpose: the outgoing panel is
-gone before the incoming one is half way, so the two never sit on top of each
-other as unreadable double text.
+Tab labels share one size; keep them to a word or two. With `holdSeconds` the
+panel wipes off.
 
 </ComponentPage>

@@ -1,20 +1,18 @@
 import { linearTiming, springTiming } from "@remotion/transitions";
-import type { TransitionPresentationComponentProps } from "@remotion/transitions";
+import type {
+  TransitionPresentationComponentProps,
+  TransitionTiming,
+} from "@remotion/transitions";
 import { Easing, interpolate } from "remotion";
 import { springSmooth } from "./springs";
+import { framesAtFps } from "./timing";
 
 export type TransitionVariant = "linear" | "spring" | "editorial";
 
 /** Balanced ease-in-out — matches `EASING.editorial` from `motion-tokens`. */
 const EASING_CUT = Easing.bezier(0.45, 0, 0.55, 1);
 
-export function resolveTransitionTiming({
-  durationInFrames,
-  variant = "editorial",
-}: {
-  durationInFrames: number;
-  variant?: TransitionVariant;
-}) {
+function timingFor(durationInFrames: number, variant: TransitionVariant): TransitionTiming {
   if (variant === "spring") {
     return springTiming({ config: springSmooth, durationInFrames });
   }
@@ -30,10 +28,43 @@ export function resolveTransitionTiming({
   });
 }
 
+/**
+ * Timing for `TransitionSeries.Transition`.
+ *
+ * `durationInFrames` is the caller's and is used as given. Without it the
+ * transition runs `defaultFrames`, authored at 30 fps and resolved against the
+ * composition's frame rate, so a cut takes the same time at 60 fps.
+ */
+export function resolveTransitionTiming({
+  durationInFrames,
+  defaultFrames = 22,
+  variant = "editorial",
+}: {
+  durationInFrames?: number;
+  defaultFrames?: number;
+  variant?: TransitionVariant;
+}): TransitionTiming {
+  if (durationInFrames !== undefined) return timingFor(durationInFrames, variant);
+
+  const at = (fps: number) =>
+    timingFor(Math.max(1, Math.round(framesAtFps(defaultFrames, fps))), variant);
+  return {
+    getDurationInFrames: ({ fps }) => at(fps).getDurationInFrames({ fps }),
+    getProgress: ({ frame, fps }) => at(fps).getProgress({ frame, fps }),
+  };
+}
+
 export type TransitionDirection =
   TransitionPresentationComponentProps<
     Record<string, unknown>
   >["presentationDirection"];
+
+/**
+ * In a crossfade the incoming scene is opaque by here, and only then does the
+ * outgoing one start to fade. Fading both together leaves neither of them
+ * solid in the middle of the cut, and the background shows through.
+ */
+const FADE_COVERED_AT = 0.75;
 
 export type TransitionPhase = {
   isEntering: boolean;
@@ -112,7 +143,7 @@ export function transitionPhase(
       isEntering,
       displace: 1 - arrived,
       opacity: fade
-        ? interpolate(presentationProgress, [0, 0.42, 1], [0, 0.72, 1], {
+        ? interpolate(presentationProgress, [0, FADE_COVERED_AT], [0, 1], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           })
@@ -132,7 +163,7 @@ export function transitionPhase(
     isEntering,
     displace: left,
     opacity: fade
-      ? interpolate(presentationProgress, [0, 0.58, 1], [1, 0.42, 0], {
+      ? interpolate(presentationProgress, [FADE_COVERED_AT, 1], [1, 0], {
           extrapolateLeft: "clamp",
           extrapolateRight: "clamp",
         })

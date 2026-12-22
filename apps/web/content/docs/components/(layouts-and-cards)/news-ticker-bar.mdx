@@ -1,22 +1,24 @@
 ---
 title: News Ticker Bar
-description: A broadcast lower bar with a standing flag and a headline crawl.
+description: A broadcast bar. The flag colour sweeps across to open it, then pulls back and uncovers a crawl already moving.
 ---
 
 import { NewsTickerBarPreview } from '@/components/previews/news-ticker-bar';
 
 <ComponentPage name="news-ticker-bar" preview={NewsTickerBarPreview}>
 
-The bar rises from the frame edge, the flag wipes out ahead of the crawl, and the
-headlines run continuously: two copies of the run chase each other so the loop
-never shows a seam. Headlines dissolve into the right edge instead of being
-sliced off against the dateline.
+Lay it over footage: the scene is transparent around the bar. The flag colour
+sweeps across the full width, then pulls back to the flag's own width, and the
+headlines are already crawling underneath. Two copies of the run chase each
+other, so the loop never shows a seam.
 
-`infinite-marquee` is the generic looping-text primitive. This is the dressed
-news bar built on the same idea, with the flag, strapline and timestamp furniture
-a broadcast frame needs. Drop `strapline` for a single-line bar.
+A long `flag` breaks onto two lines and never takes more than about a third of
+the bar. Drop `strapline` for a single-line bar. `pixelsPerSecond` is measured
+at a 720 px short edge, so the crawl reads the same at every frame size.
 
-Crawl speed is `pixelsPerSecond` in layout units, so it stays consistent across
-frame sizes.
+`holdSeconds` sweeps the flag colour back across and takes the bar out through
+the right edge. For plain looping text, use `infinite-marquee`.
+
+Set your brand with `accentColor`, `theme` and `fontFamily`.
 
 </ComponentPage>

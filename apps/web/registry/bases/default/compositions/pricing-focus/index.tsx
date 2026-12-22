@@ -73,8 +73,9 @@ const EXIT_DURATION = 26;
 export const PricingFocus: React.FC<PricingFocusProps> = ({
   tiers = DEFAULT_TIERS,
 }) => {
-  const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { width, height, fps } = useVideoConfig();
+  // Timings are authored at 30 fps; `frame` counts 30ths of a second at any rate.
+  const frame = (useCurrentFrame() * 30) / fps;
   const safe = getSafeAreaPadding({ width, height });
   const focusIndex = tiers.findIndex((t) => t.featured);
 

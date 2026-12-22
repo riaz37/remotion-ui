@@ -4,7 +4,7 @@ import { scaleFont } from "@/remotion/lib/layout";
 
 export type InfiniteMarqueeProps = {
   text: string;
-  /** Pixels travelled per frame. */
+  /** Pixels travelled per frame. Default: 2 at 30 fps, the same pace at any rate. */
   speed?: number;
   /** Which way the text travels. */
   direction?: "left" | "right";
@@ -66,7 +66,7 @@ function getTextWidth(
  */
 export const InfiniteMarquee: React.FC<InfiniteMarqueeProps> = ({
   text,
-  speed = 2,
+  speed: speedProp,
   direction = "left",
   fade = DEFAULT_FADE,
   fontSize: fontSizeProp,
@@ -76,7 +76,9 @@ export const InfiniteMarquee: React.FC<InfiniteMarqueeProps> = ({
   gap = 48,
 }) => {
   const frame = useCurrentFrame();
-  const { width } = useVideoConfig();
+  const { width, fps } = useVideoConfig();
+  // The default is 2 px a frame at 30 fps, so it crosses at the same pace at 60.
+  const speed = speedProp ?? (2 * 30) / fps;
   const fontSize = fontSizeProp ?? scaleFont(56, width);
 
   const tileWidth =

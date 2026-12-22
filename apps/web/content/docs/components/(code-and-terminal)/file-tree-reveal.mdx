@@ -1,29 +1,17 @@
 ---
 title: File Tree Reveal
-description: A project tree opening itself node by node, folders turning as their contents arrive.
+description: Rows slide out of their parent's indent as guide lines run down, then a slab sweeps under the selected file.
 ---
 
 import { FileTreeRevealPreview } from '@/components/previews/file-tree-reveal';
 
 <ComponentPage name="file-tree-reveal" preview={FileTreeRevealPreview}>
 
-Rows arrive in depth-first display order, so a folder is always on screen before
-anything inside it. The tree expands rather than assembling out of order. Each
-row takes up its own height as it appears, which pushes the rows beneath it down
-instead of fading them onto a fixed grid, and each folder's chevron turns on the
-same frames its first child arrives.
+Rows arrive in reading order, each sliding out of its parent's indent while a
+guide line runs down from the folder. Folders are set heavy with a trailing
+slash. Once the tree is complete a slab of `accentColor` sweeps under
+`selectedPath`. A long name shrinks only itself.
 
-Nodes are folders when they have a `children` array, files when they do not. An
-empty array is a folder with nothing in it, which is why there is no `kind`
-field to keep in sync.
-
-`selectedPath` is the slash-joined path from the root (`src/scenes/lower-third.tsx`,
-not just the file name), so a tree with the same name under two folders selects
-the one you meant. Omit it to leave nothing selected.
-
-File names take their colour from the extension, using the same token palette
-the code components use, so a tree standing next to `code-reveal` or
-`code-diff-wipe` agrees with it. This component shows structure; those two show
-the contents of a file.
+With `holdSeconds` the tree wipes off.
 
 </ComponentPage>

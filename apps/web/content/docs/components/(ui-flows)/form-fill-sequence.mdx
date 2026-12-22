@@ -1,29 +1,18 @@
 ---
 title: Form Fill Sequence
-description: A sign-up form filling itself out field by field, each one validating before the next takes focus.
+description: Values typed at their own pace; each field's line fills into a slab when it is complete.
 ---
 
 import { FormFillSequencePreview } from '@/components/previews/form-fill-sequence';
 
 <ComponentPage name="form-fill-sequence" preview={FormFillSequencePreview}>
 
-The caret drops into the first field, types its value, and the field ticks green
-before focus moves on. The submit button stays disabled until the last field has
-validated, so the ending reads as a consequence of the form rather than a
-separate flourish.
+Each value is typed at `charsPerSecond`, so a long email visibly takes longer
+than a short name. When a field is complete its line fills upward into a slab
+of `validColor` behind the value; once every field is done the button fills
+with `accentColor` and swaps to `successLabel`. In landscape the heading sits
+beside the form; in portrait above it. A long value shrinks only itself.
 
-Field timings are not fixed constants: each one is derived from its own value
-length and `charsPerSecond`, so a long email visibly takes longer to enter than
-a short name and the whole sequence lengthens when you pass more fields. Budget
-roughly `value.length / charsPerSecond + 0.26s` per field when you are fitting
-this into a cut.
-
-`accentColor` is the focus ring and the armed button; `validColor` is the tick
-and the settled border. They are separate props on purpose: collapsing them
-into one colour makes "this field has focus" and "this field passed"
-indistinguishable at a glance.
-
-Typing here is the subject. When the typing is only setup for a result list,
-reach for `search-results-populate` instead.
+With `holdSeconds` the form wipes off.
 
 </ComponentPage>

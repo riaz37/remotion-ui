@@ -1,36 +1,43 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
-import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-import { markEmphasis, markerEdges } from "@/remotion/lib/text-emphasis";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  balanceLines,
+  fitBlock,
+  groundOf,
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  readableOn,
+  textEm,
+} from "@/remotion/lib/poster";
+import { markEmphasis } from "@/remotion/lib/text-emphasis";
+import { drift, EASING_CUT_IN, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type QuoteCardProps = {
   quote: string;
   /**
-   * Phrase inside the quote swept with a marker, word by word. Matched
+   * Phrase inside the quote that takes the accent colour, word by word. Matched
    * case-insensitively over the whole quote, so it may span a line break.
    */
   emphasis?: string;
   author?: string;
-  /** Second attribution line — role, company, handle. */
+  /** Second attribution line: role, company, handle. */
   role?: string;
-  /** Initials in the attribution disc. Falls back to the author's initials. */
+  /** Initials in a disc beside the attribution. Omit to leave the disc out. */
   initials?: string;
-  /** Characters per line the quote is balanced to. */
+  /** Characters per line. Omit to break the quote where it can be set largest. */
   charsPerLine?: number;
   backgroundColor?: string;
+  /** The quote marks and the emphasised phrase. */
   accentColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   theme?: "dark" | "light";
   /**
-   * Seconds after which the card leaves. Omit to hold — correct inside a
-   * `TransitionSeries`, where the transition covers the tail, and wrong on its
-   * own, where the scene stands still for the rest of the clip.
+   * Seconds before the marks close on the quote again. Omit to hold, which is
+   * right inside a `TransitionSeries`, where the transition covers the tail.
    */
   holdSeconds?: number;
   /** Animation speed multiplier. */
@@ -39,335 +46,269 @@ export type QuoteCardProps = {
 
 /** Beat plan in seconds. */
 const T = {
-  mark: 0,
-  quote: 0.3,
-  lineStagger: 0.34,
-  /** Marker starts once the quote is standing. */
-  sweep: 1.4,
-  sweepStagger: 0.3,
-  attribution: 2.4,
-  exitFor: 0.4,
+  land: 0,
+  landFor: 0.26,
+  part: 0.5,
+  partFor: 0.8,
+  emphasis: 1.3,
+  perWord: 0.1,
+  author: 1.15,
+  exitFor: 0.5,
 } as const;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+const LINE = 1;
+const MARK =
+  "M24 4C12 10 4 21 4 34c0 8 5 14 12 14s12-5 12-12-5-12-11-12c-1 0-2 0-3 .3C16 18 20 11 27 7l-3-3ZM58 4C46 10 38 21 38 34c0 8 5 14 12 14s12-5 12-12-5-12-11-12c-1 0-2 0-3 .3C50 18 54 11 61 7l-3-3Z";
+/** Width over height of the mark's own box. */
+const MARK_RATIO = 58 / 44;
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
 
-const WORD_GAP = "0.28em";
+type BodyProps = Required<Pick<QuoteCardProps, "quote" | "accentColor" | "fontFamily" | "speed">> &
+  Pick<QuoteCardProps, "emphasis" | "author" | "role" | "initials" | "charsPerLine" | "holdSeconds"> & {
+    field: string;
+    ground: string;
+  };
 
-/** A last line shorter than this share of the target reads as a runt. */
-const RUNT_RATIO = 0.4;
-
-/**
- * Greedy wrap plus a lookback pass that keeps the last line from being a runt.
- *
- * Greedy alone can strand a single short word on its own line. When that
- * happens the pass pulls words back off the previous line — one at a time, and
- * only while the last line still fits the target — until it reads as a line.
- */
-function balanceLines(text: string, target: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = "";
-
-  for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (candidate.length > target && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = candidate;
-    }
-  }
-  if (line) {
-    lines.push(line);
-  }
-
-  // Lookback: rebalance a runt last line against the one above it.
-  const runtLimit = target * RUNT_RATIO;
-  let balanced = lines;
-  while (balanced.length > 1) {
-    const last = balanced[balanced.length - 1];
-    const donor = balanced[balanced.length - 2];
-    const donorWords = donor.split(" ");
-    if (last.length >= runtLimit || donorWords.length < 2) {
-      break;
-    }
-    const moved = donorWords[donorWords.length - 1];
-    const nextLast = `${moved} ${last}`;
-    if (nextLast.length > target) {
-      break;
-    }
-    balanced = [
-      ...balanced.slice(0, -2),
-      donorWords.slice(0, -1).join(" "),
-      nextLast,
-    ];
-  }
-  return balanced;
-}
-
-/**
- * A pull quote read aloud rather than pasted in: the quote mark draws, the
- * quote rises line by line out of its own masks, a marker sweeps the phrase the
- * speaker leant on, and the attribution arrives last.
- */
-export const QuoteCard: React.FC<QuoteCardProps> = ({
+const QuoteBody: React.FC<BodyProps> = ({
   quote,
   emphasis,
   author,
   role,
   initials,
-  charsPerLine = 30,
-  backgroundColor,
-  accentColor = "#F472B6",
-  theme = "dark",
+  charsPerLine,
+  accentColor,
+  field,
+  ground,
+  fontFamily,
   holdSeconds,
-  speed = 1,
+  speed,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const short = Math.min(W, H);
+  const ink = inkOn(ground);
+  const display = (text: string) => textEm(text, fontFamily);
 
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
+  const padX = W * (portrait ? 0.06 : 0.045);
+  const padY = H * (portrait ? 0.05 : 0.065);
+  const mark = short * (portrait ? 0.17 : 0.135);
+  const gap = H * (portrait ? 0.03 : 0.028);
+  const top = padY + mark + gap;
+  const room = H - top * 2;
+  const fitted = fitBlock({
+    text: quote,
+    maxWidth: W - padX * 2,
+    maxHeight: room,
+    maxSize: H * 0.3,
+    maxLines: portrait ? 10 : 6,
+    lineHeight: LINE,
+    width: display,
+  });
+  const asked = charsPerLine
+    ? balanceLines(quote, Math.ceil(quote.length / charsPerLine), display)
+    : undefined;
+  const lines = asked ?? fitted.lines;
+  const size = asked
+    ? Math.min((W - padX * 2) / Math.max(0.01, ...asked.map(display)), room / (asked.length * LINE))
+    : fitted.size;
 
-  const stage = {
-    w: width - safe.paddingLeft - safe.paddingRight,
-    h: height - safe.paddingTop - safe.paddingBottom,
-  };
-  const portrait = height > width;
-  const u = portrait
-    ? Math.min(stage.w / 620, stage.h / 1120)
-    : Math.min(stage.w / 1120, stage.h / 620);
-
-  // Emphasis is matched over the whole quote and then sliced per line — a
-  // per-line match silently drops any phrase that spans the break.
-  const words = markEmphasis(quote, emphasis);
-  const lines = balanceLines(quote, charsPerLine);
-  let cursor = 0;
-  const lineWords = lines.map((line) => {
-    const length = line.split(/\s+/).filter(Boolean).length;
-    const slice = words.slice(cursor, cursor + length);
-    cursor += length;
-    return slice;
+  const words = markEmphasis(lines.join(" "), emphasis);
+  const rows = lines.map((line, i) => {
+    const before = lines.slice(0, i).reduce((sum, row) => sum + row.split(" ").length, 0);
+    return words.slice(before, before + line.split(" ").length);
   });
 
-  const markDraw = ease(T.mark, T.mark + 0.6, EASING.editorial);
-  const attributionIn = ease(T.attribution, T.attribution + 0.5);
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(
-          frame,
-          [at(holdSeconds), at(holdSeconds + T.exitFor)],
-          [0, 1],
-          { easing: EASING.exit, ...clamp },
-        );
-  const quoteSize = 62 * u;
-  const badge =
-    initials ??
-    (author
-      ? author
-          .split(/\s+/)
-          .slice(0, 2)
-          .map((part) => part[0])
-          .join("")
-          .toUpperCase()
-      : "");
+  const closing = leaveProgress(t, holdSeconds, 0.05, 0.36);
+  const parted = enterProgress(t, T.part, T.partFor, EASING_SETTLE) * (1 - closing);
+  const landed = enterProgress(t, T.land, T.landFor, EASING_CUT_IN);
+  const gone = leaveProgress(t, holdSeconds, 0.36, 0.2);
+  const authorIn =
+    enterProgress(t, T.author, 0.5, EASING_SETTLE) * (1 - leaveProgress(t, holdSeconds, 0, 0.22));
 
-  return (
-    <div
+  // Both marks start as one large pair in the middle, then run to their corners.
+  const bigMark = short * 0.4;
+  const height = mix(bigMark, mark, parted);
+  const width = height * MARK_RATIO;
+  const apart = width / 2 + height * 0.14;
+  const opening = {
+    x: mix(W / 2 - apart, padX + width / 2, parted),
+    y: mix(H / 2, padY + height / 2, parted),
+  };
+  const glyph = (x: number, y: number, flipped: boolean) => (
+    <svg
+      width={width}
+      height={height}
+      viewBox="4 4 58 44"
       style={{
-        width,
-        height,
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        position: "relative",
-        overflow: "hidden",
-        display: "grid",
-        placeItems: "center",
+        position: "absolute",
+        left: x - width / 2,
+        top: y - height / 2,
+        // They slam together from the sides and go out the same way they met.
+        transform: `translateX(${(flipped ? 1 : -1) * (1 - landed) * W * 0.7}px) scale(${1 - gone}) rotate(${flipped ? 180 : 0}deg)`,
       }}
     >
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          background: `radial-gradient(ellipse 60% 50% at 50% 42%, ${accentColor}1A, transparent 72%)`,
-        }}
-      />
+      <path d={MARK} fill={accentColor} />
+    </svg>
+  );
 
-      <div
-        style={{
-          position: "relative",
-          width: Math.min(stage.w, 980 * u),
-          display: "flex",
-          flexDirection: "column",
-          gap: 22 * u,
-          opacity: 1 - exit,
-          translate: `0 ${exit * -26 * u}px`,
-        }}
-      >
-        {/* Quote mark, drawn rather than typed */}
-        <svg
-          width={64 * u}
-          height={52 * u}
-          viewBox="0 0 64 52"
-          fill="none"
-          style={{ opacity: markDraw }}
-        >
-          <path
-            d="M24 4C12 10 4 21 4 34c0 8 5 14 12 14s12-5 12-12-5-12-11-12c-1 0-2 0-3 .3C16 18 20 11 27 7l-3-3ZM58 4C46 10 38 21 38 34c0 8 5 14 12 14s12-5 12-12-5-12-11-12c-1 0-2 0-3 .3C50 18 54 11 61 7l-3-3Z"
-            fill={accentColor}
-            fillOpacity={0.9}
-            style={{
-              translate: `0 ${(1 - markDraw) * 14 * u}px`,
-            }}
-          />
-        </svg>
+  const beside = W - padX * 2 - mark * MARK_RATIO * 1.25 - (initials ? mark * 0.86 + short * 0.03 : 0);
+  const nameSize = Math.min(short * 0.062, beside / Math.max(1, display(author ?? "")));
+  const about = fitBlock({
+    text: role ?? "",
+    maxWidth: beside,
+    maxHeight: mark - nameSize * 1.1,
+    maxSize: short * 0.047,
+    lineHeight: 1.15,
+    width: (text) => textEm(text, fontFamily, 600, -0.02),
+  });
+  const hot = readableOn(ground, accentColor);
 
+  return (
+    <AbsoluteFill style={{ background: field, color: ink, fontFamily, overflow: "hidden" }}>
+      <AbsoluteFill style={{ scale: drift(frame - ((T.part + 0.5) * fps) / speed, fps / speed, 0.007) }}>
         <div
           style={{
-            color: palette.fg,
-            fontSize: quoteSize,
-            fontWeight: 600,
-            lineHeight: 1.28,
-            letterSpacing: "-0.02em",
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: W,
+            height: H,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            paddingLeft: padX,
+            boxSizing: "border-box",
+            fontSize: size,
+            fontWeight: 800,
+            lineHeight: LINE,
+            letterSpacing: `${POSTER_TRACKING}em`,
+            whiteSpace: "nowrap",
+            // Nothing shows outside the two marks.
+            clipPath: `inset(${mix(50, 0, parted)}% ${mix(50, 0, parted)}%)`,
           }}
         >
-          {lineWords.map((line, lineIndex) => {
-            const lineIn = ease(
-              T.quote + lineIndex * T.lineStagger,
-              T.quote + lineIndex * T.lineStagger + 0.55,
-            );
-            return (
-              <span
-                key={`line-${lineIndex}`}
-                style={{
-                  display: "block",
-                  overflow: "hidden",
-                  paddingBottom: "0.06em",
-                }}
-              >
-                <span
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: `0 ${WORD_GAP}`,
-                    translate: `0 ${(1 - lineIn) * 100}%`,
-                  }}
-                >
-                  {line.map((word, wordIndex) => {
-                    if (!word.marked) {
-                      return (
-                        <span key={`w-${lineIndex}-${wordIndex}`}>
-                          {word.text}
-                        </span>
-                      );
-                    }
-                    const sweep = ease(
-                      T.sweep + word.order * T.sweepStagger,
-                      T.sweep + word.order * T.sweepStagger + 0.34,
-                      EASING.editorial,
-                    );
-                    const edges = markerEdges(
-                      line,
-                      wordIndex,
-                      WORD_GAP,
-                      6 * u,
-                      6 * u,
-                    );
-                    return (
-                      <span
-                        key={`w-${lineIndex}-${wordIndex}`}
-                        style={{ position: "relative", whiteSpace: "nowrap" }}
-                      >
+          {rows.map((row, i) => (
+            <div key={i}>
+              {row.map((word, n) => {
+                const lit = word.marked
+                  ? enterProgress(t, T.emphasis + word.order * T.perWord, 0.3, EASING_CUT_IN)
+                  : 0;
+                return (
+                  <span key={n}>
+                    <span style={{ position: "relative", display: "inline-block" }}>
+                      {/* Two halves of one word, so nothing is painted over its neighbours. */}
+                      <span style={{ display: "inline-block", clipPath: lit > 0 ? `inset(-30% -10% -30% ${lit * 100}%)` : undefined }}>
+                        {word.text}
+                      </span>
+                      {lit > 0 ? (
                         <span
                           style={{
                             position: "absolute",
-                            top: "0.1em",
-                            bottom: "0.06em",
-                            left: edges.left,
-                            right: edges.right,
-                            background: `${accentColor}44`,
-                            borderTopLeftRadius: edges.borderTopLeftRadius,
-                            borderBottomLeftRadius: edges.borderBottomLeftRadius,
-                            borderTopRightRadius: edges.borderTopRightRadius,
-                            borderBottomRightRadius:
-                              edges.borderBottomRightRadius,
-                            transformOrigin: "left center",
-                            scale: `${sweep} 1`,
+                            left: 0,
+                            top: 0,
+                            color: hot,
+                            clipPath: `inset(-30% ${lit < 1 ? (1 - lit) * 100 : -10}% -30% -10%)`,
                           }}
-                        />
-                        <span style={{ position: "relative" }}>
+                        >
                           {word.text}
                         </span>
-                      </span>
-                    );
-                  })}
-                </span>
-              </span>
-            );
-          })}
+                      ) : null}
+                    </span>
+                    {n < row.length - 1 ? " " : null}
+                  </span>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         {author ? (
           <div
             style={{
+              position: "absolute",
+              left: padX,
+              bottom: padY,
+              height: mark,
               display: "flex",
               alignItems: "center",
-              gap: 14 * u,
-              opacity: attributionIn,
-              translate: `${(1 - attributionIn) * -16 * u}px 0`,
+              gap: short * 0.03,
+              whiteSpace: "nowrap",
+              clipPath: `inset(0 ${(1 - authorIn) * 100}% 0 0)`,
             }}
           >
-            {badge ? (
+            {initials ? (
               <div
                 style={{
-                  width: 62 * u,
-                  height: 62 * u,
+                  width: mark * 0.86,
+                  height: mark * 0.86,
                   borderRadius: "50%",
                   display: "grid",
                   placeItems: "center",
-                  background: `${accentColor}22`,
-                  border: `1px solid ${accentColor}55`,
-                  color: accentColor,
-                  fontSize: 24 * u,
-                  fontWeight: 700,
+                  background: ink,
+                  color: ground,
+                  fontSize: mark * 0.36,
+                  fontWeight: 800,
+                  letterSpacing: "-0.03em",
                 }}
               >
-                {badge}
+                {initials}
               </div>
             ) : null}
             <div>
-              <div
-                style={{
-                  color: palette.fg,
-                  fontSize: 30 * u,
-                  fontWeight: 600,
-                }}
-              >
+              <div style={{ fontSize: nameSize, fontWeight: 800, lineHeight: 1.15, letterSpacing: "-0.035em" }}>
                 {author}
               </div>
               {role ? (
-                <div
-                  style={{
-                    marginTop: 2 * u,
-                    color: palette.faint,
-                    fontSize: 23 * u,
-                  }}
-                >
-                  {role}
+                <div style={{ fontSize: about.size, fontWeight: 600, lineHeight: 1.15, letterSpacing: "-0.02em" }}>
+                  {about.lines.map((line) => (
+                    <div key={line}>{line}</div>
+                  ))}
                 </div>
               ) : null}
             </div>
           </div>
         ) : null}
-      </div>
-    </div>
+
+        {glyph(opening.x, opening.y, false)}
+        {glyph(W - opening.x, H - opening.y, true)}
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * Two quote marks do all the work. They slam together in the middle of the
+ * frame, push apart to opposite corners, and the quote is what was between
+ * them. On the way out they close on it.
+ */
+export const QuoteCard: React.FC<QuoteCardProps> = ({
+  accentColor = POSTER.red,
+  backgroundColor,
+  fontFamily = POSTER_FONT,
+  theme = "light",
+  holdSeconds,
+  speed = 1,
+  ...rest
+}) => {
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+
+  return (
+    <PosterFrame
+      background={field}
+      fontFamily={fontFamily}
+      speed={speed}
+      blur={[
+        [0, 1.5],
+        ...(holdSeconds === undefined ? [] : [[holdSeconds, holdSeconds + 0.7] as const]),
+      ]}
+    >
+      <QuoteBody
+        {...rest}
+        {...{ accentColor, field, fontFamily, holdSeconds, speed }}
+        ground={groundOf(field, theme)}
+      />
+    </PosterFrame>
   );
 };

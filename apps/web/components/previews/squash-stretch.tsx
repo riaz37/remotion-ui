@@ -3,6 +3,7 @@
 import { AbsoluteFill } from "remotion";
 import { SquashStretch } from "../../registry/bases/default/primitives/squash-stretch";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const Ball: React.FC = () => (
   <div
@@ -26,22 +27,25 @@ const Ball: React.FC = () => (
  * The floor line is preview chrome, not part of the component: squash without a
  * surface to squash against reads as a scale glitch.
  */
-export const SquashStretchPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={0}>
-    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 96 }}>
-      <SquashStretch
-        mode="bounce"
-        periodInFrames={27}
-        travel={212}
-        squash={0.34}
-        stretch={0.2}
-        contact={0.24}
-      >
-        <Ball />
-      </SquashStretch>
-    </AbsoluteFill>
-    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 96 }}>
-      <div style={{ width: 700, height: 2, background: "rgba(255,255,255,0.18)" }} />
-    </AbsoluteFill>
-  </PreviewFrame>
-);
+export const SquashStretchPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={0}>
+      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 96 }}>
+        <SquashStretch
+          mode="bounce"
+          periodInFrames={f30(27)}
+          travel={212}
+          squash={0.34}
+          stretch={0.2}
+          contact={0.24}
+        >
+          <Ball />
+        </SquashStretch>
+      </AbsoluteFill>
+      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 96 }}>
+        <div style={{ width: 700, height: 2, background: "rgba(255,255,255,0.18)" }} />
+      </AbsoluteFill>
+    </PreviewFrame>
+  );
+};

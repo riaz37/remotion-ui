@@ -8,6 +8,7 @@ import {
   scaleValue,
 } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type StackedSeries = {
   label: string;
@@ -77,13 +78,16 @@ export const StackedAreaChart: React.FC<StackedAreaChartProps> = ({
   labelColor = "rgba(250,250,250,0.55)",
   fillOpacity = 0.85,
   valueFormatter = formatAxisValue,
-  durationInFrames = 60,
-  bandOffsetInFrames = 8,
+  durationInFrames: durationInFramesProp,
+  bandOffsetInFrames: bandOffsetInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 60);
+  const bandOffsetInFrames = useDefaultFrames(bandOffsetInFramesProp, 8);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
   // Two charts on one composition would otherwise share clip ids and the second

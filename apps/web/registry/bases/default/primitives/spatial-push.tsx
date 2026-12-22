@@ -1,6 +1,6 @@
 import type { TransitionPresentation } from "@remotion/transitions";
 import { useMemo } from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, useVideoConfig } from "remotion";
 import {
   resolveTransitionTiming,
   transitionPhase,
@@ -51,6 +51,7 @@ const SpatialPushPresentation: React.FC<
     tilt = 0,
   },
 }) => {
+  const { width, height } = useVideoConfig();
   // Both scenes are locked to the same travel across the whole window: a push
   // is one move of two panels, not two independent entrances.
   const phase = transitionPhase(presentationProgress, presentationDirection, {
@@ -68,14 +69,21 @@ const SpatialPushPresentation: React.FC<
     // Overscan only pays for the tilt. Without one the panels are already
     // flush edge to edge, and scaling them would open the seam it closes.
     const scale = tilt === 0 ? 1 : 1 + phase.displace * 0.06;
-    const shift = axis === "x" ? `${travel}% 0%` : `0% ${travel}%`;
+    /* Two panels meeting at a fractional pixel both antialias their edge, and
+     * the background flickers through the seam as a hairline. The outgoing one
+     * sits underneath, so tuck it 2px under its neighbour, but never further than it has
+     * travelled, or the far edge of the frame opens up instead. */
+    const travelled = (Math.abs(travel) / 100) * (axis === "x" ? width : height);
+    const tuck = phase.isEntering ? 0 : sign * Math.min(2, travelled);
+    const offset = `calc(${travel}% + ${tuck}px)`;
+    const shift = axis === "x" ? `${offset} 0%` : `0% ${offset}`;
 
     return {
       translate: shift,
       transform: `perspective(${perspective}px) ${rotate}(${angle}deg) scale(${scale})`,
       transformOrigin: "center center",
     };
-  }, [direction, perspective, phase.displace, phase.isEntering, pushDepth, tilt]);
+  }, [direction, perspective, phase.displace, phase.isEntering, pushDepth, tilt, width, height]);
 
   return <AbsoluteFill style={style}>{children}</AbsoluteFill>;
 };
@@ -100,7 +108,7 @@ export type TransitionSpatialPushConfig = {
 };
 
 export function transitionSpatialPush({
-  durationInFrames = 24,
+  durationInFrames,
   direction = "from-left",
   perspective = 1200,
   pushDepth = 1,
@@ -109,7 +117,11 @@ export function transitionSpatialPush({
 }: TransitionSpatialPushConfig = {}) {
   return {
     presentation: spatialPush({ direction, perspective, pushDepth, tilt }),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 24,
+      variant,
+    }),
   };
 }
 

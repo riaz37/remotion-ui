@@ -9,6 +9,7 @@ import {
   waypointsToPath,
   type PathPoint,
 } from "@/remotion/lib/path-utils";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type CursorPoint = PathPoint;
 
@@ -34,7 +35,7 @@ const CLICK_DURATION = 18;
 export const CursorPath: React.FC<CursorPathProps> = ({
   points = [],
   d,
-  durationInFrames = 90,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   color = "#e8b86d",
   size = 34,
@@ -42,8 +43,10 @@ export const CursorPath: React.FC<CursorPathProps> = ({
   trail = "draw",
   clickAt = [],
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 90);
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const clickDuration = useDefaultFrames(undefined, CLICK_DURATION);
   const path = d ?? waypointsToPath(points, smoothing);
 
   if (!path) {
@@ -119,7 +122,7 @@ export const CursorPath: React.FC<CursorPathProps> = ({
           frame: frame - startFrame,
           fps,
           config: springSnappy,
-          durationInFrames: CLICK_DURATION,
+          durationInFrames: clickDuration,
         });
         if (pulse <= 0 || pulse >= 1) {
           return null;

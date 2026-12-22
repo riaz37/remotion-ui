@@ -190,10 +190,11 @@ export const WaveformLine: React.FC<WaveformLineProps> = ({
   const buckets = samples ?? (isEnvelope ? 88 : 128);
   const traceSamples = isEnvelope ? buckets * 6 : buckets;
   const amplitude = amplitudeScale ?? (isEnvelope ? 0.94 : 0.48);
-  const frame = useCurrentFrame();
   const { durationInFrames, fps, width: compositionWidth } = useVideoConfig();
+  const frame = useCurrentFrame();
+  const frameAt30 = (frame * 30) / fps;
   const width = widthProp ?? compositionWidth;
-  const enter = interpolate(frame, [0, 14], [0, 1], {
+  const enter = interpolate(frameAt30, [0, 14], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.bezier(0.16, 1, 0.3, 1),
@@ -217,7 +218,7 @@ export const WaveformLine: React.FC<WaveformLineProps> = ({
         windowInSeconds,
         dataOffsetInSeconds,
       })
-    : placeholderWaveform(traceSamples, frame);
+    : placeholderWaveform(traceSamples, frameAt30);
 
   const path = isEnvelope
     ? envelopePath({

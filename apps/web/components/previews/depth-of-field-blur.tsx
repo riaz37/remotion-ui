@@ -4,6 +4,7 @@ import { AbsoluteFill } from "remotion";
 import { DepthOfFieldBlur } from "../../registry/bases/default/primitives/depth-of-field-blur";
 import { DEMO_COPY } from "@/lib/demo-assets";
 import { PreviewFrame, ProductCard } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const FarPlane: React.FC = () => (
   <AbsoluteFill
@@ -66,32 +67,35 @@ const NearPlane: React.FC = () => (
  * Three planes at three depths and three places in the frame: a rack focus is
  * only visible as a relationship between planes.
  */
-export const DepthOfFieldBlurPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={0}>
-    <DepthOfFieldBlur
-      focusFrom={1}
-      focusTo={0}
-      startAtInFrames={24}
-      durationInFrames={66}
-      maxBlur={20}
-      aperture={2.6}
-      dim={0.4}
-      layers={[
-        { content: <FarPlane />, depth: 1 },
-        {
-          content: (
-            <PreviewFrame lane="blocks" backgroundColor="transparent" padding={72}>
-              <ProductCard
-                kicker="Rack focus"
-                title="Depth of field"
-                detail={DEMO_COPY.productLaunch.subtitle}
-              />
-            </PreviewFrame>
-          ),
-          depth: 0.4,
-        },
-        { content: <NearPlane />, depth: 0 },
-      ]}
-    />
-  </PreviewFrame>
-);
+export const DepthOfFieldBlurPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={0}>
+      <DepthOfFieldBlur
+        focusFrom={1}
+        focusTo={0}
+        startAtInFrames={f30(24)}
+        durationInFrames={f30(66)}
+        maxBlur={20}
+        aperture={2.6}
+        dim={0.4}
+        layers={[
+          { content: <FarPlane />, depth: 1 },
+          {
+            content: (
+              <PreviewFrame lane="blocks" backgroundColor="transparent" padding={72}>
+                <ProductCard
+                  kicker="Rack focus"
+                  title="Depth of field"
+                  detail={DEMO_COPY.productLaunch.subtitle}
+                />
+              </PreviewFrame>
+            ),
+            depth: 0.4,
+          },
+          { content: <NearPlane />, depth: 0 },
+        ]}
+      />
+    </PreviewFrame>
+  );
+};

@@ -1,227 +1,199 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
-import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-import { fitHeadline } from "@/remotion/lib/text-fit-utils";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["500", "600", "700"],
-  subsets: ["latin"],
-});
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  balanceLines,
+  groundOf,
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type CaptionBumperProps = {
   /** The line the bumper exists to land. */
   text: string;
-  /** Small label above it — segment, chapter, timestamp. */
+  /** Small line above it: segment, chapter, timestamp. */
   eyebrow?: string;
-  /** Largest type size at a 1280-wide stage. */
+  /** Caps the type, in pixels on a 1280-wide frame. Without it the text fills the frame. */
   maxFontSize?: number;
   /**
-   * Seconds the line holds before the bumper wipes out. Omit to hold to the end
-   * of the composition.
+   * Seconds before the lines shut like a blind. Omit to hold, which is right
+   * inside a `TransitionSeries`, where the transition covers the tail.
    */
   holdSeconds?: number;
   backgroundColor?: string;
+  /** Band behind the last line. */
   accentColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
+  /** Ink or paper background. Without it the card is red. */
   theme?: "dark" | "light";
   /** Animation speed multiplier. */
   speed?: number;
 };
 
 /** Beat plan in seconds. */
-const T = {
-  /** Ground wipes in behind the line. */
-  ground: 0,
-  groundFor: 0.4,
-  eyebrow: 0.16,
-  word: 0.3,
-  /** Added per word — capped so long copy still finishes inside `wordsBudget`. */
-  wordStagger: 0.055,
-  /**
-   * Total span every word must have started landing within, regardless of
-   * word count. Without this, long copy (or a 2x-length stress test) staggers
-   * so far past the beat that later words are still mid-slide, clipped by
-   * their own reveal mask, when the line is supposed to be fully readable —
-   * the clipped fragment reads as a ghost overlapping the settled words.
-   */
-  wordsBudget: 0.7,
-  /** Rule draws under the line once the words have landed. */
-  rule: 0.62,
-  exitFor: 0.36,
-} as const;
-
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+const T = { first: 0, stagger: 0.42, arriveFor: 0.5, exitFor: 0.38 } as const;
+/** How much taller the newest line is than the ones it has pushed flat. */
+const LEAD = 4.5;
+/** Height of a line of type in em, ascender to descender. */
+const LINE = 0.98;
 
 /**
- * A bumper that punches its line in rather than fading a sentence up: the
- * ground wipes in, the words land one after another, a rule draws under them,
- * and the whole card wipes out again when its hold is over — the shape a
- * between-beats card actually needs.
+ * Share of the height each line has. `arrivals` runs 0 to 1 per line, plus one
+ * last entry for the moment they even out to their natural heights.
+ */
+export function lineShares(arrivals: number[], natural: number[]): number[] {
+  const settled = arrivals[natural.length] ?? 0;
+  const sum = natural.reduce((a, b) => a + b, 0) || 1;
+  const pushed = natural.map((_, i) => arrivals[i] * (1 + LEAD * (1 - (arrivals[i + 1] ?? 0))));
+  const room = pushed.reduce((a, b) => a + b, 0) || 1;
+  return natural.map((size, i) => (pushed[i] / room) * (1 - settled) + (size / sum) * settled);
+}
+
+type BodyProps = Required<Pick<CaptionBumperProps, "text" | "accentColor" | "fontFamily" | "speed">> &
+  Pick<CaptionBumperProps, "eyebrow" | "maxFontSize" | "holdSeconds"> & { field: string; ground: string };
+
+const BumperBody: React.FC<BodyProps> = ({
+  text,
+  eyebrow,
+  maxFontSize,
+  accentColor,
+  field,
+  ground,
+  fontFamily,
+  holdSeconds,
+  speed,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const display = (copy: string) => textEm(copy, fontFamily);
+  const head = eyebrow ? short * 0.11 : 0;
+  const room = H - head;
+  const cap = maxFontSize === undefined ? Infinity : (maxFontSize * W) / 1280;
+
+  // Enough lines that, at full width, they come out about as tall as the frame.
+  const { lines, sizes } = Array.from({ length: 6 }, (_, i) => balanceLines(text, i + 1, display))
+    .map((broken) => {
+      const fitted = broken.map((line) => Math.min(cap, (W * 0.94) / Math.max(0.01, display(line))));
+      const tall = fitted.reduce((a, b) => a + b, 0) * LINE;
+      return { lines: broken, sizes: fitted, miss: Math.abs(Math.log(Math.max(1, tall) / room)) };
+    })
+    .reduce((best, next) => (next.miss < best.miss - 0.01 ? next : best));
+
+  const arrivals = Array.from({ length: lines.length + 1 }, (_, i) =>
+    enterProgress(t, T.first + i * T.stagger, T.arriveFor, EASING_SETTLE),
+  );
+  const shares = lineShares(arrivals, sizes);
+  const tall = sizes.reduce((a, b) => a + b, 0) * LINE;
+  const block = cap === Infinity ? room : Math.min(room, tall * 1.25);
+  const shut = 1 - leaveProgress(t, holdSeconds, 0, T.exitFor);
+  const settledAt = ((T.first + lines.length * T.stagger) * fps) / speed;
+
+  return (
+    <AbsoluteFill style={{ background: field, color: inkOn(ground), fontFamily, overflow: "hidden" }}>
+      {eyebrow ? (
+        <div
+          style={{
+            height: head,
+            lineHeight: `${head}px`,
+            textAlign: "center",
+            fontSize: Math.min(short * 0.052, (W * 0.9) / textEm(eyebrow, fontFamily, 600, -0.025)),
+            fontWeight: 600,
+            letterSpacing: "-0.025em",
+            whiteSpace: "nowrap",
+            opacity: enterProgress(t, 0.1, 0.3) * shut,
+          }}
+        >
+          {eyebrow}
+        </div>
+      ) : null}
+      <div
+        style={{
+          height: room,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+        }}
+      >
+        {lines.map((line, i) => {
+          const height = shares[i] * block * shut;
+          const last = i === lines.length - 1 && lines.length > 1;
+          return (
+            <div
+              key={`${line}-${i}`}
+              style={{
+                height,
+                flexShrink: 0,
+                overflow: "hidden",
+                background: last ? accentColor : undefined,
+                color: last ? inkOn(accentColor) : undefined,
+              }}
+            >
+              <div
+                style={{
+                  width: W,
+                  height: sizes[i] * LINE,
+                  fontSize: sizes[i],
+                  fontWeight: 800,
+                  lineHeight: LINE,
+                  letterSpacing: `${POSTER_TRACKING}em`,
+                  textAlign: "center",
+                  whiteSpace: "nowrap",
+                  transformOrigin: "center top",
+                  transform: `scale(${drift(frame - settledAt, fps / speed, 0.008)}, ${height / (sizes[i] * LINE)})`,
+                }}
+              >
+                {line}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * Type under pressure. Each line arrives as tall as the frame allows and
+ * squashes the lines before it flat, until the last one lands and they all
+ * spring back to fill the card together.
  */
 export const CaptionBumper: React.FC<CaptionBumperProps> = ({
   text,
-  eyebrow,
-  maxFontSize = 84,
-  holdSeconds,
   backgroundColor,
-  accentColor = "#F472B6",
-  theme = "dark",
+  accentColor,
+  fontFamily = POSTER_FONT,
+  theme,
+  holdSeconds,
   speed = 1,
+  ...rest
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const stage = {
-    w: width - safe.paddingLeft - safe.paddingRight,
-    h: height - safe.paddingTop - safe.paddingBottom,
-  };
-  const portrait = height > width;
-  const u = portrait
-    ? Math.min(stage.w / 620, stage.h / 1120)
-    : Math.min(stage.w / 1120, stage.h / 620);
-
-  const words = text.split(/\s+/).filter(Boolean);
-  const fontSize = fitHeadline({
-    text,
-    maxWidth: stage.w,
-    maxFontSize: maxFontSize * u,
-    minFontSize: 30 * u,
-  });
-
-  const ground = ease(T.ground, T.ground + T.groundFor, EASING.editorial);
-  const eyebrowIn = eyebrow ? ease(T.eyebrow, T.eyebrow + 0.4) : 0;
-  // Longer copy gets a tighter per-word stagger so the whole line always
-  // finishes landing inside `wordsBudget`, instead of the reveal stretching
-  // past the beat and leaving trailing words visibly mid-clip at the hold.
-  const wordStagger =
-    words.length > 1
-      ? Math.min(T.wordStagger, T.wordsBudget / (words.length - 1))
-      : 0;
-  const lastWord = T.word + (words.length - 1) * wordStagger + 0.4;
-  const rule = ease(Math.max(T.rule, lastWord - 0.1), lastWord + 0.4, EASING.editorial);
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(
-          frame,
-          [at(holdSeconds), at(holdSeconds + T.exitFor)],
-          [0, 1],
-          { easing: EASING.exit, ...clamp },
-        );
+  const field =
+    backgroundColor ?? (theme === "dark" ? POSTER.ink : theme === "light" ? POSTER.paper : POSTER.red);
+  const band = accentColor ?? (theme === "dark" ? POSTER.gold : theme === "light" ? POSTER.red : POSTER.paper);
 
   return (
-    <div
-      style={{
-        width,
-        height,
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        position: "relative",
-        overflow: "hidden",
-        display: "grid",
-        placeItems: "center",
-      }}
+    <PosterFrame
+      background={field}
+      fontFamily={fontFamily}
+      speed={speed}
+      blur={[
+        [0, T.first + 6 * T.stagger + T.arriveFor],
+        ...(holdSeconds === undefined ? [] : [[holdSeconds, holdSeconds + T.exitFor] as const]),
+      ]}
     >
-      {/* Ground: a tinted field that wipes in from the centre out */}
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          background: `radial-gradient(ellipse 70% 55% at 50% 50%, ${accentColor}22, transparent 72%)`,
-          clipPath: `inset(${(1 - ground) * 50}% 0 ${(1 - ground) * 50}% 0)`,
-          opacity: 1 - exit,
-        }}
+      <BumperBody
+        {...rest}
+        {...{ text, field, fontFamily, holdSeconds, speed }}
+        accentColor={band}
+        ground={groundOf(field, theme)}
       />
-
-      <div
-        style={{
-          position: "relative",
-          width: stage.w,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 16 * u,
-          textAlign: "center",
-          opacity: 1 - exit,
-          translate: `0 ${exit * -22 * u}px`,
-        }}
-      >
-        {eyebrow ? (
-          <div
-            style={{
-              color: accentColor,
-              fontSize: 22 * u,
-              fontWeight: 600,
-              letterSpacing: "0.16em",
-              textTransform: "uppercase",
-              opacity: eyebrowIn,
-              translate: `0 ${(1 - eyebrowIn) * 10 * u}px`,
-            }}
-          >
-            {eyebrow}
-          </div>
-        ) : null}
-
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "center",
-            gap: `${0.1 * fontSize}px ${0.28 * fontSize}px`,
-            color: palette.fg,
-            fontSize,
-            fontWeight: 700,
-            lineHeight: 1.06,
-            letterSpacing: "-0.03em",
-          }}
-        >
-          {words.map((word, index) => {
-            const wordIn = ease(
-              T.word + index * wordStagger,
-              T.word + index * wordStagger + 0.4,
-            );
-            return (
-              // Each word lands out of its own mask, so the line reads as
-              // spoken rather than as one block appearing.
-              <span
-                key={`${word}-${index}`}
-                style={{ display: "block", overflow: "hidden" }}
-              >
-                <span
-                  style={{
-                    display: "block",
-                    translate: `0 ${(1 - wordIn) * 100}%`,
-                  }}
-                >
-                  {word}
-                </span>
-              </span>
-            );
-          })}
-        </div>
-
-        <div
-          style={{
-            width: fontSize * 2.2,
-            height: 4 * u,
-            borderRadius: 999,
-            background: accentColor,
-            boxShadow: `0 0 ${16 * u}px ${accentColor}88`,
-            transformOrigin: "center",
-            scale: `${rule} 1`,
-          }}
-        />
-      </div>
-    </div>
+    </PosterFrame>
   );
 };

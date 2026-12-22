@@ -5,6 +5,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type BadgeStampProps = {
   /** The word in the middle of the seal. */
@@ -57,11 +58,13 @@ export const BadgeStamp: React.FC<BadgeStampProps> = ({
   color = "#E8B86D",
   rotation = -9,
   windUp = 16,
-  delayInFrames = 6,
+  delayInFrames: delayInFramesProp,
   exitAtInFrames,
-  exitInFrames = 16,
+  exitInFrames: exitInFramesProp,
   impactRing = true,
 }) => {
+  const delayInFrames = useDefaultFrames(delayInFramesProp, 6);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 16);
   const frame = useCurrentFrame();
   const { fps, id } = useVideoConfig();
 

@@ -1,18 +1,11 @@
 import { loadFont } from "@remotion/google-fonts/NotoColorEmoji";
-import {
-  AbsoluteFill,
-  interpolate,
-  random,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
+import { AbsoluteFill, random, useCurrentFrame, useVideoConfig } from "remotion";
+import { POSTER, POSTER_FONT, PosterFrame } from "@/remotion/lib/poster";
+import { EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 /**
  * The reactions are the whole subject, so they cannot be left to the system
- * font stack: a render worker without a colour emoji font draws tofu, and this
- * component has no copy of its own to fall back to.
+ * font stack: a render worker without a colour emoji font draws tofu.
  */
 const { fontFamily: loadedEmojiFamily } = loadFont("normal", {
   weights: ["400"],
@@ -28,15 +21,17 @@ export type ReactionBurstProps = {
    * Emoji; pass elements instead to use your own marks.
    */
   reactions?: React.ReactNode[];
+  /** Colours of the discs the reactions ride on, cycled. Pass `[]` for bare glyphs. */
+  colors?: string[];
   /** Reactions spawned per second. */
   ratePerSecond?: number;
   /** Which edge the stream rises along. */
   align?: "left" | "right";
   /** Seconds a single reaction takes to travel its full arc. */
   lifeSeconds?: number;
-  /** Horizontal sway in units, peak to peak. */
+  /** Sideways sway, peak to peak, in pixels at a 720 px short edge. */
   drift?: number;
-  /** Glyph size in units at full scale. */
+  /** Glyph size in pixels at a 720 px short edge. */
   size?: number;
   /** Fraction of the frame height a reaction climbs. */
   rise?: number;
@@ -45,141 +40,140 @@ export type ReactionBurstProps = {
    * finish their arc. Omit to keep the stream running for the whole scene.
    */
   stopAfterSeconds?: number;
-  /**
-   * Seeds the per-reaction jitter. Two `ReactionBurst`s in one composition with
-   * the same seed trace identical arcs — give them different seeds.
-   */
+  /** Seeds the per-reaction jitter. Give two streams in one video different seeds. */
   seed?: string | number;
   /** Animation speed multiplier. */
   speed?: number;
 };
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+const DEFAULT_COLORS = [POSTER.red, POSTER.gold, POSTER.teal, POSTER.paper];
+
+/** Seconds a reaction takes to launch, and the share of its life it spends shrinking away. */
+const LAUNCH = 0.26;
+const SHRINK = 0.22;
+
+/** Indexes of the reactions in the air at `seconds`. Pure, so renders in any order agree. */
+export function reactionsInFlight(
+  seconds: number,
+  ratePerSecond: number,
+  lifeSeconds: number,
+  stopAfterSeconds?: number,
+): number[] {
+  if (!(ratePerSecond > 0) || !(lifeSeconds > 0) || seconds < 0) return [];
+  const every = 1 / ratePerSecond;
+  const newest = Math.floor(seconds / every);
+  const last = stopAfterSeconds === undefined ? newest : Math.min(newest, Math.floor(stopAfterSeconds / every));
+  const oldest = Math.max(0, Math.floor((seconds - lifeSeconds) / every) + 1);
+  return Array.from({ length: Math.max(0, last - oldest + 1) }, (_, i) => oldest + i);
+}
 
 /**
- * Deterministic per-reaction jitter. Remotion renders frames out of order and
- * in parallel, so anything random has to be a pure function of the index —
- * `Math.random()` would give a different arc on every frame. `random()` is
- * Remotion's seeded helper; folding the seed into the key is what lets two
- * streams in one composition differ.
+ * Squash and stretch for one reaction, from its age as a share of its life.
+ * It launches tall and thin, lands round, and shrinks to a point at the top.
  */
-const noiseFor =
-  (seed: string | number) => (index: number, salt: number) =>
-    random(`${seed}-${index}-${salt}`);
+export function reactionShape(age: number, lifeSeconds: number): { scale: number; stretch: number } {
+  const launch = enterProgress(age, 0, LAUNCH, EASING_SETTLE);
+  const life = age / lifeSeconds;
+  const shrink = Math.min(1, Math.max(0, (life - (1 - SHRINK)) / SHRINK));
+  return {
+    scale: launch * (1 - shrink * shrink),
+    stretch: 1 + 0.32 * Math.sin(Math.PI * launch) * (1 - launch * 0.4),
+  };
+}
+
+type BodyProps = Required<Omit<ReactionBurstProps, "stopAfterSeconds">> &
+  Pick<ReactionBurstProps, "stopAfterSeconds">;
+
+const BurstBody: React.FC<BodyProps> = ({
+  reactions,
+  colors,
+  ratePerSecond,
+  align,
+  lifeSeconds,
+  drift,
+  size,
+  rise,
+  stopAfterSeconds,
+  seed,
+  speed,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const seconds = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const u = short / 720;
+  const noise = (index: number, salt: number) => random(`${seed}-${index}-${salt}`);
+
+  const glyph = size * u;
+  const disc = colors.length > 0 ? glyph * 1.55 : glyph;
+  const margin = short * 0.06;
+  const travel = H * rise;
+  const laneX = align === "right" ? W - margin - disc : margin + disc;
+  const every = 1 / ratePerSecond;
+
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
+      {reactionsInFlight(seconds, ratePerSecond, lifeSeconds, stopAfterSeconds).map((index) => {
+        const age = seconds - index * every;
+        const life = age / lifeSeconds;
+        const { scale, stretch } = reactionShape(age, lifeSeconds);
+        // Barely decelerating, so the stream spreads over the whole climb.
+        const climb = Math.pow(Math.min(1, Math.max(0, life)), 0.86) * travel;
+        const sway =
+          Math.sin(life * Math.PI * 2 + noise(index, 1) * Math.PI * 2) * drift * u * (0.55 + noise(index, 2) * 0.75) +
+          (noise(index, 3) - 0.5) * disc * 0.9;
+        const tilt = (noise(index, 5) - 0.5) * 30 * (1 - life);
+        const own = disc * (0.82 + noise(index, 4) * 0.36);
+        const color = colors.length > 0 ? colors[index % colors.length] : undefined;
+        return (
+          <div
+            key={index}
+            style={{
+              position: "absolute",
+              left: laneX + sway - own / 2,
+              top: H - margin - own - climb,
+              width: own,
+              height: own,
+              borderRadius: "50%",
+              background: color,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              transform: `rotate(${tilt}deg) scale(${scale / Math.sqrt(stretch)}, ${scale * stretch})`,
+              transformOrigin: "50% 100%",
+            }}
+          >
+            <span style={{ fontFamily: EMOJI_FONT_STACK, fontSize: (own / disc) * glyph * (color ? 0.92 : 1), lineHeight: 1 }}>
+              {reactions[index % reactions.length]}
+            </span>
+          </div>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
 
 /**
- * The continuous side-channel stream: hearts and likes spawning on a steady
- * cadence, climbing, swaying, and fading out near the top of their arc. This is
- * deliberately narrower than `confetti-burst`, which is a single impulse fired
- * on one beat — here the reactions keep coming for as long as the scene runs.
+ * A steady stream of reactions up one edge. Each one launches stretched from
+ * the bottom, lands round on its colour disc, sways as it climbs, and shrinks
+ * to a point near the top. Transparent, so lay it over footage.
  */
 export const ReactionBurst: React.FC<ReactionBurstProps> = ({
   reactions = ["❤️", "👍", "🔥", "😂", "✨"],
+  colors = DEFAULT_COLORS,
   ratePerSecond = 6,
   align = "right",
   lifeSeconds = 2.6,
   drift = 46,
   size = 56,
   rise = 0.72,
-  stopAfterSeconds,
   seed = "reaction-burst",
   speed = 1,
-}) => {
-  const noise = noiseFor(seed);
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const safe = getSafeAreaPadding({ width, height });
-
-  const portrait = height > width;
-  const u = portrait
-    ? Math.min(width / 620, height / 1120)
-    : Math.min(width / 1280, height / 720);
-
-  const seconds = (frame / fps) * speed;
-  const life = lifeSeconds;
-  const spawnEvery = 1 / ratePerSecond;
-
-  // Every reaction still in flight is one whose spawn time falls inside the
-  // trailing `life` window — walk that window rather than keeping state.
-  const newest = Math.floor(seconds / spawnEvery);
-  const oldest = Math.max(0, Math.ceil((seconds - life) / spawnEvery));
-  const inFlight: number[] = [];
-  for (let index = oldest; index <= newest; index += 1) {
-    if (stopAfterSeconds !== undefined && index * spawnEvery > stopAfterSeconds) {
-      break;
-    }
-    inFlight.push(index);
-  }
-
-  const isRight = align === "right";
-  const laneWidth = 260 * u;
-  const travel = height * rise;
-
-  return (
-    <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
-      <div
-        style={{
-          position: "absolute",
-          bottom: Math.max(safe.paddingBottom, 60 * u),
-          left: isRight ? undefined : safe.paddingLeft,
-          right: isRight ? safe.paddingRight : undefined,
-          width: laneWidth,
-          height: travel,
-        }}
-      >
-        {inFlight.map((index) => {
-          const age = seconds - index * spawnEvery;
-          const t = age / life;
-          const glyph = reactions[index % reactions.length];
-
-          // Barely decelerating. A stronger ease-out spends most of the travel
-          // in the first third and leaves the whole stream bunched against the
-          // top of the lane with a gap underneath it.
-          const climb = Math.pow(Math.min(1, Math.max(0, t)), 0.86);
-          // Sway is a full sine period over the life, phase-shifted per glyph
-          // so the lane never pulses in unison.
-          const sway =
-            Math.sin(t * Math.PI * 2 + noise(index, 1) * Math.PI * 2) *
-            drift *
-            u *
-            (0.55 + noise(index, 2) * 0.75);
-          const lane = (noise(index, 3) - 0.5) * 38 * u;
-
-          const pop = interpolate(t, [0, 0.14], [0.5, 1], {
-            easing: EASING.pop,
-            output: "perceptual-scale",
-            ...clamp,
-          });
-          const scale = pop * (0.82 + noise(index, 4) * 0.42);
-          // Fades over the last third — they thin out as they climb rather
-          // than vanishing at the top edge.
-          const opacity = interpolate(t, [0, 0.1, 0.66, 1], [0, 1, 0.85, 0], clamp);
-          const tilt = (noise(index, 5) - 0.5) * 26;
-
-          return (
-            <span
-              key={index}
-              style={{
-                position: "absolute",
-                bottom: 0,
-                left: "50%",
-                fontFamily: EMOJI_FONT_STACK,
-                fontSize: size * u,
-                lineHeight: 1,
-                opacity,
-                transform: `translate(-50%, ${-climb * travel}px) translateX(${
-                  sway + lane
-                }px) scale(${scale}) rotate(${tilt * (1 - t)}deg)`,
-              }}
-            >
-              {glyph}
-            </span>
-          );
-        })}
-      </div>
-    </AbsoluteFill>
-  );
-};
+  stopAfterSeconds,
+}) => (
+  <PosterFrame background="transparent" fontFamily={POSTER_FONT} speed={speed} blur={[]}>
+    <BurstBody
+      {...{ reactions, colors, ratePerSecond, align, lifeSeconds, drift, size, rise, stopAfterSeconds, seed, speed }}
+    />
+  </PosterFrame>
+);

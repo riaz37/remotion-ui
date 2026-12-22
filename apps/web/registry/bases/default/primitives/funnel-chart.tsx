@@ -1,6 +1,7 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { formatCompactNumber } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type FunnelStage = {
   label: string;
@@ -74,13 +75,16 @@ export const FunnelChart: React.FC<FunnelChartProps> = ({
   dropoffColor = "#f472b6",
   showConversion = false,
   valueFormatter = (value: number) => formatCompactNumber(value),
-  durationInFrames = 22,
-  staggerInFrames = 12,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 22);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 12);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

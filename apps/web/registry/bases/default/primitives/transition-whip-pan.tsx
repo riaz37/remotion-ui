@@ -91,7 +91,13 @@ const WhipPanPresentation: React.FC<
   const blurPx = Math.max(blur, 0) * speed;
 
   const offset = sign * shaped * 100 * travel * (phase.isEntering ? 1 : -1);
-  const shift = horizontal ? `${offset.toFixed(3)}% 0%` : `0% ${offset.toFixed(3)}%`;
+  /* Tuck the outgoing scene 2px under the incoming one. Edges that meet at
+   * a fractional pixel both antialias, and the background shows as a hairline. Never more than it has travelled, or the
+   * far edge of the frame opens up instead. */
+  const travelled = (Math.abs(offset) / 100) * (horizontal ? width : height);
+  const tuck = phase.isEntering ? 0 : sign * Math.min(2, travelled);
+  const along = `calc(${offset.toFixed(3)}% + ${tuck}px)`;
+  const shift = horizontal ? `${along} 0%` : `0% ${along}`;
 
   /* A blurred layer has soft, part-transparent edges, and the seam between the
    * two travelling scenes sits inside the frame for the whole cut — so without
@@ -161,13 +167,17 @@ export type TransitionWhipPanConfig = WhipPanProps & {
 
 /** Whip pan transition config for use with TransitionSeries.Transition */
 export function transitionWhipPan({
-  durationInFrames = 14,
+  durationInFrames,
   variant = "editorial",
   ...presentationProps
 }: TransitionWhipPanConfig = {}) {
   return {
     presentation: whipPan(presentationProps),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 14,
+      variant,
+    }),
   };
 }
 

@@ -1,17 +1,22 @@
 ---
 title: End Card
-description: The outro, built in the order a viewer acts on it.
+description: The call to action opens at full size, then the frame shrinks into the button.
 ---
 
 import { EndCardPreview } from '@/components/previews/end-card';
 
 <ComponentPage name="end-card" preview={EndCardPreview}>
 
-The title rises out of its mask, the button assembles and its label rises out of
-the button, the address types underneath a caret that clears when it completes,
-the channels list, and a single ring pulses off the button.
+The scene opens on `accentColor` with the call to action filling the frame. The
+colour shrinks until it is the button, and what it uncovers is the rest of the
+card. With `holdSeconds` set, the button grows back over everything.
 
-`cta`, `url`, `handles`, `logoSrc`, `eyebrow` and `subtitle` are each optional:
-omit them and the card ends on what is left.
+`cta`, `url`, `handles`, `logoSrc`, `eyebrow` and `subtitle` are each optional.
+Without `cta` the colour shrinks to a bar under the title.
+
+Set your brand with `accentColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

@@ -3,6 +3,7 @@
 import { loadFont } from "@remotion/google-fonts/Inter";
 import { VariableFontMorph } from "../../registry/bases/default/primitives/variable-font-morph";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * A real variable face, not the fallback path.
@@ -36,24 +37,27 @@ const stage = {
   textAlign: "center" as const,
 };
 
-export const VariableFontMorphPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={56}>
-    <div style={stage}>
-      {/* Two lines at 108px instead of one at 78px: a single short line left
-          the bottom half of the stage empty and the type unreadable at a 308px
-          tile. */}
-      <VariableFontMorph
-        text={"Weight in\nmotion"}
-        fontFamily={fontFamily}
-        weight={[200, 900]}
-        oscillate
-        periodInFrames={34}
-        phaseStep={0.5}
-        delayInFrames={2}
-        staggerInFrames={2}
-        durationInFrames={22}
-        fontSize={108}
-      />
-    </div>
-  </PreviewFrame>
-);
+export const VariableFontMorphPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={56}>
+      <div style={stage}>
+        {/* Two lines at 108px instead of one at 78px: a single short line left
+            the bottom half of the stage empty and the type unreadable at a 308px
+            tile. */}
+        <VariableFontMorph
+          text={"Weight in\nmotion"}
+          fontFamily={fontFamily}
+          weight={[200, 900]}
+          oscillate
+          periodInFrames={f30(34)}
+          phaseStep={0.5}
+          delayInFrames={f30(2)}
+          staggerInFrames={f30(2)}
+          durationInFrames={f30(22)}
+          fontSize={108}
+        />
+      </div>
+    </PreviewFrame>
+  );
+};

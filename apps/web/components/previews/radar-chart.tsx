@@ -2,6 +2,7 @@
 
 import { RadarChart } from "../../registry/bases/default/primitives/radar-chart";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const AXES = ["Speed", "Polish", "Reuse", "Docs", "Types", "Motion"];
 
@@ -16,18 +17,21 @@ const SERIES = [
  * second is mid-reach at the second, and the collapse at 96 pulls both back to
  * the centre for the third.
  */
-export const RadarChartPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <RadarChart
-      axes={AXES}
-      series={SERIES}
-      size={260}
-      maxValue={100}
-      delayInFrames={4}
-      durationInFrames={20}
-      staggerInFrames={7}
-      seriesOffsetInFrames={26}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const RadarChartPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <RadarChart
+        axes={AXES}
+        series={SERIES}
+        size={260}
+        maxValue={100}
+        delayInFrames={f30(4)}
+        durationInFrames={f30(20)}
+        staggerInFrames={f30(7)}
+        seriesOffsetInFrames={f30(26)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

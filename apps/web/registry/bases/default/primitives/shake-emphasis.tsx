@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
-import { useCurrentFrame } from "remotion";
+import { useCurrentFrame, useVideoConfig } from "remotion";
 import { MotionWrapper } from "@/remotion/lib/motion-wrapper";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type ShakeAxis = "both" | "x" | "y";
 
@@ -71,7 +72,7 @@ function shakeAt(t: number, salt: number, seed: number): number {
 export const ShakeEmphasis: React.FC<ShakeEmphasisProps> = ({
   children,
   startAtInFrames = 0,
-  durationInFrames = 18,
+  durationInFrames: durationInFramesProp,
   intensity = 16,
   rotation = 1.6,
   punch = 0.05,
@@ -84,7 +85,9 @@ export const ShakeEmphasis: React.FC<ShakeEmphasisProps> = ({
   style,
   className,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 18);
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
 
   const since = frame - startAtInFrames;
   const period = repeatEveryInFrames && repeatEveryInFrames > 0 ? repeatEveryInFrames : null;
@@ -96,7 +99,7 @@ export const ShakeEmphasis: React.FC<ShakeEmphasisProps> = ({
   const envelope = started ? (1 - t) ** decay : 0;
   // Sampling on absolute frames, not on `local`, so a repeated hit never
   // rattles through the identical pattern twice.
-  const clock = (frame * frequency) / 30;
+  const clock = (frame * frequency) / fps;
   const shakeX = axis === "y" ? 0 : shakeAt(clock, 1, seed) * intensity * envelope;
   const shakeY = axis === "x" ? 0 : shakeAt(clock, 2, seed) * intensity * envelope;
   const spin = shakeAt(clock, 3, seed) * rotation * envelope;

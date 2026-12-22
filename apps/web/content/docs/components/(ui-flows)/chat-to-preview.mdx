@@ -1,19 +1,19 @@
 ---
 title: Chat to Preview
-description: "The prompt-to-render loop: ask typed and sent, answer streamed, preview assembled."
+description: The answer streams while the preview builds, then the preview floods with colour and its title lands.
 ---
 
 import { ChatToPreviewPreview } from '@/components/previews/chat-to-preview';
 
 <ComponentPage name="chat-to-preview" preview={ChatToPreviewPreview}>
 
-The ask types itself into the composer under a caret and flies up into the thread
-on send; the assistant thinks, then streams its answer word by word; and the
-preview surface assembles alongside it: status moving Idle → Rendering → Ready,
-wireframe blocks landing in order, then resolving into the rendered scene under a
-single sheen.
+User turns are typed in the composer and sent; assistant turns stream in word
+by word. While the answers stream, the preview's load bar fills and its page
+blocks in; once the last answer is done the preview floods with `accentColor`
+and `previewTitle` lands. Pass `previewUrl` to show the address in the
+preview header. Chat and preview sit side by side in landscape and stack in
+portrait.
 
-`messages` drives the whole clock: user turns type and send, assistant turns
-stream, and the timing is derived from the text rather than from fixed frames.
+With `holdSeconds` both panes wipe off.
 
 </ComponentPage>

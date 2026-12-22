@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Sequence } from "remotion";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type MotionTrailProps = {
   /**
@@ -50,7 +51,7 @@ export type MotionTrailProps = {
 export const MotionTrail: React.FC<MotionTrailProps> = ({
   children,
   count = 6,
-  gapInFrames = 3,
+  gapInFrames: gapInFramesProp,
   opacity = 0.45,
   falloff = 1.6,
   scale = 0.82,
@@ -61,6 +62,7 @@ export const MotionTrail: React.FC<MotionTrailProps> = ({
   style,
   className,
 }) => {
+  const gapInFrames = useDefaultFrames(gapInFramesProp, 3);
   const echoes = Math.max(0, Math.round(count));
   const gap = Math.max(1, Math.round(gapInFrames));
 

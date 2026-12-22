@@ -4,6 +4,7 @@ import { AbsoluteFill } from "remotion";
 import { AnimatedNoiseGrain } from "../../registry/bases/default/primitives/animated-noise-grain";
 import { DEMO_COPY } from "@/lib/demo-assets";
 import { PreviewFrame, ProductCard } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * A midtone plate standing in for footage. Grain needs something to modulate,
@@ -30,25 +31,28 @@ const FOOTAGE_PLATE =
  * half scale, which averages fine grain out of existence; grain this size
  * survives the downsample and is also the only setting legible at 308px.
  */
-export const AnimatedNoiseGrainPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={0}>
-    <AnimatedNoiseGrain
-      blendMode="screen"
-      opacity={0.3}
-      size={420}
-      density={0.4}
-      detail={2}
-      holdInFrames={1}
-      vignette={0.5}
-    >
-      <AbsoluteFill style={{ background: FOOTAGE_PLATE }} />
-      <PreviewFrame lane="blocks" backgroundColor="transparent" padding={72}>
-        <ProductCard
-          kicker="Overlay layer"
-          title="Film grain"
-          detail={DEMO_COPY.creatorHook.subtitle}
-        />
-      </PreviewFrame>
-    </AnimatedNoiseGrain>
-  </PreviewFrame>
-);
+export const AnimatedNoiseGrainPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={0}>
+      <AnimatedNoiseGrain
+        blendMode="screen"
+        opacity={0.3}
+        size={420}
+        density={0.4}
+        detail={2}
+        holdInFrames={f30(1)}
+        vignette={0.5}
+      >
+        <AbsoluteFill style={{ background: FOOTAGE_PLATE }} />
+        <PreviewFrame lane="blocks" backgroundColor="transparent" padding={72}>
+          <ProductCard
+            kicker="Overlay layer"
+            title="Film grain"
+            detail={DEMO_COPY.creatorHook.subtitle}
+          />
+        </PreviewFrame>
+      </AnimatedNoiseGrain>
+    </PreviewFrame>
+  );
+};

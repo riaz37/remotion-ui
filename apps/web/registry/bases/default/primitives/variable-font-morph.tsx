@@ -4,6 +4,7 @@ import {
   type SplitTextCharsProps,
 } from "@/remotion/primitives/split-text-chars";
 import type { SplitUnitState } from "@/remotion/lib/text-split";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 /** `[from, to]` for one registered or custom OpenType axis. */
 export type FontAxisRange = [number, number];
@@ -60,11 +61,12 @@ export const VariableFontMorph: React.FC<VariableFontMorphProps> = ({
   slant,
   axes,
   oscillate = false,
-  periodInFrames = 60,
+  periodInFrames: periodInFramesProp,
   phaseStep = 0.55,
   reserveSpace = true,
   ...splitProps
 }) => {
+  const periodInFrames = useDefaultFrames(periodInFramesProp, 60);
   const frame = useCurrentFrame();
   const period = Math.max(1, periodInFrames);
 

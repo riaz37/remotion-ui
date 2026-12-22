@@ -2,18 +2,17 @@
 
 import { CalloutSpotlight } from "../../registry/bases/default/scenes/callout-spotlight";
 import { DEMO_MEDIA_PLAIN_SRC } from "@/lib/demo-assets";
-import { ScenePreviewPlate } from "./scene-preview-plate";
 
-/** Target highlights the product card on the demo still: callout sits in the right column. */
+/** The tag unfolds from 0.75s; `holdSeconds={3.27}` folds it across frame 108 of 120. */
 export const CalloutSpotlightPreview: React.FC = () => (
-  <ScenePreviewPlate direct>
-    <CalloutSpotlight
-      kicker="Tutorial"
-      title="Point viewers to the action"
-      subtitle="Use coordinates to highlight a product region."
-      backgroundSrc={DEMO_MEDIA_PLAIN_SRC}
-      target={{ x: 84, y: 88, width: 300, height: 210 }}
-      holdSeconds={3.28}
-    />
-  </ScenePreviewPlate>
+  <CalloutSpotlight
+    kicker="Tutorial"
+    title="Point viewers to the action"
+    subtitle="Lift a region out of the capture"
+    backgroundSrc={DEMO_MEDIA_PLAIN_SRC}
+    sourceWidth={1280}
+    sourceHeight={720}
+    target={{ x: 154, y: 306, width: 500, height: 112 }}
+    holdSeconds={3.27}
+  />
 );

@@ -1,14 +1,16 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-import { samplePath, waypointsToPath } from "@/remotion/lib/path-utils";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  mixColor,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { EASING_CUT_IN, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type DragDropFlowProps = {
   /** File the cursor picks up and drops. */
@@ -17,649 +19,158 @@ export type DragDropFlowProps = {
   fileSize?: string;
   /** Other rows in the source list, for context around the dragged file. */
   siblings?: string[];
-  /** Heading on the source panel. */
+  /** Heading on the source list. */
   sourceLabel?: string;
-  /** Idle prompt inside the drop zone. */
+  /** Idle prompt in the drop zone. */
   label?: string;
-  /** Secondary line under the prompt — accepted formats, limits. */
+  /** Second line under the prompt: formats, limits. */
   hint?: string;
   /** Prompt while the file is held over the zone. */
   activeLabel?: string;
-  /** Label once the upload finishes. */
+  /** Prompt once the upload finishes. */
   doneLabel?: string;
+  /** Colour the zone fills with as the upload runs. */
   accentColor?: string;
   backgroundColor?: string;
   theme?: "dark" | "light";
-  /**
-   * Seconds the finished upload holds before it retreats. Omit to leave it up
-   * for the rest of the scene — inside a `TransitionSeries` the transition
-   * should cover the tail rather than the flow fading under it.
-   */
+  /** Seconds before the list and the zone wipe off. Omit to hold. */
   holdSeconds?: number;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
 
 const DEFAULT_SIBLINGS = ["b-roll-rooftop.mov", "interview-cam-b.mp4"];
+/** Beat plan in seconds. */
+const T = { rows: 0.1, cursorIn: 0.45, press: 1.0, drag: 1.1, dragFor: 0.8, drop: 1.95, upload: 2.05, uploadFor: 1.1, exitFor: 0.4 } as const;
 
-/** Beat plan in seconds — every frame number below derives from these. */
-const T = {
-  panel: 0,
-  rows: 0.28,
-  cursorIn: 0.45,
-  reach: 1.0,
-  press: 1.02,
-  liftEnd: 1.22,
-  dragStart: 1.12,
-  dragEnd: 2.12,
-  over: 1.62,
-  release: 2.12,
-  settleEnd: 2.5,
-  uploadStart: 2.42,
-  uploadEnd: 3.68,
-  doneEnd: 4.05,
-  /** Length of the retreat once `holdSeconds` is up. */
-  exitFor: 0.42,
-} as const;
+/** How far the upload has got, 0 to 1. The zone fills to this level. */
+export const uploadLevel = (t: number): number => enterProgress(t, T.upload, T.uploadFor, EASING_SETTLE);
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+/** Where the cursor is along its trip from the list to the zone, 0 to 1. */
+export const dragProgress = (t: number): number => enterProgress(t, T.drag, T.dragFor, EASING_CUT_IN);
 
-const FileGlyph: React.FC<{ size: number; color: string }> = ({
-  size,
-  color,
-}) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <path
-      d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5L13.5 3Z"
-      stroke={color}
-      strokeWidth={1.6}
-      strokeLinejoin="round"
-    />
-    <path d="M13.3 3.2V8.7h5.5" stroke={color} strokeWidth={1.6} />
-    <path
-      d="m10.4 12.6 4 2.4-4 2.4v-4.8Z"
-      fill={color}
-      stroke={color}
-      strokeWidth={1.4}
-      strokeLinejoin="round"
-    />
-  </svg>
-);
+type BodyProps = Required<Omit<DragDropFlowProps, "backgroundColor" | "theme" | "holdSeconds" | "accentColor">> & { holdSeconds?: number; field: string; accent: string };
 
-const UploadGlyph: React.FC<{ size: number; color: string }> = ({
-  size,
-  color,
-}) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <path
-      d="M12 15.5V4.2m0 0L7.6 8.6M12 4.2l4.4 4.4"
-      stroke={color}
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M4.5 15v3.2a1.8 1.8 0 0 0 1.8 1.8h11.4a1.8 1.8 0 0 0 1.8-1.8V15"
-      stroke={color}
-      strokeWidth={1.7}
-      strokeLinecap="round"
-    />
-  </svg>
-);
-
-const CheckGlyph: React.FC<{
-  size: number;
-  color: string;
-  progress: number;
-}> = ({ size, color, progress }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <path
-      d="M4.8 12.6l4.9 4.9 9.5-10.4"
-      stroke={color}
-      strokeWidth={2.4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeDasharray={22}
-      strokeDashoffset={22 * (1 - progress)}
-    />
-  </svg>
-);
-
-/** Pointer arrow, drawn rather than typed so it renders on every platform. */
-const CursorGlyph: React.FC<{ size: number; fill: string; stroke: string }> = ({
-  size,
-  fill,
-  stroke,
-}) => (
-  <svg width={size} height={size * 1.35} viewBox="0 0 17 23" fill="none">
-    <path
-      d="M1.4 1.2 15.2 12.1l-6.1.6-3.2 6.3-4.5-17.8Z"
-      fill={fill}
-      stroke={stroke}
-      strokeWidth={1.4}
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-/**
- * The whole drag beat rather than a card sliding into a box: the cursor picks
- * a file out of the library, the row it left keeps its place as a ghost, the
- * drop zone arms while the file is held over it, and the release turns into a
- * real upload that completes.
- */
-export const DragDropFlow: React.FC<DragDropFlowProps> = ({
-  fileName = "hero-take.mp4",
-  fileSize = "48.2 MB",
-  siblings = DEFAULT_SIBLINGS,
-  sourceLabel = "Media library",
-  label = "Drop your clip",
-  hint = "MP4 or MOV, up to 2 GB",
-  activeLabel = "Release to upload",
-  doneLabel = "Uploaded",
-  accentColor = "#E8B86D",
-  backgroundColor,
-  theme = "dark",
-  holdSeconds,
-  speed = 1,
-}) => {
+const DropBody: React.FC<BodyProps> = ({ fileName, fileSize, siblings, sourceLabel, label, hint, activeLabel, doneLabel, holdSeconds, field, accent, fontFamily, speed }) => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const portrait = H > W;
+  const ink = inkOn(field);
+  const display = (s: string) => textEm(s, fontFamily);
+  const small = (s: string) => textEm(s, fontFamily, 600, -0.02);
+  const pad = short * 0.07;
 
-  /** Seconds → frames, compressed by `speed`. */
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
+  const list = portrait ? { x: pad, y: pad, w: W - pad * 2, h: H * 0.3 } : { x: pad, y: pad, w: (W - pad * 3) * 0.4, h: H - pad * 2 };
+  const zone = portrait ? { x: pad, y: list.y + list.h + pad, w: W - pad * 2, h: H - list.h - pad * 3 } : { x: list.x + list.w + pad, y: pad, w: W - list.w - pad * 3, h: H - pad * 2 };
+  const rows = [...siblings.slice(0, 1), fileName, ...siblings.slice(1)];
+  const dragIndex = Math.min(1, siblings.length);
+  const rowH = Math.min(short * 0.13, (list.h - short * 0.09) / Math.max(1, rows.length));
+  // A shared cap, not a shared size: a long name takes two lines instead of shrinking the rest.
+  const rowFits = rows.map((r) => fitBlock({ text: r, maxWidth: list.w - short * 0.05, maxHeight: rowH * 0.8, maxSize: Math.min(short * 0.06, rowH * 0.5), maxLines: 2, width: display }));
+  const rowSize = rowFits[Math.min(1, siblings.length)]?.size ?? short * 0.05;
+  const headSize = short * 0.048;
+  const rowTop = (i: number) => list.y + headSize * 1.6 + i * rowH;
 
-  const stage = {
-    x: safe.paddingLeft,
-    y: safe.paddingTop,
-    w: width - safe.paddingLeft - safe.paddingRight,
-    h: height - safe.paddingTop - safe.paddingBottom,
+  const leave = (d: number) => leaveProgress(t, holdSeconds, d, T.exitFor);
+  const press = enterProgress(t, T.press, 0.12, EASING_SETTLE);
+  const drag = dragProgress(t);
+  const dropped = enterProgress(t, T.drop, 0.25, EASING_SETTLE);
+  const level = uploadLevel(t);
+  const done = level >= 1;
+
+  // The cursor arrives at the file, then carries it on an arc to the zone's middle.
+  const grab = { x: list.x + list.w * 0.55, y: rowTop(dragIndex) + rowH / 2 };
+  const target = { x: zone.x + zone.w / 2, y: zone.y + zone.h / 2 };
+  const arrive = enterProgress(t, T.cursorIn, 0.5, EASING_SETTLE);
+  const lift = Math.sin(Math.PI * drag) * short * 0.12;
+  const cursor = {
+    x: interpolate(drag, [0, 1], [grab.x, target.x]) + (1 - arrive) * W * 0.3,
+    y: interpolate(drag, [0, 1], [grab.y, target.y]) - lift + (1 - arrive) * H * 0.2,
   };
-  const portrait = height > width;
-  /** One typographic unit, so text and radii follow the smaller edge. */
-  // D1. See the note in `weather-card`: a 1120x620 reference resolves to
-  // u = 0.71 on the 818x440 docs stage, so the design was drawn at 71% of the
-  // room it had and every secondary tier fell under the legibility floor.
-  const u = Math.min(stage.w / 900, stage.h / 500);
+  const over = drag > 0.75 && dropped < 1;
+  const cursorOut = enterProgress(t, T.upload, 0.4, EASING_CUT_IN);
 
-  const trayPad = 26 * u;
-  const rowH = 74 * u;
-  const rowGap = 12 * u;
-  /** The dragged file sits mid-list so the ghost it leaves reads clearly. */
-  const draggedIndex = Math.min(1, siblings.length);
-  const rows = [
-    ...siblings.slice(0, draggedIndex),
-    fileName,
-    ...siblings.slice(draggedIndex),
-  ].slice(0, 3);
-
-  // Both panels are sized to what they hold and then centred, rather than
-  // stretched to the safe area — a half-empty list panel reads as a bug.
-  const gap = 0.05 * Math.min(stage.w, stage.h * 1.6);
-  const trayH =
-    trayPad * 2 + 46 * u + rows.length * rowH + (rows.length - 1) * rowGap;
-  const zoneH = portrait
-    ? stage.h - trayH - gap
-    : Math.min(stage.h, Math.max(trayH, 400 * u));
-  const tray = portrait
-    ? { x: 0, y: 0, w: stage.w, h: trayH }
-    : { x: 0, y: (stage.h - trayH) / 2, w: stage.w * 0.34, h: trayH };
-  const zone = portrait
-    ? { x: 0, y: trayH + gap, w: stage.w, h: zoneH }
-    : {
-        x: tray.w + gap,
-        y: (stage.h - zoneH) / 2,
-        w: stage.w - tray.w - gap,
-        h: zoneH,
-      };
-
-  const rowsTop = tray.y + trayPad + 46 * u;
-  const rowY = (index: number) => rowsTop + index * (rowH + rowGap);
-
-  const cardW = Math.min(tray.w - trayPad * 2, 360 * u);
-  const cardH = rowH;
-  const homeCenter = {
-    x: tray.x + trayPad + cardW / 2,
-    y: rowY(draggedIndex) + cardH / 2,
-  };
-  /** Where the file lands — high in the zone, so the prompt below stays clear. */
-  const dropCenter = {
-    x: zone.x + zone.w / 2,
-    y: zone.y + zone.h * 0.34,
-  };
-  /** Where the pointer holds the card — its top-left quadrant, as a mouse does. */
-  const grip = { x: cardW * 0.16, y: cardH * 0.18 };
-
-  // The cursor travels on two arcs: in to the file, then out to the zone.
-  // Keeping them separate lets the grab land on an exact beat instead of on a
-  // guessed fraction of one long path.
-  const approach = waypointsToPath(
-    [
-      { x: tray.x + tray.w * 0.12, y: stage.h + 90 * u },
-      { x: homeCenter.x - cardW * 0.1, y: homeCenter.y + rowH * 1.9 },
-      { x: homeCenter.x + grip.x, y: homeCenter.y + grip.y },
-    ],
-    0.6,
-  );
-  const carry = waypointsToPath(
-    [
-      { x: homeCenter.x + grip.x, y: homeCenter.y + grip.y },
-      {
-        x: (homeCenter.x + dropCenter.x) / 2,
-        y: Math.min(homeCenter.y, dropCenter.y) - stage.h * 0.16,
-      },
-      { x: dropCenter.x + grip.x, y: dropCenter.y + grip.y },
-    ],
-    0.9,
-  );
-
-  const carrying = frame >= at(T.dragStart);
-  const cursorPoint = carrying
-    ? samplePath(carry, ease(T.dragStart, T.dragEnd, EASING.editorial))
-    : samplePath(approach, ease(T.cursorIn, T.reach, EASING.editorial));
-
-  const press = interpolate(
-    frame,
-    [at(T.press), at(T.press + 0.09), at(T.liftEnd)],
-    [0, 1, 0],
-    clamp,
-  );
-  const lift = interpolate(
-    frame,
-    [at(T.press), at(T.liftEnd), at(T.release), at(T.settleEnd)],
-    [0, 1, 1, 0],
-    { easing: EASING.editorial, ...clamp },
-  );
-  const released = frame >= at(T.release);
-  const settle = spring({
-    frame: frame - at(T.release),
-    fps,
-    config: { damping: 15, stiffness: 150, mass: 0.7 },
-  });
-  const armed = interpolate(
-    frame,
-    [at(T.over), at(T.over + 0.22), at(T.release), at(T.release + 0.3)],
-    [0, 1, 1, 0],
-    clamp,
-  );
-  const upload = ease(T.uploadStart, T.uploadEnd, EASING.editorial);
-  const done = ease(T.uploadEnd, T.doneEnd);
-  const panel = spring({
-    frame,
-    fps,
-    config: { damping: 18, stiffness: 120, mass: 0.8 },
-  });
-
-  // The card is parented to the cursor while carried, then springs into the
-  // zone after the release.
-  const cardCenter = released
-    ? {
-        x: interpolate(settle, [0, 1], [cursorPoint.x - grip.x, dropCenter.x]),
-        y: interpolate(settle, [0, 1], [cursorPoint.y - grip.y, dropCenter.y]),
-      }
-    : carrying
-      ? { x: cursorPoint.x - grip.x, y: cursorPoint.y - grip.y }
-      : homeCenter;
-
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(
-          frame,
-          [at(holdSeconds), at(holdSeconds + T.exitFor)],
-          [0, 1],
-          { easing: EASING.exit, ...clamp },
-        );
-
-  const zoneArmed = armed > 0 || released;
-  const zoneLabel = released
-    ? upload < 1
-      ? "Uploading"
-      : doneLabel
-    : armed > 0.5
-      ? activeLabel
-      : label;
+  const prompt = done ? doneLabel : level > 0 ? fileName : over ? activeLabel : label;
+  const sub = done ? fileSize : level > 0 ? `${Math.round(level * 100)}%` : hint;
+  const promptFit = fitBlock({ text: prompt, maxWidth: zone.w - short * 0.1, maxHeight: zone.h * 0.4, maxSize: short * 0.11, maxLines: 3, width: display });
+  const subSize = Math.min(short * 0.055, (zone.w - short * 0.1) / Math.max(0.01, small(sub)));
+  const tank = zone.h * level;
+  const textOnTank = level > 0.5;
+  const zoneText = textOnTank ? inkOn(accent) : ink;
+  const stroke = Math.max(3, short * 0.007);
+  const zoneIn = enterProgress(t, 0.05, 0.45, EASING_SETTLE) * (1 - leave(0));
 
   return (
-    <div
-      style={{
-        width,
-        height,
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        position: "relative",
-        overflow: "hidden",
-      }}
-    >
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          background: `radial-gradient(ellipse 60% 55% at ${
-            ((stage.x + dropCenter.x) / width) * 100
-          }% ${((stage.y + dropCenter.y) / height) * 100}%, ${accentColor}${
-            zoneArmed ? "22" : "10"
-          }, transparent 70%)`,
-        }}
-      />
-
-      <div
-        style={{
-          position: "absolute",
-          left: stage.x,
-          top: stage.y,
-          width: stage.w,
-          height: stage.h,
-          opacity: 1 - exit,
-          translate: `0 ${exit * -26 * u}px`,
-        }}
-      >
-        {/* Source list */}
-        <div
-          style={{
-            position: "absolute",
-            left: tray.x,
-            top: tray.y,
-            width: tray.w,
-            height: tray.h,
-            borderRadius: 22 * u,
-            background: palette.window,
-            border: `1px solid ${palette.border}`,
-            boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${26 * u}px ${
-              70 * u
-            }px ${palette.shadow}`,
-            opacity: panel,
-            transform: `translateX(${(1 - panel) * -22 * u}px)`,
-          }}
-        >
-          <div
-            style={{
-              position: "absolute",
-              left: trayPad,
-              top: trayPad,
-              color: palette.dim,
-              fontSize: 19 * u,
-              fontWeight: 600,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-            }}
-          >
-            {sourceLabel}
+    <AbsoluteFill style={{ fontFamily, color: ink, whiteSpace: "nowrap" }}>
+      <div style={{ position: "absolute", left: list.x, top: list.y, fontSize: headSize, fontWeight: 600, letterSpacing: "-0.02em", opacity: 1 - leave(0.1) }}>{sourceLabel}</div>
+      {rows.map((row, i) => {
+        const isDrag = i === dragIndex;
+        const inAt = enterProgress(t, T.rows + i * 0.08, 0.4, EASING_SETTLE) * (1 - leave(0.1 + i * 0.04));
+        const gone = isDrag && drag > 0;
+        return (
+          <div key={row + i} style={{ position: "absolute", left: list.x, top: rowTop(i), width: list.w, height: rowH, borderTop: `${stroke}px solid ${ink}`, display: "flex", alignItems: "center", fontSize: rowSize, fontWeight: 800, letterSpacing: `${POSTER_TRACKING}em`, clipPath: `inset(0 ${(1 - inAt) * 100}% 0 0)`, color: gone ? mixColor(ink, field, 0.75) : ink, background: isDrag && press > 0 && !gone ? mixColor(field, accent, 0.25 * press) : "transparent" }}>
+            <span style={{ paddingLeft: short * 0.02, fontSize: Math.max(short * 0.04, rowFits[i].size), lineHeight: 1.02, overflow: "hidden" }}>
+              {rowFits[i].lines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </span>
           </div>
-        </div>
-
-        {rows.map((name, index) => {
-          const isDragged = index === draggedIndex;
-          const rowIn = interpolate(
-            frame,
-            [at(T.rows + index * 0.08), at(T.rows + index * 0.08 + 0.4)],
-            [0, 1],
-            { easing: EASING.enter, ...clamp },
-          );
-
-          if (isDragged) {
-            // The slot the file left — dashed, and only while it is away.
-            return (
-              <div
-                key={name}
-                style={{
-                  position: "absolute",
-                  left: tray.x + trayPad,
-                  top: rowY(index),
-                  width: cardW,
-                  height: rowH,
-                  borderRadius: 14 * u,
-                  border: `1px dashed ${palette.faint}`,
-                  // Stays after the drop: the file left the library for the
-                  // upload, so its slot should still read as vacated.
-                  opacity: rowIn * Math.max(lift * 0.9, released ? 0.55 : 0),
-                }}
-              />
-            );
-          }
-
-          return (
-            <div
-              key={name}
-              style={{
-                position: "absolute",
-                left: tray.x + trayPad,
-                top: rowY(index),
-                width: cardW,
-                height: rowH,
-                borderRadius: 14 * u,
-                border: `1px solid ${palette.border}`,
-                background: palette.band,
-                opacity: rowIn,
-                transform: `translateY(${(1 - rowIn) * 14 * u}px)`,
-                display: "flex",
-                alignItems: "center",
-                gap: 14 * u,
-                paddingLeft: 16 * u,
-                color: palette.dim,
-                fontSize: 21 * u,
-                fontWeight: 500,
-              }}
-            >
-              <FileGlyph size={26 * u} color={palette.faint} />
-              <span style={{ whiteSpace: "nowrap", overflow: "hidden" }}>
-                {name}
-              </span>
-            </div>
-          );
-        })}
-
-        {/* Drop zone */}
-        <div
-          style={{
-            position: "absolute",
-            left: zone.x,
-            top: zone.y,
-            width: zone.w,
-            height: zone.h,
-            borderRadius: 26 * u,
-            border: `${2 * u}px dashed ${
-              zoneArmed ? accentColor : palette.border
-            }`,
-            background: zoneArmed
-              ? `linear-gradient(180deg, ${accentColor}${
-                  released ? "0C" : "16"
-                }, transparent 72%)`
-              : palette.band,
-            boxShadow: `0 0 ${
-              52 * u * Math.max(armed, released ? 0.3 : 0)
-            }px ${accentColor}55`,
-            opacity: panel,
-            transform: `scale(${1 + armed * 0.012})`,
-          }}
-        />
-
-        {/* Zone copy — centred while the zone waits, tucked under the file once
-            it lands, so the two never share the same band */}
-        <div
-          style={{
-            position: "absolute",
-            left: zone.x,
-            top: interpolate(
-              released ? settle : 0,
-              [0, 1],
-              [zone.y + zone.h * 0.58, dropCenter.y + cardH * 0.5 + 82 * u],
-            ),
-            width: zone.w,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 10 * u,
-            textAlign: "center",
-            transform: "translateY(-50%)",
-          }}
-        >
-          {released ? null : (
-            <div style={{ transform: `translateY(${armed * -6 * u}px)` }}>
-              <UploadGlyph
-                size={44 * u}
-                color={armed > 0.4 ? accentColor : palette.dim}
-              />
-            </div>
-          )}
-          <div
-            style={{
-              color: done > 0 ? accentColor : palette.fg,
-              fontSize: 30 * u,
-              fontWeight: 600,
-              display: "flex",
-              alignItems: "center",
-              gap: 10 * u,
-            }}
-          >
-            {done > 0 ? (
-              <CheckGlyph size={28 * u} color={accentColor} progress={done} />
-            ) : null}
-            {zoneLabel}
+        );
+      })}
+      <div style={{ position: "absolute", left: zone.x, top: zone.y, width: zone.w, height: zone.h, clipPath: `inset(0 ${(1 - zoneIn) * 100}% 0 0)` }}>
+        <div style={{ position: "absolute", inset: 0, border: `${stroke}px ${over || level > 0 ? "solid" : "dashed"} ${ink}`, background: over ? mixColor(field, accent, 0.18) : "transparent" }} />
+        {/* The upload fills the zone from the floor like a tank. */}
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: tank, background: accent }} />
+        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: zoneText, textAlign: "center" }}>
+          <div style={{ fontSize: promptFit.size, fontWeight: 800, lineHeight: 1.02, letterSpacing: `${POSTER_TRACKING}em` }}>
+            {promptFit.lines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
           </div>
-          <div style={{ color: palette.faint, fontSize: 20 * u }}>
-            {released ? `${fileName} · ${fileSize}` : hint}
-          </div>
-        </div>
-
-        {/* The file itself — one element from library row to landed upload */}
-        <div
-          style={{
-            position: "absolute",
-            left: cardCenter.x - cardW / 2,
-            top: cardCenter.y - cardH / 2,
-            width: cardW,
-            height: cardH,
-            borderRadius: 14 * u,
-            background: palette.window,
-            border: `1px solid ${
-              lift > 0.2 || released ? `${accentColor}88` : palette.border
-            }`,
-            boxShadow: `0 ${(6 + lift * 22) * u}px ${(16 + lift * 46) * u}px ${
-              palette.shadow
-            }`,
-            transform: `scale(${1 + lift * 0.06 - press * 0.04}) rotate(${
-              lift * -2.2 * (1 - settle)
-            }deg)`,
-            opacity: interpolate(
-              frame,
-              [at(T.rows), at(T.rows + 0.4)],
-              [0, 1],
-              clamp,
-            ),
-            display: "flex",
-            alignItems: "center",
-            gap: 14 * u,
-            paddingLeft: 16 * u,
-            paddingRight: 16 * u,
-            color: palette.fg,
-            fontSize: 21 * u,
-            fontWeight: 500,
-            overflow: "hidden",
-          }}
-        >
-          <FileGlyph size={26 * u} color={accentColor} />
-          <span style={{ whiteSpace: "nowrap" }}>{fileName}</span>
-          <div
-            style={{
-              position: "absolute",
-              left: 0,
-              bottom: 0,
-              height: 4 * u,
-              width: `${upload * 100}%`,
-              background: accentColor,
-              opacity: released ? 1 : 0,
-            }}
-          />
-        </div>
-
-        {/* Transfer readout under the landed file */}
-        <div
-          style={{
-            position: "absolute",
-            left: dropCenter.x - cardW / 2,
-            top: dropCenter.y + cardH * 0.5 + 14 * u,
-            width: cardW,
-            display: "flex",
-            justifyContent: "space-between",
-            color: palette.dim,
-            fontSize: 17 * u,
-            fontVariantNumeric: "tabular-nums",
-            opacity: released ? settle : 0,
-          }}
-        >
-          <span />
-          <span>{Math.round(upload * 100)}%</span>
-        </div>
-
-        {/* Click ring, then the cursor on top of it */}
-        <div
-          style={{
-            position: "absolute",
-            left: cursorPoint.x - 30 * u,
-            top: cursorPoint.y - 30 * u,
-            width: 60 * u,
-            height: 60 * u,
-            borderRadius: "50%",
-            border: `${2 * u}px solid ${accentColor}`,
-            // Only after the release — a clamped ramp would otherwise hold the
-            // ring at full strength for the whole approach.
-            opacity: released
-              ? interpolate(
-                  frame,
-                  [at(T.release), at(T.release + 0.34)],
-                  [0.75, 0],
-                  clamp,
-                )
-              : 0,
-            // Doc rule 20: perceived size grows with the square of the
-            // factor, so this 0.4 -> 1.5 ramp reads front-loaded on a linear
-            // interpolation.
-            transform: `scale(${interpolate(
-              frame,
-              [at(T.release), at(T.release + 0.34)],
-              [0.4, 1.5],
-              { ...clamp, output: "perceptual-scale" },
-            )})`,
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            left: cursorPoint.x,
-            top: cursorPoint.y,
-            opacity: interpolate(
-              frame,
-              [
-                at(T.cursorIn),
-                at(T.cursorIn + 0.2),
-                at(T.release + 0.25),
-                at(T.release + 0.6),
-              ],
-              [0, 1, 1, 0],
-              clamp,
-            ),
-            transform: `scale(${1 - press * 0.14})`,
-            transformOrigin: "top left",
-          }}
-        >
-          <CursorGlyph
-            size={19 * u}
-            fill={theme === "dark" ? "#F6F7FA" : "#1A1D24"}
-            stroke={
-              theme === "dark" ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.7)"
-            }
-          />
+          <div style={{ marginTop: short * 0.02, fontSize: Math.max(short * 0.045, subSize), fontWeight: 600, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>{done ? `✓ ${sub}` : sub}</div>
         </div>
       </div>
-    </div>
+      {drag > 0 && dropped < 1 ? (
+        <div style={{ position: "absolute", left: cursor.x + short * 0.01, top: cursor.y + short * 0.03, padding: `${short * 0.012}px ${short * 0.02}px`, background: ink, color: field, fontSize: rowSize, fontWeight: 800, letterSpacing: `${POSTER_TRACKING}em`, rotate: `${-4 * Math.sin(Math.PI * drag)}deg`, scale: `${1 - dropped * 0.8}` }}>{fileName}</div>
+      ) : null}
+      <svg width={short * 0.06} height={short * 0.06} viewBox="0 0 24 24" style={{ position: "absolute", left: cursor.x, top: cursor.y + cursorOut * H * 0.2, opacity: arrive * (1 - cursorOut), scale: `${1 - press * 0.12 + dropped * 0.12}` }}>
+        <path d="M3 2 L3 20 L8 15 L11.5 22 L14.5 20.6 L11 14 L18 14 Z" fill={ink} stroke={field} strokeWidth={1.6} strokeLinejoin="round" />
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * A file dragged from a list and dropped into a zone that fills like a tank.
+ * The cursor picks up the file and carries it across on an arc; the zone
+ * answers while it is held over it, and once it is dropped the upload fills
+ * the zone with colour from the floor up until it reports done. With
+ * `holdSeconds` the list and the zone wipe off.
+ */
+export const DragDropFlow: React.FC<DragDropFlowProps> = ({
+  fileName = "launch-teaser.mp4",
+  fileSize = "248 MB",
+  siblings = DEFAULT_SIBLINGS,
+  sourceLabel = "Exports",
+  label = "Drop to upload",
+  hint = "MP4, MOV or WebM up to 2 GB",
+  activeLabel = "Let go",
+  doneLabel = "Uploaded",
+  accentColor = POSTER.teal,
+  backgroundColor,
+  theme = "light",
+  holdSeconds,
+  fontFamily = POSTER_FONT,
+  speed = 1,
+}) => {
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+  return (
+    <PosterFrame background={field} fontFamily={fontFamily} speed={speed} blur={[[T.drag + 0.2, T.drag + T.dragFor - 0.1]]}>
+      <DropBody {...{ fileName, fileSize, siblings, sourceLabel, label, hint, activeLabel, doneLabel, holdSeconds, field, fontFamily, speed }} accent={accentColor} />
+    </PosterFrame>
   );
 };

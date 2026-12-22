@@ -1,6 +1,7 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type StrikethroughReplaceProps = {
   /** Phrase that gets struck out. */
@@ -91,11 +92,11 @@ export const StrikethroughReplace: React.FC<StrikethroughReplaceProps> = ({
   from,
   to,
   delayInFrames = 0,
-  strikeDurationInFrames = 16,
-  holdInFrames = 4,
-  departDurationInFrames = 12,
-  replaceDelayInFrames = 10,
-  replaceDurationInFrames = 20,
+  strikeDurationInFrames: strikeDurationInFramesProp,
+  holdInFrames: holdInFramesProp,
+  departDurationInFrames: departDurationInFramesProp,
+  replaceDelayInFrames: replaceDelayInFramesProp,
+  replaceDurationInFrames: replaceDurationInFramesProp,
   travel = 0.42,
   strikeWeight = 0.07,
   strikeHeight = 0.5,
@@ -109,6 +110,11 @@ export const StrikethroughReplace: React.FC<StrikethroughReplaceProps> = ({
   textAlign = "center",
   style,
 }) => {
+  const strikeDurationInFrames = useDefaultFrames(strikeDurationInFramesProp, 16);
+  const holdInFrames = useDefaultFrames(holdInFramesProp, 4);
+  const departDurationInFrames = useDefaultFrames(departDurationInFramesProp, 12);
+  const replaceDelayInFrames = useDefaultFrames(replaceDelayInFramesProp, 10);
+  const replaceDurationInFrames = useDefaultFrames(replaceDurationInFramesProp, 20);
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const fontSize = fontSizeProp ?? scaleFont(72, width);

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, useVideoConfig } from "remotion";
 import { TransitionSeries } from "@remotion/transitions";
 import { TransitionLightLeak } from "../../registry/bases/default/primitives/transition-light-leak";
 import { transitionClockWipe } from "../../registry/bases/default/primitives/transition-clock-wipe";
@@ -10,8 +10,9 @@ import { transitionSlide } from "../../registry/bases/default/primitives/transit
 import { transitionWipe } from "../../registry/bases/default/primitives/transition-wipe";
 import { ProductCard, PreviewFrame } from "./preview-frame";
 import { DARK_STAGE, LIGHT_STAGE, PreviewStageProvider } from "./preview-stage";
-import { PREVIEW_DEFAULTS } from "@/lib/preview-config";
+import { PREVIEW_DEFAULTS, previewFrames } from "@/lib/preview-config";
 
+/** Every frame count in this file is authored at 30 fps; `previewFrames` scales it. */
 const TRANSITION_FRAMES = 18;
 /**
  * Two scenes overlapping by TRANSITION_FRAMES must fill the whole 120-frame
@@ -69,6 +70,9 @@ type TransitionConfig = {
   timing: unknown;
 };
 
+/** Builds the transition for a length already in the composition's frames. */
+type TransitionFactory = (durationInFrames: number) => TransitionConfig;
+
 /**
  * `firstScene` / `secondScene` exist for presentations whose *midpoint* is the
  * one frame with nothing to show: a card flip is edge-on exactly halfway
@@ -83,21 +87,28 @@ function TransitionSeriesPreview({
   secondScene = SCENE_DURATION,
   label,
 }: {
-  transition: TransitionConfig;
+  transition: TransitionFactory;
+  /** In 30 fps frames, like every default here. */
   firstScene?: number;
   secondScene?: number;
   label?: TransitionLabel;
 }) {
+  const { fps } = useVideoConfig();
+  // Scale the overlap and both scenes alike, so first + second - overlap
+  // still equals the (scaled) composition length.
+  const overlap = previewFrames(TRANSITION_FRAMES, fps);
+  const first = previewFrames(firstScene, fps);
+  const second = previewFrames(secondScene, fps);
   return (
     <AbsoluteFill>
       <TransitionSeries>
-        <TransitionSeries.Sequence durationInFrames={firstScene}>
+        <TransitionSeries.Sequence durationInFrames={first}>
           <BeforeScene label={label} />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition
-          {...(transition as ComponentProps<typeof TransitionSeries.Transition>)}
+          {...(transition(overlap) as ComponentProps<typeof TransitionSeries.Transition>)}
         />
-        <TransitionSeries.Sequence durationInFrames={secondScene}>
+        <TransitionSeries.Sequence durationInFrames={second}>
           <AfterScene label={label} />
         </TransitionSeries.Sequence>
       </TransitionSeries>
@@ -127,18 +138,21 @@ const LIGHT_LEAK_LABEL: TransitionLabel = {
 };
 
 function OverlaySeriesPreview() {
+  const { fps } = useVideoConfig();
+  const scene = previewFrames(OVERLAY_SCENE_DURATION, fps);
+  const overlay = previewFrames(OVERLAY_FRAMES, fps);
   return (
     <AbsoluteFill>
       <TransitionSeries>
-        <TransitionSeries.Sequence durationInFrames={OVERLAY_SCENE_DURATION}>
+        <TransitionSeries.Sequence durationInFrames={scene}>
           <BeforeScene label={LIGHT_LEAK_LABEL} />
         </TransitionSeries.Sequence>
-        <TransitionSeries.Overlay durationInFrames={OVERLAY_FRAMES}>
+        <TransitionSeries.Overlay durationInFrames={overlay}>
           {/* Just under full intensity, so the peak frame still shows the cut
               it is covering rather than a blown-out plate. */}
           <TransitionLightLeak seed={2} hueShift={28} intensity={0.86} />
         </TransitionSeries.Overlay>
-        <TransitionSeries.Sequence durationInFrames={OVERLAY_SCENE_DURATION}>
+        <TransitionSeries.Sequence durationInFrames={scene}>
           <AfterScene label={LIGHT_LEAK_LABEL} />
         </TransitionSeries.Sequence>
       </TransitionSeries>
@@ -150,7 +164,7 @@ function OverlaySeriesPreview() {
 // longer needs a `useVideoConfig()` wrapper just to hand it width and height.
 export const TransitionClockWipePreview: React.FC = () => (
   <TransitionSeriesPreview
-    transition={transitionClockWipe({ durationInFrames: TRANSITION_FRAMES })}
+    transition={(durationInFrames) => transitionClockWipe({ durationInFrames })}
     label={{
       name: "Clock wipe",
       beforeDetail: "Masked behind a sweeping clock hand",
@@ -161,7 +175,7 @@ export const TransitionClockWipePreview: React.FC = () => (
 
 export const TransitionFadePreview: React.FC = () => (
   <TransitionSeriesPreview
-    transition={transitionFade({ durationInFrames: TRANSITION_FRAMES })}
+    transition={(durationInFrames) => transitionFade({ durationInFrames })}
     label={{
       name: "Fade",
       beforeDetail: "Cross-dissolves toward the next take",
@@ -172,9 +186,9 @@ export const TransitionFadePreview: React.FC = () => (
 
 export const TransitionSlidePreview: React.FC = () => (
   <TransitionSeriesPreview
-    transition={transitionSlide({
+    transition={(durationInFrames) => transitionSlide({
       direction: "from-left",
-      durationInFrames: TRANSITION_FRAMES,
+      durationInFrames,
     })}
     label={{
       name: "Slide",
@@ -186,9 +200,9 @@ export const TransitionSlidePreview: React.FC = () => (
 
 export const TransitionWipePreview: React.FC = () => (
   <TransitionSeriesPreview
-    transition={transitionWipe({
+    transition={(durationInFrames) => transitionWipe({
       direction: "from-left",
-      durationInFrames: TRANSITION_FRAMES,
+      durationInFrames,
     })}
     label={{
       name: "Wipe",

@@ -5,6 +5,7 @@ import { StaggerChildren } from "../../registry/bases/default/primitives/stagger
 import { DEMO_COPY } from "@/lib/demo-assets";
 import { PreviewFrame, PreviewKicker } from "./preview-frame";
 import { usePreviewStage } from "./preview-stage";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const rows = DEMO_COPY.productLaunch.featureItems;
 
@@ -41,23 +42,26 @@ const Row: React.FC<{ index: number; label: string }> = ({ index, label }) => {
 };
 
 /** Rows arrive in order and leave in the same order: one wave, both ways. */
-export const StaggerChildrenPreview: React.FC = () => (
-  <PreviewFrame lane="atoms">
-    <div style={{ display: "grid", gap: 26, justifyItems: "center" }}>
-      <PreviewKicker>{DEMO_COPY.productLaunch.featureTitle}</PreviewKicker>
-      <div style={{ display: "grid", gap: 14 }}>
-        <StaggerChildren
-          staggerInFrames={9}
-          baseDelayInFrames={8}
-          exitStaggerInFrames={6}
-        >
-          {rows.map((label, index) => (
-            <SlideUp key={label} durationInFrames={22} distance={28} exit>
-              <Row index={index} label={label} />
-            </SlideUp>
-          ))}
-        </StaggerChildren>
+export const StaggerChildrenPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms">
+      <div style={{ display: "grid", gap: 26, justifyItems: "center" }}>
+        <PreviewKicker>{DEMO_COPY.productLaunch.featureTitle}</PreviewKicker>
+        <div style={{ display: "grid", gap: 14 }}>
+          <StaggerChildren
+            staggerInFrames={f30(9)}
+            baseDelayInFrames={f30(8)}
+            exitStaggerInFrames={f30(6)}
+          >
+            {rows.map((label, index) => (
+              <SlideUp key={label} durationInFrames={f30(22)} distance={28} exit>
+                <Row index={index} label={label} />
+              </SlideUp>
+            ))}
+          </StaggerChildren>
+        </div>
       </div>
-    </div>
-  </PreviewFrame>
-);
+    </PreviewFrame>
+  );
+};

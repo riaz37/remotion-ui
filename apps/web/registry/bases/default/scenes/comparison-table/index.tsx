@@ -1,21 +1,18 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
+  fitBlock,
+  groundOf,
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
-
-/** `true` ticks, `false` crosses, a string prints as-is. */
+/** `true` ticks, `false` is punched out, a string prints as it is. */
 export type MatrixCell = boolean | string;
 
 export type MatrixRow = {
@@ -25,26 +22,32 @@ export type MatrixRow = {
 };
 
 export type ComparisonTableProps = {
-  /** Column headings. The first table column is the feature label, unnamed. */
+  /** Column headings. The column of row labels has none. */
   columns?: string[];
   rows?: MatrixRow[];
-  /** Heading above the table. Omit to drop it. */
+  /** Heading of the table. Pass an empty string to drop it. */
   title?: string;
-  /** Index into `columns` that stays lit throughout. Pass -1 for none. */
+  /** Index into `columns` of the accented strip. Pass -1 for none. */
   highlightColumn?: number;
-  /** Chip pinned above the highlighted column. */
+  /** Small line under the heading of the highlighted column. */
   highlightLabel?: string;
-  /** Second the first row wipes in. */
+  /** Second the first row is punched. */
   startAtSeconds?: number;
   /** Seconds between rows. */
   rowStaggerSeconds?: number;
   /**
-   * Seconds the finished table holds before it retreats. Omit to leave it up
-   * for the rest of the scene.
+   * Seconds before the strips drop out of the frame. Omit to hold, which is
+   * right inside a `TransitionSeries`, where the transition covers the tail.
    */
   holdSeconds?: number;
+  /** Colour of the highlighted strip. */
   accentColor?: string;
+  /** Colour of the other strips. */
+  stripColor?: string;
   backgroundColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
+  /** Ink or paper background. Without it the table sits on gold. */
   theme?: "dark" | "light";
   /** Animation speed multiplier. */
   speed?: number;
@@ -62,64 +65,310 @@ const DEFAULT_ROWS: MatrixRow[] = [
 ];
 
 /** Beat plan in seconds. Row times come from the props. */
-const T = {
-  card: 0,
-  cardFor: 0.46,
-  head: 0.2,
-  headFor: 0.4,
-  exitFor: 0.42,
-} as const;
+const T = { strip: 0.02, stripStagger: 0.08, stripFor: 0.55, cellStagger: 0.06, exitFor: 0.45 } as const;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+/** A rectangle with round holes in it, for `clip-path` with the even-odd rule. */
+export function punchedPath(
+  width: number,
+  height: number,
+  holes: readonly { x: number; y: number; r: number }[],
+): string {
+  const circles = holes
+    .filter((hole) => hole.r > 0)
+    .map(({ x, y, r }) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`);
+  return [`M0 0H${width}V${height}H0Z`, ...circles].join("");
+}
 
-const Tick: React.FC<{ color: string; size: number; progress: number }> = ({
-  color,
-  size,
-  progress,
-}) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <path
-      d="M5 12.5 L10 17.5 L19 7"
-      stroke={color}
-      strokeWidth={2.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      pathLength={1}
-      strokeDasharray={1}
-      strokeDashoffset={1 - progress}
-    />
-  </svg>
-);
+type BodyProps = Required<
+  Pick<
+    ComparisonTableProps,
+    | "columns"
+    | "rows"
+    | "highlightColumn"
+    | "startAtSeconds"
+    | "rowStaggerSeconds"
+    | "accentColor"
+    | "stripColor"
+    | "fontFamily"
+    | "speed"
+  >
+> &
+  Pick<ComparisonTableProps, "title" | "highlightLabel" | "holdSeconds"> & { field: string; ground: string };
 
-const Cross: React.FC<{ color: string; size: number; progress: number }> = ({
-  color,
-  size,
-  progress,
-}) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <path
-      d="M7.5 7.5 L16.5 16.5 M16.5 7.5 L7.5 16.5"
-      stroke={color}
-      strokeWidth={2.4}
-      strokeLinecap="round"
-      pathLength={1}
-      strokeDasharray={1}
-      strokeDashoffset={1 - progress}
-    />
-  </svg>
-);
+const TableBody: React.FC<BodyProps> = ({
+  columns,
+  rows,
+  title,
+  highlightColumn,
+  highlightLabel,
+  startAtSeconds,
+  rowStaggerSeconds,
+  accentColor,
+  stripColor,
+  field,
+  ground,
+  fontFamily,
+  holdSeconds,
+  speed,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const short = Math.min(W, H);
+  const ink = inkOn(ground);
+  const display = (text: string) => textEm(text, fontFamily);
+  const label = (text: string) => textEm(text, fontFamily, 600, -0.025);
+  const cols = Math.max(1, columns.length);
+
+  // Portrait gives the title a band of its own; landscape sets it over the labels.
+  const pad = short * 0.045;
+  const band = portrait && title ? H * 0.14 : 0;
+  const labelW = W * (portrait ? 0.31 : 0.34);
+  const gap = short * 0.012;
+  const stripW = (W - labelW - gap * (cols - 1) - (portrait ? gap : pad)) / cols;
+  const stripH = H - band;
+  const headH = stripH * (portrait ? 0.13 : 0.22);
+  const rowH = (stripH - headH - stripH * 0.03) / Math.max(1, rows.length);
+  const middle = (index: number) => headH + rowH * (index + 0.5);
+  const punchAt = (row: number, col: number) =>
+    startAtSeconds + row * rowStaggerSeconds + col * T.cellStagger;
+
+  const heading = fitBlock({
+    text: title ?? "",
+    maxWidth: portrait ? W - pad * 2 : labelW - pad * 1.6,
+    maxHeight: portrait ? band * 0.72 : headH * 0.8,
+    maxSize: short * 0.16,
+    lineHeight: 0.95,
+    width: display,
+  });
+  const names = rows.map((row) =>
+    fitBlock({
+      text: row.label,
+      maxWidth: labelW - pad * (portrait ? 1.2 : 1.6),
+      maxHeight: rowH * 0.8,
+      maxSize: short * 0.058,
+      maxLines: portrait ? 5 : 3,
+      lineHeight: 1.05,
+      width: label,
+    }),
+  );
+  const nameSize = Math.min(...names.map((name) => name.size));
+  const cellSize = Math.min(
+    rowH * 0.5,
+    short * 0.075,
+    ...rows.flatMap((row) =>
+      row.cells
+        .filter((cell): cell is string => typeof cell === "string")
+        .map((cell) => (stripW * 0.88) / Math.max(0.01, display(cell))),
+    ),
+  );
+  const columnSize = Math.min(
+    headH * 0.42,
+    short * 0.1,
+    ...columns.map((column) => (stripW * 0.84) / Math.max(0.01, display(column))),
+  );
+  const hole = Math.min(rowH * 0.34, stripW * 0.3);
+  const shown = enterProgress(t, 0.05, 0.45, EASING_SETTLE);
+  const gone = leaveProgress(t, holdSeconds, 0.05, 0.3);
+  const lastPunch = punchAt(rows.length - 1, cols - 1);
+
+  return (
+    <AbsoluteFill style={{ background: field, color: ink, fontFamily, whiteSpace: "nowrap", overflow: "hidden" }}>
+      {title ? (
+        <div
+          style={{
+            position: "absolute",
+            left: pad,
+            top: 0,
+            height: portrait ? band : headH,
+            display: "flex",
+            alignItems: "center",
+            fontSize: heading.size,
+            fontWeight: 800,
+            lineHeight: 0.95,
+            letterSpacing: `${POSTER_TRACKING}em`,
+          }}
+        >
+          <div style={{ clipPath: `inset(0 ${(1 - shown * (1 - gone)) * 100}% -20% 0)` }}>
+            {heading.lines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {rows.map((row, r) => {
+        const read = enterProgress(t, punchAt(r, 0) - 0.16, 0.36, EASING_SETTLE) * (1 - gone);
+        return (
+          <div
+            key={`${row.label}-${r}`}
+            style={{
+              position: "absolute",
+              left: portrait ? pad * 0.7 : pad,
+              top: band + headH + rowH * r,
+              height: rowH,
+              display: "flex",
+              alignItems: "center",
+              fontSize: nameSize,
+              fontWeight: 600,
+              lineHeight: 1.05,
+              letterSpacing: "-0.025em",
+              clipPath: `inset(0 ${(1 - read) * 100}% 0 0)`,
+            }}
+          >
+            <div>
+              {names[r].lines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+
+      {columns.map((column, c) => {
+        const lit = c === highlightColumn;
+        const tone = lit ? accentColor : stripColor;
+        const color = inkOn(tone);
+        const down = enterProgress(t, T.strip + c * T.stripStagger, T.stripFor, EASING_SETTLE);
+        const fall = leaveProgress(t, holdSeconds, (cols - 1 - c) * 0.06, T.exitFor);
+        const since = (r: number) => t - punchAt(r, c);
+        // Each punch knocks the strip down a touch.
+        const knock = rows.reduce((sum, row, r) => {
+          const age = since(r);
+          return row.cells[c] === false && age > 0 ? sum + Math.exp(-age * 16) * rowH * 0.07 : sum;
+        }, 0);
+        const creep = Math.max(0, t - lastPunch) * short * 0.0012 * (c % 2 === 0 ? 1 : -1);
+        const x = labelW + c * (stripW + gap);
+        const holes = rows.map((row, r) => ({
+          x: stripW / 2,
+          // Room above the strip, so the knock never shows its top edge.
+          y: rowH + middle(r),
+          r: row.cells[c] === false && since(r) >= 0 ? hole : 0,
+        }));
+        const y = (down - 1) * H * 1.05 + fall * H * 1.15 + knock + creep;
+
+        return (
+          <div
+            key={`${column}-${c}`}
+            style={{ position: "absolute", left: x, top: band, width: stripW, height: stripH, translate: `0 ${y}px` }}
+          >
+            <div
+              style={{
+                position: "absolute",
+                top: portrait && title ? 0 : -rowH,
+                width: stripW,
+                height: stripH + rowH * 2,
+                background: tone,
+                clipPath: `path(evenodd, "${punchedPath(
+                  stripW,
+                  stripH + rowH * 2,
+                  portrait && title ? holes.map((item) => ({ ...item, y: item.y - rowH })) : holes,
+                )}")`,
+              }}
+            />
+            <div
+              style={{
+                position: "absolute",
+                width: stripW,
+                height: headH,
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                textAlign: "center",
+                color,
+                fontSize: columnSize,
+                fontWeight: 800,
+                lineHeight: 1,
+                letterSpacing: `${POSTER_TRACKING}em`,
+              }}
+            >
+              {column}
+              {lit && highlightLabel ? (
+                <div
+                  style={{
+                    marginTop: columnSize * 0.12,
+                    fontSize: Math.min(short * 0.045, (stripW * 0.86) / label(highlightLabel)),
+                    fontWeight: 600,
+                    letterSpacing: "-0.025em",
+                  }}
+                >
+                  {highlightLabel}
+                </div>
+              ) : null}
+            </div>
+            {rows.map((row, r) => {
+              const cell = row.cells[c];
+              const age = since(r);
+              if (cell === undefined || age <= 0) return null;
+              if (cell === false) {
+                // The piece that was punched out drops away.
+                const dropped = 3.2 * H * age * age;
+                return middle(r) + dropped < H * 1.3 ? (
+                  <div
+                    key={r}
+                    style={{
+                      position: "absolute",
+                      left: stripW / 2 - hole + (c % 2 === 0 ? -1 : 1) * age * stripW * 0.25,
+                      top: middle(r) - hole + dropped,
+                      width: hole * 2,
+                      height: hole * 2,
+                      borderRadius: "50%",
+                      background: tone,
+                      transform: `rotateX(${age * 260}deg)`,
+                      boxShadow: `0 0 0 ${short * 0.002}px ${field}`,
+                    }}
+                  />
+                ) : null;
+              }
+              const drawn = enterProgress(t, punchAt(r, c), 0.3, EASING_SETTLE);
+              return (
+                <div
+                  key={r}
+                  style={{
+                    position: "absolute",
+                    top: headH + rowH * r,
+                    width: stripW,
+                    height: rowH,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color,
+                    fontSize: cellSize,
+                    fontWeight: 800,
+                    lineHeight: 1,
+                    letterSpacing: `${POSTER_TRACKING}em`,
+                    clipPath: typeof cell === "string" ? `inset(0 ${(1 - drawn) * 50}%)` : undefined,
+                  }}
+                >
+                  {cell === true ? (
+                    <svg width={hole * 1.9} height={hole * 1.9} viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M3 13l6 6L21.5 5.5"
+                        stroke={color}
+                        strokeWidth={4}
+                        pathLength={1}
+                        strokeDasharray="1 2"
+                        strokeDashoffset={1 - drawn}
+                      />
+                    </svg>
+                  ) : (
+                    cell
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
 
 /**
- * A feature matrix that fills in the way you would read it: one row at a time,
- * label first, then each column's verdict a fraction behind the last so the eye
- * tracks left to right instead of taking the whole row as a block.
- *
- * Ticks and crosses draw their own strokes rather than fading, which keeps them
- * legible at the small sizes a matrix forces — a fading glyph spends most of its
- * entrance as grey mush, a drawing one is sharp from the first frame.
+ * Every column is a solid strip, and every "no" is punched clean out of it, so
+ * what a plan is missing is the first thing you see. The holes are real: the
+ * background shows through, including a transparent one.
  */
 export const ComparisonTable: React.FC<ComparisonTableProps> = ({
   columns = DEFAULT_COLUMNS,
@@ -127,232 +376,35 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({
   title = "What you get",
   highlightColumn = 1,
   highlightLabel = "Most picked",
-  startAtSeconds = 0.5,
+  startAtSeconds = 0.6,
   rowStaggerSeconds = 0.26,
   holdSeconds,
-  accentColor = "#E8B86D",
+  accentColor = POSTER.red,
+  stripColor,
   backgroundColor,
-  theme = "dark",
+  fontFamily = POSTER_FONT,
+  theme,
   speed = 1,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  // D1. Authored against a 1280x720 reference, u resolves to 0.75 on the 960
-  // docs stage, so a 15-unit label landed at 11px — 3.6px once the contact
-  // sheet reduces the stage 3.1x. The reference is the whole design's scale, so
-  // shrinking it grows the layout into the margin it was leaving empty and
-  // lifts every tier of type with it, instead of hand-tuning font sizes against
-  // a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-
-  const cardIn = spring({
-    frame: frame - at(T.card),
-    fps,
-    config: { damping: 18, stiffness: 130, mass: 0.85 },
-  });
-  const open = ease(T.card, T.card + T.cardFor, EASING.editorial);
-  const headIn = ease(T.head, T.head + T.headFor);
-
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
-
-  const cardW = Math.min(width - safe.paddingLeft - safe.paddingRight, 880 * u);
-  const pad = 24 * u;
-  const labelW = (cardW - pad * 2) * 0.36;
-  const colW = ((cardW - pad * 2) - labelW) / columns.length;
-  const rowH = 46 * u;
-  const headH = 44 * u;
+  const field =
+    backgroundColor ?? (theme === "dark" ? POSTER.ink : theme === "light" ? POSTER.paper : POSTER.gold);
+  const ground = groundOf(field, theme);
 
   return (
-    <AbsoluteFill
-      style={{
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: `${safe.paddingTop}px ${safe.paddingRight}px`,
-      }}
+    <PosterFrame
+      background={field}
+      fontFamily={fontFamily}
+      speed={speed}
+      blur={[
+        [0, startAtSeconds + rows.length * rowStaggerSeconds + 0.6],
+        ...(holdSeconds === undefined ? [] : [[holdSeconds, holdSeconds + 0.8] as const]),
+      ]}
     >
-      <div
-        style={{
-          width: cardW,
-          borderRadius: 20 * u,
-          background: palette.window,
-          border: `1px solid ${palette.border}`,
-          boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${26 * u}px ${
-            64 * u
-          }px ${palette.shadow}`,
-          padding: pad,
-          position: "relative",
-          overflow: "hidden",
-          clipPath: `inset(0 0 ${(1 - open) * 100}% 0 round ${20 * u}px)`,
-          opacity: 1 - exit,
-          translate: `0 ${(1 - cardIn) * 22 * u + exit * 30 * u}px`,
-        }}
-      >
-        {/* The favoured column is a lit band behind the grid, not a per-cell
-            background — one shape means the rows can never disagree about where
-            its edges are. */}
-        {highlightColumn >= 0 && highlightColumn < columns.length ? (
-          <div
-            style={{
-              position: "absolute",
-              left: pad + labelW + highlightColumn * colW,
-              top: pad + (title ? 44 * u : 0),
-              width: colW,
-              height: headH + rows.length * rowH,
-              borderRadius: 12 * u,
-              background: `${accentColor}12`,
-              border: `1px solid ${accentColor}3A`,
-              opacity: headIn,
-            }}
-          />
-        ) : null}
-
-        {title ? (
-          <div
-            style={{
-              height: 44 * u,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              color: palette.fg,
-              fontSize: 26 * u,
-              fontWeight: 700,
-              letterSpacing: "-0.02em",
-              opacity: headIn,
-            }}
-          >
-            <span>{title}</span>
-            {highlightLabel && highlightColumn >= 0 ? (
-              <span
-                style={{
-                  padding: `${4 * u}px ${10 * u}px`,
-                  borderRadius: 999,
-                  background: `${accentColor}20`,
-                  border: `1px solid ${accentColor}66`,
-                  color: accentColor,
-                  fontSize: 14.5 * u,
-                  fontWeight: 600,
-                  letterSpacing: "0.02em",
-                }}
-              >
-                {highlightLabel}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div style={{ position: "relative" }}>
-          <div style={{ display: "flex", height: headH, alignItems: "flex-end" }}>
-            <div style={{ width: labelW }} />
-            {columns.map((column, columnIndex) => (
-              <div
-                key={column}
-                style={{
-                  width: colW,
-                  textAlign: "center",
-                  paddingBottom: 10 * u,
-                  color: columnIndex === highlightColumn ? accentColor : palette.dim,
-                  fontSize: 15 * u,
-                  fontWeight: 600,
-                  letterSpacing: "0.04em",
-                  textTransform: "uppercase",
-                  opacity: headIn,
-                  translate: `0 ${(1 - headIn) * 8 * u}px`,
-                }}
-              >
-                {column}
-              </div>
-            ))}
-          </div>
-
-          {rows.map((row, rowIndex) => {
-            const rowAt = startAtSeconds + rowIndex * rowStaggerSeconds;
-            const rowIn = ease(rowAt, rowAt + 0.4);
-            return (
-              <div
-                key={row.label}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  height: rowH,
-                  borderTop: `1px solid ${palette.border}`,
-                  opacity: rowIn,
-                }}
-              >
-                <div
-                  style={{
-                    width: labelW,
-                    color: palette.fg,
-                    fontSize: 16.5 * u,
-                    fontWeight: 500,
-                    translate: `${(1 - rowIn) * -12 * u}px`,
-                  }}
-                >
-                  {row.label}
-                </div>
-                {row.cells.map((cell, cellIndex) => {
-                  // Cells trail their label so the row resolves left to right.
-                  const cellAt = rowAt + 0.09 + cellIndex * 0.07;
-                  const cellIn = ease(cellAt, cellAt + 0.3, EASING.editorial);
-                  const lit = cellIndex === highlightColumn;
-                  return (
-                    <div
-                      key={`${row.label}-${cellIndex}`}
-                      style={{
-                        width: colW,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        opacity: cellIn,
-                      }}
-                    >
-                      {typeof cell === "string" ? (
-                        <span
-                          style={{
-                            color: lit ? accentColor : palette.fg,
-                            fontSize: 16 * u,
-                            fontWeight: lit ? 700 : 600,
-                            fontVariantNumeric: "tabular-nums",
-                            scale: `${0.92 + cellIn * 0.08}`,
-                          }}
-                        >
-                          {cell}
-                        </span>
-                      ) : cell ? (
-                        <Tick
-                          color={lit ? accentColor : "#9BD4A0"}
-                          size={22 * u}
-                          progress={cellIn}
-                        />
-                      ) : (
-                        <Cross color={palette.faint} size={22 * u} progress={cellIn} />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </AbsoluteFill>
+      <TableBody
+        {...{ columns, rows, title, highlightColumn, highlightLabel, startAtSeconds, rowStaggerSeconds }}
+        {...{ accentColor, field, ground, fontFamily, holdSeconds, speed }}
+        stripColor={stripColor ?? inkOn(ground)}
+      />
+    </PosterFrame>
   );
 };

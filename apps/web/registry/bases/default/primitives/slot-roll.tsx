@@ -1,6 +1,6 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
-import { EASING_ENTER } from "@/remotion/lib/timing";
+import { EASING_ENTER, useDefaultFrames } from "@/remotion/lib/timing";
 
 export type SlotRollProps = {
   from: string;
@@ -68,15 +68,17 @@ function rollGlyph(
 export const SlotRoll: React.FC<SlotRollProps> = ({
   from,
   to,
-  durationInFrames = 40,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
-  staggerInFrames = 4,
+  staggerInFrames: staggerInFramesProp,
   spins = DEFAULT_SPINS,
   fontSize: fontSizeProp,
   color = "#f4f4f5",
   fontWeight = 700,
   fontFamily = MONO_STACK,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 40);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 4);
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const fontSize = fontSizeProp ?? scaleFont(96, width);

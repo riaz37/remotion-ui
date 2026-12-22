@@ -1,17 +1,23 @@
 ---
 title: Stat Card
-description: A number landing. Ring, counter, label, and the change behind it.
+description: The frame is the meter. Colour fills it to the share the number stands for.
 ---
 
 import { StatCardPreview } from '@/components/previews/stat-card';
 
 <ComponentPage name="stat-card" preview={StatCardPreview}>
 
-The ring fills while the counter rolls up under it, the label settles, and
-`delta` lands last, after the number it qualifies has stopped moving.
+The number counts up while colour fills the frame to `value / max`. Portrait fills
+upwards. Without `max`, a percentage fills to its own share and any other number
+fills the whole frame.
 
-Pass `max` when the value is a share and the ring becomes a meter filling to
-`value / max`. Leave it out for a count and the ring draws a full sweep instead,
-so "3 dependencies" is not rendered as 3% of something.
+Pass `delta` to show a change: the frame fills to the previous level first, then
+moves by exactly that much. With the default `deltaSuffix` of `%` the change is
+relative; with anything else it is in the units of `value`.
+
+Set your brand with `accentColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

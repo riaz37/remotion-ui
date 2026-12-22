@@ -1,13 +1,6 @@
 "use client";
 
-import { Sequence } from "remotion";
 import { DeviceMockupZoom } from "../../registry/bases/default/scenes/device-mockup-zoom";
-import { ScenePreviewPlate } from "./scene-preview-plate";
 
-export const DeviceMockupZoomPreview: React.FC = () => (
-  <ScenePreviewPlate direct>
-    <Sequence from={0}>
-      <DeviceMockupZoom device="laptop" />
-    </Sequence>
-  </ScenePreviewPlate>
-);
+/** Pulls back by 1.6s; `holdSeconds={2.38}` pushes back in across frame 81 of 90. */
+export const DeviceMockupZoomPreview: React.FC = () => <DeviceMockupZoom device="laptop" title="Ship faster" holdSeconds={2.38} />;

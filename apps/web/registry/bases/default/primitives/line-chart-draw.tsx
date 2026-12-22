@@ -13,6 +13,7 @@ import {
 } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
 import { getPathDrawStyles } from "@/remotion/lib/path-utils";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type LineChartDrawProps = {
   points: ChartPoint[];
@@ -83,10 +84,11 @@ export const LineChartDraw: React.FC<LineChartDrawProps> = ({
   labelColor = "rgba(250,250,250,0.52)",
   gridColor = "rgba(250,250,250,0.10)",
   surfaceColor = "#080810",
-  durationInFrames = 70,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 70);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
   const config = useVideoConfig();

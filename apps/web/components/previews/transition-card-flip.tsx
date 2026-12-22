@@ -2,7 +2,6 @@
 
 import { transitionCardFlip } from "../../registry/bases/default/primitives/transition-card-flip";
 import {
-  TRANSITION_FRAMES,
   TransitionSeriesPreview,
 } from "./transition-previews";
 
@@ -22,8 +21,8 @@ export const TransitionCardFlipPreview: React.FC = () => (
   <TransitionSeriesPreview
     firstScene={71}
     secondScene={67}
-    transition={transitionCardFlip({
-      durationInFrames: TRANSITION_FRAMES,
+    transition={(durationInFrames) => transitionCardFlip({
+      durationInFrames,
       axis: "y",
     })}
     label={{

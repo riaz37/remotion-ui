@@ -1,5 +1,6 @@
 import { interpolate, random, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type MatrixDecodeProps = {
   text: string;
@@ -55,7 +56,7 @@ function scrambleGlyph(index: number, progress: number, pool: string): string {
 
 export const MatrixDecode: React.FC<MatrixDecodeProps> = ({
   text,
-  durationInFrames = 50,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   fontSize: fontSizeProp,
   color = "#2dd4bf",
@@ -65,6 +66,7 @@ export const MatrixDecode: React.FC<MatrixDecodeProps> = ({
   fontWeight = 600,
   fontFamily,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 50);
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const fontSize = fontSizeProp ?? scaleFont(72, width);

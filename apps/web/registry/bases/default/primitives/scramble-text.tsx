@@ -4,6 +4,7 @@ import {
 } from "@/remotion/primitives/split-text-chars";
 import { useCurrentFrame } from "remotion";
 import type { SplitUnitState } from "@/remotion/lib/text-split";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type ScrambleCharset = "latin" | "symbols" | "digits" | "blocks";
 
@@ -72,7 +73,7 @@ function pickGlyph(pool: string, index: number, tick: number, seed: number) {
  */
 export const ScrambleText: React.FC<ScrambleTextProps> = ({
   charset = "symbols",
-  tickInFrames = 2,
+  tickInFrames: tickInFramesProp,
   scrambleColor,
   scrambleOpacity = 0.72,
   scrambleOnExit = true,
@@ -80,6 +81,7 @@ export const ScrambleText: React.FC<ScrambleTextProps> = ({
   seed = 1,
   ...splitProps
 }) => {
+  const tickInFrames = useDefaultFrames(tickInFramesProp, 2);
   const frame = useCurrentFrame();
   const pool = resolveCharset(charset);
   const tick = Math.floor(frame / Math.max(1, Math.round(tickInFrames)));

@@ -7,6 +7,7 @@ import {
   morphSequence,
   prepareMorphSequence,
 } from "@/remotion/lib/path-morph";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type ShapeMorphProps = {
   /**
@@ -59,7 +60,7 @@ const resolve = (shape: MorphShapeName | string) =>
 export const ShapeMorph: React.FC<ShapeMorphProps> = ({
   shapes = ["circle", "squircle", "triangle", "diamond"],
   delayInFrames = 0,
-  durationInFrames = 90,
+  durationInFrames: durationInFramesProp,
   loop = false,
   size = 220,
   fill = "#E8B86D",
@@ -67,8 +68,10 @@ export const ShapeMorph: React.FC<ShapeMorphProps> = ({
   strokeWidth = 3,
   rotation = 18,
   exitAtInFrames,
-  exitInFrames = 16,
+  exitInFrames: exitInFramesProp,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 90);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 16);
   const frame = useCurrentFrame();
 
   const pairs = useMemo(

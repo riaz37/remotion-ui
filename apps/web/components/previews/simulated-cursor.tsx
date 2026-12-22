@@ -1,6 +1,7 @@
 "use client";
 
 import { SimulatedCursor } from "../../registry/bases/default/primitives/simulated-cursor";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 import { PreviewFrame } from "./preview-frame";
 import { usePreviewStage } from "./preview-stage";
 import { DEMO_PALETTE } from "@/lib/demo-assets";
@@ -40,6 +41,7 @@ const OPTIONS = ["720p", "1080p", "4K"];
 
 export const SimulatedCursorPreview: React.FC = () => {
   const tokens = usePreviewStage();
+  const f30 = useFramesAt30();
 
   return (
     <PreviewFrame lane="vectors" padding={0}>
@@ -109,15 +111,15 @@ export const SimulatedCursorPreview: React.FC = () => {
       <SimulatedCursor
         points={[
           { ...asPercent({ x: 700, y: 470 }), frame: 0 },
-          { ...asPercent(chipCenter(1)), frame: 26, label: "1080p" },
+          { ...asPercent(chipCenter(1)), frame: f30(26), label: "1080p" },
           {
             ...asPercent(buttonCenter),
-            frame: 54,
+            frame: f30(54),
             target: 104,
             label: "Render",
           },
         ]}
-        clickFrames={[28, 58]}
+        clickFrames={[f30(28), f30(58)]}
         size={34}
       />
     </PreviewFrame>

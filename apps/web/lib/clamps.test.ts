@@ -18,7 +18,10 @@ describe("interpolate() clamping", () => {
   const scan = scanClamps();
 
   it("scans the whole catalog", () => {
-    expect(scan.total).toBeGreaterThan(400);
+    // Poster scenes drive motion through `enterProgress`, which clamps, so the
+    // count of raw `interpolate()` calls falls as they land. This guards the
+    // scanner finding the catalog at all, not a quota.
+    expect(scan.total).toBeGreaterThan(250);
   });
 
   it("never drives an unclamped interpolate straight off the frame counter", () => {

@@ -115,7 +115,7 @@ export type TransitionDirectionalWipeConfig = {
 };
 
 export function transitionDirectionalWipe({
-  durationInFrames = 22,
+  durationInFrames,
   direction = "from-left",
   edgeSoftness = 0.12,
   depth = 0.08,
@@ -123,7 +123,11 @@ export function transitionDirectionalWipe({
 }: TransitionDirectionalWipeConfig = {}) {
   return {
     presentation: directionalWipe({ direction, edgeSoftness, depth }),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 22,
+      variant,
+    }),
   };
 }
 

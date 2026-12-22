@@ -3,7 +3,7 @@ import {
   SplitTextChars,
   type SplitTextCharsProps,
 } from "@/remotion/primitives/split-text-chars";
-import { EASING_ENTER } from "@/remotion/lib/timing";
+import { EASING_ENTER, useDefaultFrames } from "@/remotion/lib/timing";
 import type { SplitUnitState } from "@/remotion/lib/text-split";
 
 export type StrokeFillDirection = "up" | "down" | "left" | "right";
@@ -64,11 +64,12 @@ export const StrokeToFillText: React.FC<StrokeToFillTextProps> = ({
   direction = "up",
   edgeSoftness = 0.12,
   strokeRetain = 0.35,
-  outlineInFrames = 16,
+  outlineInFrames: outlineInFramesProp,
   color = "#f4f4f5",
   delayInFrames = 0,
   ...splitProps
 }) => {
+  const outlineInFrames = useDefaultFrames(outlineInFramesProp, 16);
   const frame = useCurrentFrame();
   const stroke = strokeColor ?? color;
   const fill = fillColor ?? color;

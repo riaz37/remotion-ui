@@ -145,7 +145,7 @@ export type TransitionChromaticAberrationWipeConfig = {
 };
 
 export function transitionChromaticAberrationWipe({
-  durationInFrames = 14,
+  durationInFrames,
   intensity = 12,
   axis = "horizontal",
   slide = 1,
@@ -153,7 +153,11 @@ export function transitionChromaticAberrationWipe({
 }: TransitionChromaticAberrationWipeConfig = {}) {
   return {
     presentation: chromaticAberrationWipe({ intensity, axis, slide }),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 14,
+      variant,
+    }),
   };
 }
 

@@ -1,15 +1,23 @@
 ---
 title: Metric Ticker
-description: KPI cards that count themselves in.
+description: Headline numbers that count up while a skyline of their history runs across the frame.
 ---
 
 import { MetricTickerPreview } from '@/components/previews/metric-ticker';
 
 <ComponentPage name="metric-ticker" preview={MetricTickerPreview}>
 
-Cards divide the full content width so the row reads as one panel. Values count
-up on the card's own spring; a signed `delta` picks the arrow, the chip colour
-and the tint of the `trend` sparkline underneath, which is drawn by
-[line-chart-draw](/docs/components/line-chart-draw).
+Each metric gets a stretch of the frame. Its `trend` runs across the ground while
+the number above it counts up, then the next one sets off. A metric without a
+`trend` draws a straight line from `from` to `value`.
+
+Landscape sets the metrics side by side, portrait gives each one a full-width row.
+All numbers share one size, set by the widest. A signed `delta` picks the arrow.
+With `holdSeconds` set, the skyline rises and floods the frame.
+
+Set your brand with `accentColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

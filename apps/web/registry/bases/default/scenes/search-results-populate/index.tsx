@@ -1,27 +1,23 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  mixColor,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type SearchResult = {
   title: string;
   /** Path or source line under the title. */
   detail?: string;
   /**
-   * Relevance, 0–1. Results arrive in the order given — the order of this
-   * array is the order the index streamed them back — and then re-rank by
+   * Relevance, 0 to 1. Results arrive in the order given, then re-rank by
    * score, so a low-scoring first arrival visibly falls.
    */
   score: number;
@@ -31,24 +27,24 @@ export type SearchResultsPopulateProps = {
   /** Text typed into the field. */
   query?: string;
   results?: SearchResult[];
-  /** Greyed prompt shown before the first character lands. */
+  /** Faint prompt before the first character lands. */
   placeholder?: string;
   /** Line above the list. `{n}` is replaced with the result count. */
   countLabel?: string;
-  /** Tag pinned to the top-ranked result once the list settles. */
+  /** Tag pinned to the top result once the list settles. */
   topLabel?: string;
   /** Typing rate for the query. */
   charsPerSecond?: number;
-  /** Seconds the indeterminate bar runs between the query and the first row. */
+  /** Seconds the bar runs between the query and the first row. */
   searchSeconds?: number;
-  /**
-   * Seconds the ranked list holds before the card retreats. Omit to leave it on
-   * screen for the rest of the scene.
-   */
+  /** Seconds before the list wipes off. Omit to hold. */
   holdSeconds?: number;
+  /** Colour of the search bar, the score bars and the top tag. */
   accentColor?: string;
   backgroundColor?: string;
   theme?: "dark" | "light";
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
@@ -60,45 +56,120 @@ const DEFAULT_RESULTS: SearchResult[] = [
   { title: "Wipe with a custom mask", detail: "docs/transitions/wipe", score: 0.71 },
   { title: "Timing a transition to a beat", detail: "guides/beat-sync", score: 0.55 },
 ];
+const TYPE_AT = 0.35;
+const ARRIVE_EVERY = 0.16;
+const RERANK_FOR = 0.6;
+const EXIT_FOR = 0.4;
 
-/** Beat plan in seconds. The query's own length decides when searching starts,
- * so everything after `type` is derived. */
-const T = {
-  card: 0,
-  cardFor: 0.46,
-  field: 0.14,
-  /** First character lands. */
-  type: 0.3,
-  /** Gap between the bar stopping and the first row arriving. */
-  beforeRows: 0.06,
-  rowStagger: 0.13,
-  rowFor: 0.4,
-  /** Pause after the last row before the list re-ranks. */
-  beforeRank: 0.24,
-  rankFor: 0.55,
-  exitFor: 0.42,
-} as const;
+/** Each result's slot after re-ranking: 0 is the top. Ties keep arrival order. */
+export function rankOf(results: SearchResult[]): number[] {
+  const order = results.map((r, i) => ({ score: r.score, i })).sort((a, b) => b.score - a.score || a.i - b.i);
+  return results.map((_, i) => order.findIndex((o) => o.i === i));
+}
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+/** Beat times for a query of `length` characters. */
+export function searchBeats(length: number, charsPerSecond: number, searchSeconds: number, count: number) {
+  const typed = TYPE_AT + length / Math.max(1, charsPerSecond);
+  const rows = typed + searchSeconds;
+  const rerank = rows + count * ARRIVE_EVERY + 0.35;
+  return { typed, rows, rerank, tag: rerank + RERANK_FOR };
+}
 
-const SearchGlyph: React.FC<{ size: number; color: string }> = ({ size, color }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <circle cx="10.6" cy="10.6" r="6.4" stroke={color} strokeWidth={2} />
-    <path d="M15.4 15.4L20 20" stroke={color} strokeWidth={2} strokeLinecap="round" />
-  </svg>
-);
+type BodyProps = Required<Omit<SearchResultsPopulateProps, "backgroundColor" | "theme" | "holdSeconds">> & { holdSeconds?: number; field: string };
+
+const SearchBody: React.FC<BodyProps> = ({ query, results, placeholder, countLabel, topLabel, charsPerSecond, searchSeconds, holdSeconds, accentColor, field, fontFamily, speed }) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const ink = inkOn(field);
+  const display = (s: string) => textEm(s, fontFamily);
+  const small = (s: string) => textEm(s, fontFamily, 600, -0.02);
+  const pad = short * 0.08;
+  const colW = Math.min(W - pad * 2, short * 1.6);
+  const left = (W - colW) / 2;
+  const beats = searchBeats(query.length, charsPerSecond, searchSeconds, results.length);
+  const rank = rankOf(results);
+
+  // The query takes a second line before it takes smaller type.
+  const queryFit = fitBlock({ text: query || placeholder, maxWidth: colW - short * 0.04, maxHeight: short * 0.22, maxSize: short * 0.09, maxLines: 2, lineHeight: 1.15, width: display });
+  const querySize = queryFit.size;
+  const typed = Math.max(0, Math.min(query.length, Math.floor((t - TYPE_AT) * charsPerSecond)));
+  const stroke = Math.max(3, short * 0.007);
+  const fieldH = queryFit.lines.length * querySize * 1.15 + short * 0.02 + stroke;
+  const countSize = short * 0.045;
+  const listTop = pad + fieldH + short * 0.05 + countSize * 1.5;
+  const rowH = Math.min(short * 0.2, (H - listTop - pad) / Math.max(1, results.length));
+  const detailSize = short * 0.045;
+  const titleRoom = rowH * 0.84 - detailSize * 1.25;
+  // A shared cap: a long title wraps or shrinks only itself.
+  const titles = results.map((r) => fitBlock({ text: r.title, maxWidth: colW * 0.78, maxHeight: Math.max(short * 0.05, r.detail ? titleRoom : rowH * 0.84), maxSize: Math.min(short * 0.07, Math.max(short * 0.045, titleRoom / 1.1)), maxLines: 2, lineHeight: 1.08, width: display }));
+  const searching = t >= beats.typed && t < beats.rows + 0.1;
+  const rerank = enterProgress(t, beats.rerank, RERANK_FOR, EASING_SETTLE);
+  const tagIn = enterProgress(t, beats.tag, 0.35, EASING_SETTLE);
+  const leave = leaveProgress(t, holdSeconds, 0, EXIT_FOR);
+  const arrive = enterProgress(t, 0.05, 0.45, EASING_SETTLE);
+  const sweep = ((t - beats.typed) / 0.7) % 1;
+  const shown = results.filter((_, i) => t >= beats.rows + i * ARRIVE_EVERY).length;
+
+  return (
+    <AbsoluteFill style={{ fontFamily, color: ink, whiteSpace: "nowrap", clipPath: `inset(0 ${(1 - arrive) * 100}% 0 ${leave * 100}%)` }}>
+      <div style={{ position: "absolute", left, top: pad, width: colW, height: fieldH }}>
+        <div style={{ fontSize: querySize, fontWeight: 800, lineHeight: 1.15, letterSpacing: `${POSTER_TRACKING}em`, color: typed ? ink : mixColor(ink, field, 0.6) }}>
+          {typed
+            ? (() => {
+                let left2 = typed;
+                return queryFit.lines.map((line, i) => {
+                  const shown = line.slice(0, Math.max(0, left2));
+                  left2 -= line.length + 1;
+                  return shown ? <div key={i} style={{ display: "inline" }}>{i > 0 ? <br /> : null}{shown}</div> : null;
+                });
+              })()
+            : placeholder}
+          {t < beats.typed + 0.2 && Math.floor(t * 2.6) % 2 === 0 ? <span style={{ display: "inline-block", width: stroke * 1.5, height: querySize * 0.85, background: ink, marginLeft: querySize * 0.06, verticalAlign: "-0.1em" }} /> : null}
+        </div>
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: stroke, background: ink }} />
+        {searching ? <div style={{ position: "absolute", bottom: -stroke, height: stroke * 3, width: colW * 0.3, left: interpolate(sweep, [0, 1], [-colW * 0.3, colW]), background: accentColor }} /> : null}
+      </div>
+      {shown > 0 ? (
+        <div style={{ position: "absolute", left, top: pad + fieldH + short * 0.05, fontSize: countSize, fontWeight: 600, letterSpacing: "-0.02em" }}>{countLabel.replace("{n}", String(shown))}</div>
+      ) : null}
+      {results.map((r, i) => {
+        const at = beats.rows + i * ARRIVE_EVERY;
+        const inP = enterProgress(t, at, 0.35, EASING_SETTLE);
+        if (inP <= 0) return null;
+        // Arrival slot is the order the index streamed them; the rank slot is by score.
+        const y = listTop + interpolate(rerank, [0, 1], [i, rank[i]]) * rowH;
+        const top = rank[i] === 0;
+        const fit = titles[i];
+        const titleSize = Math.max(short * 0.045, fit.size);
+        return (
+          <div key={r.title + i} style={{ position: "absolute", left, top: y, width: colW, height: rowH, borderTop: `${Math.max(2, short * 0.004)}px solid ${ink}`, clipPath: `inset(0 ${(1 - inP) * 100}% 0 0)` }}>
+            <div style={{ position: "absolute", left: 0, top: rowH * 0.08, fontSize: titleSize, fontWeight: 800, lineHeight: 1.08, letterSpacing: `${POSTER_TRACKING}em` }}>
+              {fit.lines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>
+            {r.detail ? <div style={{ position: "absolute", left: 0, top: rowH * 0.08 + fit.lines.length * titleSize * 1.08 + rowH * 0.02, fontSize: Math.min(detailSize, (colW * 0.7) / Math.max(0.01, small(r.detail))), fontWeight: 600, letterSpacing: "-0.02em", opacity: 0.75 }}>{r.detail}</div> : null}
+            <div style={{ position: "absolute", right: 0, top: rowH * 0.2, width: colW * 0.16, height: short * 0.022, background: mixColor(field, ink, 0.12) }}>
+              <div style={{ width: `${Math.max(0, Math.min(1, r.score)) * inP * 100}%`, height: "100%", background: accentColor }} />
+            </div>
+            {top && tagIn > 0 ? (
+              <div style={{ position: "absolute", right: 0, top: rowH * 0.2 + short * 0.04, padding: `${short * 0.006}px ${short * 0.015}px`, background: accentColor, color: inkOn(accentColor), fontSize: short * 0.045, fontWeight: 800, letterSpacing: `${POSTER_TRACKING}em`, clipPath: `inset(0 0 0 ${(1 - tagIn) * 100}%)` }}>{topLabel}</div>
+            ) : null}
+          </div>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
 
 /**
- * A search that plays out end to end: the query types itself, an indeterminate
- * bar runs while the index works, results stream in one by one in the order
- * they came back, and then the list re-ranks so the best match rises to the top.
- *
- * The re-rank is the beat that separates this from `form-fill-sequence`, where
- * typing is the subject. Here the typing is setup — the payoff is watching a
- * fourth-place arrival climb past three rows to first.
+ * A search that answers. The query is typed large, a bar runs under it while
+ * the index works, and results arrive in the order they stream back, each
+ * with its score. Then the list re-ranks by score in one move, so a weak
+ * early arrival visibly falls, and the top result is tagged. With
+ * `holdSeconds` it wipes off.
  */
 export const SearchResultsPopulate: React.FC<SearchResultsPopulateProps> = ({
   query = "transition between scenes",
@@ -109,309 +180,17 @@ export const SearchResultsPopulate: React.FC<SearchResultsPopulateProps> = ({
   charsPerSecond = 30,
   searchSeconds = 0.34,
   holdSeconds,
-  accentColor = "#E8B86D",
+  accentColor = POSTER.red,
   backgroundColor,
-  theme = "dark",
+  theme = "light",
+  fontFamily = POSTER_FONT,
   speed = 1,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  // D1. Authored against a 1280x720 reference, u resolves to 0.75 on the 960
-  // docs stage, so a 15-unit label landed at 11px — 3.6px once the contact
-  // sheet reduces the stage 3.1x. The reference is the whole design's scale, so
-  // shrinking it grows the layout into the margin it was leaving empty and
-  // lifts every tier of type with it, instead of hand-tuning font sizes against
-  // a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-
-  const typeFor = Math.max(0.2, query.length / charsPerSecond);
-  const typedEnd = T.type + typeFor;
-  const searchEnd = typedEnd + searchSeconds;
-  const rowsAt = searchEnd + T.beforeRows;
-  const lastRowEnd = rowsAt + T.rowStagger * (results.length - 1) + T.rowFor;
-  const rankAt = lastRowEnd + T.beforeRank;
-
-  const typed = ease(T.type, typedEnd, EASING.editorial);
-  const shown = query.slice(0, Math.round(typed * query.length));
-  const searching = ease(typedEnd, typedEnd + 0.1) * (1 - ease(searchEnd, searchEnd + 0.12));
-  const rank = ease(rankAt, rankAt + T.rankFor, EASING.editorial);
-
-  const card = spring({
-    frame: frame - at(T.card),
-    fps,
-    config: { damping: 18, stiffness: 130, mass: 0.85 },
-  });
-  const open = ease(T.card, T.card + T.cardFor, EASING.editorial);
-  const fieldIn = ease(T.field, T.field + 0.4);
-  const countIn = countLabel ? ease(rowsAt - 0.1, rowsAt + 0.3) : 0;
-
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
-
-  // Final placement: highest score first. Ties keep arrival order, so the list
-  // is stable rather than shuffling on equal relevance.
-  const ranked = results
-    .map((result, index) => ({ index, score: result.score }))
-    .sort((a, b) => b.score - a.score || a.index - b.index);
-  const rankOf = results.map(
-    (_, index) => ranked.findIndex((entry) => entry.index === index),
-  );
-
-  const cardW = Math.min(width - safe.paddingLeft - safe.paddingRight, 760 * u);
-  const rowH = 52 * u;
-  const rowGap = 9 * u;
-  const caretOn = Math.floor(frame / (fps * 0.45)) % 2 === 0;
-  const typingNow = frame >= at(T.type - 0.1) && frame < at(typedEnd + 0.1);
-
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+  const beats = searchBeats(query.length, charsPerSecond, searchSeconds, results.length);
   return (
-    <AbsoluteFill
-      style={{
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: `${safe.paddingTop}px ${safe.paddingRight}px`,
-      }}
-    >
-      <div
-        style={{
-          width: cardW,
-          borderRadius: 20 * u,
-          background: palette.window,
-          border: `1px solid ${palette.border}`,
-          boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${26 * u}px ${
-            64 * u
-          }px ${palette.shadow}`,
-          padding: `${22 * u}px ${24 * u}px ${24 * u}px`,
-          clipPath: `inset(0 0 ${(1 - open) * 100}% 0 round ${20 * u}px)`,
-          opacity: 1 - exit,
-          translate: `0 ${(1 - card) * 24 * u + exit * 32 * u}px`,
-        }}
-      >
-        <div
-          style={{
-            position: "relative",
-            height: 52 * u,
-            display: "flex",
-            alignItems: "center",
-            gap: 11 * u,
-            padding: `0 ${16 * u}px`,
-            borderRadius: 13 * u,
-            background: palette.band,
-            border: `1px solid ${typed > 0 ? `${accentColor}8A` : palette.border}`,
-            overflow: "hidden",
-            opacity: fieldIn,
-            translate: `0 ${(1 - fieldIn) * 10 * u}px`,
-          }}
-        >
-          <SearchGlyph size={20 * u} color={typed > 0 ? accentColor : palette.faint} />
-          <span
-            style={{
-              color: shown.length > 0 ? palette.fg : palette.faint,
-              fontSize: 20 * u,
-              fontWeight: 500,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {shown.length > 0 ? shown : placeholder}
-          </span>
-          <span
-            style={{
-              width: 2 * u,
-              height: 22 * u,
-              background: accentColor,
-              opacity: typingNow && caretOn ? 1 : 0,
-            }}
-          />
-          {/* Indeterminate bar: a fixed segment sweeping the field's bottom
-              edge. The position is a function of the frame, not a CSS loop. */}
-          <div
-            style={{
-              position: "absolute",
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 2.5 * u,
-              opacity: searching,
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                width: "38%",
-                height: "100%",
-                background: accentColor,
-                translate: `${
-                  interpolate(
-                    (frame / (fps * 0.62)) % 1,
-                    [0, 1],
-                    [-100, 264],
-                  )
-                }%`,
-              }}
-            />
-          </div>
-        </div>
-
-        {countLabel ? (
-          <div
-            style={{
-              marginTop: 15 * u,
-              marginBottom: 9 * u,
-              color: palette.dim,
-              fontSize: 14.5 * u,
-              fontWeight: 600,
-              letterSpacing: "0.05em",
-              textTransform: "uppercase",
-              opacity: countIn,
-            }}
-          >
-            {countLabel.replace("{n}", String(results.length))}
-          </div>
-        ) : null}
-
-        {/* The list only reserves the height it has results for. A card sized
-            for the finished list up front spends the first two seconds as a
-            large empty void under the search field. Each row's space opens
-            just ahead of the row itself, so nothing arrives into a gap that is
-            still growing and no row is ever clipped mid-arrival. */}
-        <div
-          style={{
-            position: "relative",
-            height: Math.max(
-              0,
-              results.reduce(
-                (sum, _, index) =>
-                  sum +
-                  ease(
-                    rowsAt + T.rowStagger * index - 0.14,
-                    rowsAt + T.rowStagger * index + 0.06,
-                  ),
-                0,
-              ) *
-                (rowH + rowGap) -
-                rowGap,
-            ),
-          }}
-        >
-          {results.map((result, index) => {
-            const rowAt = rowsAt + T.rowStagger * index;
-            const rowIn = ease(rowAt, rowAt + T.rowFor);
-            // Rows travel from the slot they arrived in to the slot their score
-            // earns them; nothing is re-sorted in the DOM, so React never
-            // remounts a row mid-flight.
-            const slot = interpolate(rank, [0, 1], [index, rankOf[index]]);
-            const isTop = rankOf[index] === 0;
-            const lit = isTop ? rank : 0;
-
-            return (
-              <div
-                key={result.title}
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  top: slot * (rowH + rowGap),
-                  height: rowH,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12 * u,
-                  padding: `0 ${15 * u}px`,
-                  borderRadius: 12 * u,
-                  background: isTop
-                    ? `${accentColor}${lit > 0.5 ? "1C" : "00"}`
-                    : palette.band,
-                  border: `1px solid ${
-                    isTop && lit > 0.5 ? `${accentColor}7A` : palette.border
-                  }`,
-                  opacity: rowIn,
-                  translate: `${(1 - rowIn) * 26 * u}px`,
-                }}
-              >
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div
-                    style={{
-                      color: palette.fg,
-                      fontSize: 18 * u,
-                      fontWeight: 600,
-                      whiteSpace: "nowrap",
-                      textOverflow: "ellipsis",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {result.title}
-                  </div>
-                  {result.detail ? (
-                    <div
-                      style={{
-                        marginTop: 2 * u,
-                        color: palette.faint,
-                        fontSize: 14.5 * u,
-                        fontWeight: 500,
-                        whiteSpace: "nowrap",
-                        textOverflow: "ellipsis",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {result.detail}
-                    </div>
-                  ) : null}
-                </div>
-
-                {isTop && topLabel ? (
-                  <span
-                    style={{
-                      flexShrink: 0,
-                      padding: `${5 * u}px ${10 * u}px`,
-                      borderRadius: 999,
-                      background: `${accentColor}24`,
-                      border: `1px solid ${accentColor}70`,
-                      color: accentColor,
-                      fontSize: 14.5 * u,
-                      fontWeight: 600,
-                      letterSpacing: "0.08em",
-                      textTransform: "uppercase",
-                      opacity: lit,
-                      scale: `${interpolate(lit, [0, 1], [0.85, 1])}`,
-                    }}
-                  >
-                    {topLabel}
-                  </span>
-                ) : null}
-
-                <span
-                  style={{
-                    flexShrink: 0,
-                    color: isTop && lit > 0.5 ? accentColor : palette.dim,
-                    fontSize: 17 * u,
-                    fontWeight: 600,
-                    fontVariantNumeric: "tabular-nums",
-                  }}
-                >
-                  {Math.round(result.score * 100)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </AbsoluteFill>
+    <PosterFrame background={field} fontFamily={fontFamily} speed={speed} blur={[[beats.rerank + 0.05, beats.rerank + RERANK_FOR * 0.6]]}>
+      <SearchBody {...{ query, results, placeholder, countLabel, topLabel, charsPerSecond, searchSeconds, holdSeconds, accentColor, field, fontFamily, speed }} />
+    </PosterFrame>
   );
 };

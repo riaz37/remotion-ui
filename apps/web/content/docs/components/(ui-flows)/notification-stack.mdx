@@ -1,31 +1,26 @@
 ---
 title: Notification Stack
-description: Toasts arriving, stacking, and clearing themselves in a screen corner.
+description: Toasts as slabs of colour. Each one slides in, pushes the others along, and drains to ink as its own timer.
 ---
 
 import { NotificationStackPreview } from '@/components/previews/notification-stack';
 
 <ComponentPage name="notification-stack" preview={NotificationStackPreview}>
 
-Each toast carries its own life. Arrivals and dismissals overlap, so the stack
-fills while notifications outpace their own timers and drains again once they
-stop. It is never a fixed list that fades in together.
+Lay it over the app it belongs to: the scene is transparent. Each toast slides
+in from the anchored edge in its tone's colour and pushes the others along. Its
+colour then drains away as its timer, and when it is gone the toast slides back
+out and the gap closes.
 
-The collapse is what sells it: when a toast leaves, the ones below travel up
-into the gap instead of jumping. Every slot offset is the sum of the live
-heights above it, and a dismissing toast's contribution falls smoothly to zero
-rather than switching off.
+Arrivals and dismissals overlap, so the stack fills while toasts outpace their
+timers and empties once they stop. There is no `holdSeconds`: set `lifeSeconds`
+for the default dwell and `holdFor` on a single toast. Bottom anchors grow
+upward.
 
-There is no `holdSeconds` here, because there is nothing to hold: set
-`lifeSeconds` for the default dwell and override a single toast with `holdFor`.
-Bottom-anchored stacks grow upward, so the newest toast is always the one
-nearest the corner regardless of `align`.
-
-`showProgress` draws the draining line along each toast's bottom edge. Leave it
-on for scenes where the stack sits still for a while: it is the only thing
-moving between one arrival and the next.
-
-For a single pointed annotation rather than system chatter, use
+Turn off `showProgress` for solid toasts. For a single pointed annotation, use
 `comment-callout` or `callout-spotlight`.
+
+Set your brand with `accentColor` (warn toasts), `theme` (the colour left
+behind) and `fontFamily`.
 
 </ComponentPage>

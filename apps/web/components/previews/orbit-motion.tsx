@@ -3,6 +3,7 @@
 import { OrbitMotion } from "../../registry/bases/default/primitives/orbit-motion";
 import { PreviewFrame } from "./preview-frame";
 import { PREVIEW_RADIUS, usePreviewStage } from "./preview-stage";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const SATELLITES = ["Scenes", "Atoms", "Cuts", "Blocks"];
 
@@ -53,21 +54,24 @@ const Hub: React.FC = () => (
  * them removes the rotational symmetry entirely and the three samples cannot
  * read as the same frame.
  */
-export const OrbitMotionPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={0}>
-    <OrbitMotion
-      periodInFrames={70}
-      radiusX={288}
-      radiusY={104}
-      tilt={-14}
-      depth={0.3}
-      depthFade={0.42}
-      showPath
-      center={<Hub />}
-    >
-      {SATELLITES.map((label) => (
-        <Chip key={label} label={label} />
-      ))}
-    </OrbitMotion>
-  </PreviewFrame>
-);
+export const OrbitMotionPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={0}>
+      <OrbitMotion
+        periodInFrames={f30(70)}
+        radiusX={288}
+        radiusY={104}
+        tilt={-14}
+        depth={0.3}
+        depthFade={0.42}
+        showPath
+        center={<Hub />}
+      >
+        {SATELLITES.map((label) => (
+          <Chip key={label} label={label} />
+        ))}
+      </OrbitMotion>
+    </PreviewFrame>
+  );
+};

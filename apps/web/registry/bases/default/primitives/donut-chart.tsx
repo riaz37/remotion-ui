@@ -4,6 +4,7 @@ import {
   type ChartDatum,
 } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type DonutChartProps = {
   segments: ChartDatum[];
@@ -66,13 +67,16 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   trackColor = "rgba(250,250,250,0.08)",
   labelColor = "rgba(250,250,250,0.58)",
   inkColor = "#fafafa",
-  durationInFrames = 26,
-  staggerInFrames = 9,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 26);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 9);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

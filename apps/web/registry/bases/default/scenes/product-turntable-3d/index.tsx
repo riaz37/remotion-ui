@@ -391,14 +391,14 @@ const useModelFit = (scene: Object3D | undefined, fitHeight: number) =>
   }, [scene, fitHeight]);
 
 const GltfProduct: React.FC<{ model: LoadedModel; fitHeight: number }> = ({ model, fitHeight }) => {
-  const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
   const fit = useModelFit(model.scene, fitHeight);
   const { mixer } = model;
 
   useLayoutEffect(() => {
     if (!mixer) return;
-    mixer.setTime(frame / fps);
+    mixer.setTime(frame / 30);
   }, [mixer, frame, fps]);
 
   return (
@@ -504,9 +504,10 @@ const CameraRig: React.FC<{ position: Vec3; target: Vec3 }> = ({ position, targe
  * in the sense that it does not orbit — it only drifts in a little.
  */
 const useShot = (revolutions: number, startAngle: number) => {
-  const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
-  const last = Math.max(2, durationInFrames - 1);
+  // Paced at 30 fps: `frame` and `last` count 30ths of a second at any rate.
+  const { durationInFrames, fps } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
+  const last = Math.max(2, ((durationInFrames - 1) * 30) / fps);
   const drift = interpolate(frame, [0, last], [0, 1], clamp);
   const settle = interpolate(frame, [0, Math.min(38, Math.round(last * 0.35))], [0, 1], {
     ...clamp,
@@ -530,8 +531,8 @@ export const ProductTurntable3d: React.FC<ProductTurntable3dProps> = ({
   fitHeight = 2,
   revolutions = 1,
   startAngle = 2.69,
-  backgroundColor = "#090b10",
-  glowColor = "#1b2130",
+  backgroundColor = "#0B0B0A",
+  glowColor = "#1C1B18",
   floorColor = "#465063",
   platterColor = "#3a404c",
   productColor = "#12433a",

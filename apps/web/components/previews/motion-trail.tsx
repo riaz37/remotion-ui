@@ -1,8 +1,9 @@
 "use client";
 
-import { useCurrentFrame } from "remotion";
 import { MotionTrail } from "../../registry/bases/default/primitives/motion-trail";
+import { useFrame30 } from "./clock-30";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const BOX = { width: 816, height: 396 } as const;
 
@@ -16,7 +17,7 @@ const BOX = { width: 816, height: 396 } as const;
  * somewhere different at each of frames 18, 60 and 108.
  */
 const Puck: React.FC = () => {
-  const frame = useCurrentFrame();
+  const frame = useFrame30();
   const x = Math.sin((frame / 70) * Math.PI * 2) * 262;
   const y = Math.sin((frame / 33) * Math.PI * 2 + 0.7) * 118;
 
@@ -43,10 +44,13 @@ const Puck: React.FC = () => {
   );
 };
 
-export const MotionTrailPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={0}>
-    <MotionTrail count={9} gapInFrames={3} opacity={0.55} falloff={1.4} blur={6} scale={0.72}>
-      <Puck />
-    </MotionTrail>
-  </PreviewFrame>
-);
+export const MotionTrailPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={0}>
+      <MotionTrail count={9} gapInFrames={f30(3)} opacity={0.55} falloff={1.4} blur={6} scale={0.72}>
+        <Puck />
+      </MotionTrail>
+    </PreviewFrame>
+  );
+};

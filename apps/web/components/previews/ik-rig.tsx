@@ -1,11 +1,28 @@
 "use client";
 
-import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { Easing, interpolate } from "remotion";
 import type { Vec2 } from "../../registry/bases/default/lib/ae-motion";
-import { smoothThrough, toD, type BezierPath, type Pt } from "../../registry/bases/default/lib/bezier-path";
-import { backInOut, penAt, planPlot, type PlotOptions } from "../../registry/bases/default/lib/pen-plot";
-import { IkRig, solveIkPose, type IkPlot, type IkPose } from "../../registry/bases/default/primitives/ik-rig";
+import {
+  smoothThrough,
+  toD,
+  type BezierPath,
+  type Pt,
+} from "../../registry/bases/default/lib/bezier-path";
+import {
+  backInOut,
+  penAt,
+  planPlot,
+  type PlotOptions,
+} from "../../registry/bases/default/lib/pen-plot";
+import {
+  IkRig,
+  solveIkPose,
+  type IkPlot,
+  type IkPose,
+} from "../../registry/bases/default/primitives/ik-rig";
 import { DEMO_PALETTE } from "@/lib/demo-assets";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
+import { useFrame30 } from "./clock-30";
 import { PreviewFrame } from "./preview-frame";
 
 /**
@@ -35,23 +52,148 @@ type P = readonly [number, number];
  * planner brakes into it, as a pen does.
  */
 const MAIN: P[][] = [
-  [[-22, 2], [-8, 34], [6, 66], [18, 80], [28, 72], [31, 44], [31, 0]],
-  [[31, 0], [33, 46], [42, 72], [54, 80], [65, 72], [69, 44], [69, 0]],
-  [[69, 0], [71, 46], [80, 72], [92, 80], [103, 72], [107, 44], [107, 14], [113, 2], [125, 2], [138, 20], [146, 46], [156, 70], [170, 81], [184, 82]],
-  [[184, 82], [167, 76], [156, 54], [156, 22], [167, 2], [184, 0], [198, 16], [200, 46], [194, 72], [184, 82], [194, 70], [210, 70], [226, 80], [242, 108], [252, 134]],
-  [[252, 134], [247, 90], [244, 40], [245, 12], [252, 1], [265, 3], [278, 26], [288, 58], [294, 80]],
-  [[294, 80], [290, 44], [289, 14], [295, 2], [307, 2], [320, 20], [328, 46], [338, 70], [352, 81], [366, 82]],
-  [[366, 82], [349, 76], [338, 54], [338, 22], [349, 2], [366, 0], [380, 16], [382, 46], [376, 72], [366, 82], [376, 70], [390, 70], [404, 78], [412, 66], [414, 40], [414, 0]],
-  [[414, 0], [416, 46], [425, 72], [437, 80], [448, 72], [452, 44], [452, 14], [458, 2], [472, 2], [490, 16], [506, 38]],
+  [
+    [-22, 2],
+    [-8, 34],
+    [6, 66],
+    [18, 80],
+    [28, 72],
+    [31, 44],
+    [31, 0],
+  ],
+  [
+    [31, 0],
+    [33, 46],
+    [42, 72],
+    [54, 80],
+    [65, 72],
+    [69, 44],
+    [69, 0],
+  ],
+  [
+    [69, 0],
+    [71, 46],
+    [80, 72],
+    [92, 80],
+    [103, 72],
+    [107, 44],
+    [107, 14],
+    [113, 2],
+    [125, 2],
+    [138, 20],
+    [146, 46],
+    [156, 70],
+    [170, 81],
+    [184, 82],
+  ],
+  [
+    [184, 82],
+    [167, 76],
+    [156, 54],
+    [156, 22],
+    [167, 2],
+    [184, 0],
+    [198, 16],
+    [200, 46],
+    [194, 72],
+    [184, 82],
+    [194, 70],
+    [210, 70],
+    [226, 80],
+    [242, 108],
+    [252, 134],
+  ],
+  [
+    [252, 134],
+    [247, 90],
+    [244, 40],
+    [245, 12],
+    [252, 1],
+    [265, 3],
+    [278, 26],
+    [288, 58],
+    [294, 80],
+  ],
+  [
+    [294, 80],
+    [290, 44],
+    [289, 14],
+    [295, 2],
+    [307, 2],
+    [320, 20],
+    [328, 46],
+    [338, 70],
+    [352, 81],
+    [366, 82],
+  ],
+  [
+    [366, 82],
+    [349, 76],
+    [338, 54],
+    [338, 22],
+    [349, 2],
+    [366, 0],
+    [380, 16],
+    [382, 46],
+    [376, 72],
+    [366, 82],
+    [376, 70],
+    [390, 70],
+    [404, 78],
+    [412, 66],
+    [414, 40],
+    [414, 0],
+  ],
+  [
+    [414, 0],
+    [416, 46],
+    [425, 72],
+    [437, 80],
+    [448, 72],
+    [452, 44],
+    [452, 14],
+    [458, 2],
+    [472, 2],
+    [490, 16],
+    [506, 38],
+  ],
 ];
-const T_CROSS: P[][] = [[[222, 94], [246, 96], [272, 100]]];
-const I_DOT: P[][] = [[[300, 106], [304, 112]]];
+const T_CROSS: P[][] = [
+  [
+    [222, 94],
+    [246, 96],
+    [272, 100],
+  ],
+];
+const I_DOT: P[][] = [
+  [
+    [300, 106],
+    [304, 112],
+  ],
+];
 /** Drawn right to left, flicked straight out of the n's tail. */
-const UNDERLINE: P[][] = [[[534, -14], [484, -26], [370, -30], [220, -26], [80, -24], [-30, -30]]];
+const UNDERLINE: P[][] = [
+  [
+    [534, -14],
+    [484, -26],
+    [370, -30],
+    [220, -26],
+    [80, -24],
+    [-30, -30],
+  ],
+];
 
-const toBed = ([x, y]: P): Pt => ({ x: ORIGIN[0] + x + y * SLANT, y: ORIGIN[1] - y });
+const toBed = ([x, y]: P): Pt => ({
+  x: ORIGIN[0] + x + y * SLANT,
+  y: ORIGIN[1] - y,
+});
 const stroke = (runs: P[][]) => {
-  const path: BezierPath = { segments: runs.flatMap((run) => smoothThrough(run.map(toBed), false).segments), closed: false };
+  const path: BezierPath = {
+    segments: runs.flatMap(
+      (run) => smoothThrough(run.map(toBed), false).segments,
+    ),
+    closed: false,
+  };
   return toD(path);
 };
 
@@ -76,15 +218,28 @@ const PREROLL = (() => {
   const tStemTop = toBed(MAIN[3][MAIN[3].length - 1]);
   for (let f = 0; f < draft.end; f += 1) {
     const pen = penAt(draft, f);
-    if (pen.stroke === 0 && pen.position[1] < tStemTop.y + 40 && pen.position[0] > toBed(MAIN[3][0]).x + 20) return f;
+    if (
+      pen.stroke === 0 &&
+      pen.position[1] < tStemTop.y + 40 &&
+      pen.position[0] > toBed(MAIN[3][0]).x + 20
+    )
+      return f;
   }
   return 0;
 })();
 
-export const IK_RIG_PLOT: IkPlot = { d: STROKES, ...PLOT_OPTIONS, startFrame: -PREROLL };
+export const IK_RIG_PLOT: IkPlot = {
+  d: STROKES,
+  ...PLOT_OPTIONS,
+  startFrame: -PREROLL,
+};
 
 /** The same plan the component builds; the rail and camera read the pen from it. */
-export const IK_RIG_PLAN = planPlot(IK_RIG_PLOT.d, { ...PLOT_OPTIONS, startFrame: -PREROLL }, FPS);
+export const IK_RIG_PLAN = planPlot(
+  IK_RIG_PLOT.d,
+  { ...PLOT_OPTIONS, startFrame: -PREROLL },
+  FPS,
+);
 
 /** Mean pen x over a window, sampled every 2 frames — a smooth follower with no state. */
 const smoothedPen = (frame: number, radius: number): Vec2 => {
@@ -111,17 +266,32 @@ const PARK_MOVE = IK_RIG_PLAN.phases[IK_RIG_PLAN.phases.length - 1];
  * last move has one shared anticipation, overshoot and settle, and nothing
  * drifts after it.
  */
-export const railBase = ({ frame }: { frame: number }): Vec2 => {
+export const railBase = ({
+  frame: rawFrame,
+  fps = FPS,
+}: {
+  frame: number;
+  fps?: number;
+}): Vec2 => {
+  // The rail reads the 30 fps plan, so it counts in 30ths of a second at any rate.
+  const frame = (rawFrame * FPS) / fps;
   const follow = smoothedPen(frame, 24)[0] + 44;
   const u = (frame - PARK_MOVE.t0) / (PARK_MOVE.t1 - PARK_MOVE.t0);
   if (u <= 0) return [follow, RAIL_Y];
   if (u >= 1) return [REST_X, RAIL_Y];
   // Blended over the live follower, not started from rest: the ease's zero
   // slope at 0 keeps the sled's velocity continuous through the handover.
-  return [follow + (REST_X - follow) * backInOut(u, PLOT_OPTIONS.overshoot ?? 0), RAIL_Y];
+  return [
+    follow + (REST_X - follow) * backInOut(u, PLOT_OPTIONS.overshoot ?? 0),
+    RAIL_Y,
+  ];
 };
 
-export const ARM = { lengths: [206, 190] as const, bend: 1 as const, softness: 0.08 };
+export const ARM = {
+  lengths: [206, 190] as const,
+  bend: 1 as const,
+  softness: 0.08,
+};
 
 /**
  * What the camera frames: the middle of the word, pulled toward the centroid
@@ -135,12 +305,19 @@ const cameraTarget = (frame: number): Vec2 => {
   let y = 0;
   let n = 0;
   for (let k = -30; k <= 30; k += 3) {
-    const pose = solveIkPose({ ...ARM, base: railBase, plan: IK_RIG_PLAN }, frame + k, FPS);
+    const pose = solveIkPose(
+      { ...ARM, base: railBase, plan: IK_RIG_PLAN },
+      frame + k,
+      FPS,
+    );
     x += (pose.base[0] + pose.elbow[0] + pose.hand[0]) / 3;
     y += (pose.base[1] + pose.elbow[1] + pose.hand[1]) / 3;
     n += 1;
   }
-  return [WORD_CENTRE[0] * 0.68 + (x / n) * 0.32, WORD_CENTRE[1] * 0.6 + (y / n) * 0.4];
+  return [
+    WORD_CENTRE[0] * 0.68 + (x / n) * 0.32,
+    WORD_CENTRE[1] * 0.6 + (y / n) * 0.4,
+  ];
 };
 
 const BED = "#0a0b10";
@@ -152,14 +329,36 @@ const Bed: React.FC<{ pose: IkPose }> = ({ pose }) => {
   return (
     <>
       <defs>
-        <pattern id="ik-grid" width={24} height={24} patternUnits="userSpaceOnUse">
+        <pattern
+          id="ik-grid"
+          width={24}
+          height={24}
+          patternUnits="userSpaceOnUse"
+        >
           <circle cx={12} cy={12} r={0.9} fill="#1b1d25" />
         </pattern>
-        <radialGradient id="ik-pool" cx={nib[0]} cy={nib[1]} r={220} gradientUnits="userSpaceOnUse">
-          <stop offset={0} stopColor={DEMO_PALETTE.phosphor} stopOpacity={0.07 * (1 - Math.min(1, pose.lift))} />
+        <radialGradient
+          id="ik-pool"
+          cx={nib[0]}
+          cy={nib[1]}
+          r={220}
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop
+            offset={0}
+            stopColor={DEMO_PALETTE.phosphor}
+            stopOpacity={0.07 * (1 - Math.min(1, pose.lift))}
+          />
           <stop offset={1} stopColor={DEMO_PALETTE.phosphor} stopOpacity={0} />
         </radialGradient>
-        <linearGradient id="ik-rail" x1={0} y1={RAIL_Y - 22} x2={0} y2={RAIL_Y + 22} gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id="ik-rail"
+          x1={0}
+          y1={RAIL_Y - 22}
+          x2={0}
+          y2={RAIL_Y + 22}
+          gradientUnits="userSpaceOnUse"
+        >
           <stop offset={0} stopColor="#07080b" />
           <stop offset={0.5} stopColor="#111217" />
           <stop offset={1} stopColor="#07080b" />
@@ -168,7 +367,15 @@ const Bed: React.FC<{ pose: IkPose }> = ({ pose }) => {
       <rect x={-600} y={-600} width={2160} height={1740} fill={BED} />
       <rect x={-600} y={-600} width={2160} height={1740} fill="url(#ik-grid)" />
       {/* The sheet, squared to the bed, with registration corners. */}
-      <rect x={130} y={112} width={700} height={292} fill={SHEET} stroke={HAIRLINE} strokeWidth={1} />
+      <rect
+        x={130}
+        y={112}
+        width={700}
+        height={292}
+        fill={SHEET}
+        stroke={HAIRLINE}
+        strokeWidth={1}
+      />
       <g stroke="#34363f" strokeWidth={1.2} fill="none">
         {[
           [130, 112, 1, 1],
@@ -176,24 +383,48 @@ const Bed: React.FC<{ pose: IkPose }> = ({ pose }) => {
           [130, 404, 1, -1],
           [830, 404, -1, -1],
         ].map(([x, y, sx, sy]) => (
-          <path key={`${x}-${y}`} d={`M${x - sx * 14} ${y} H${x + sx * 10} M${x} ${y - sy * 14} V${y + sy * 10}`} />
+          <path
+            key={`${x}-${y}`}
+            d={`M${x - sx * 14} ${y} H${x + sx * 10} M${x} ${y - sy * 14} V${y + sy * 10}`}
+          />
         ))}
       </g>
       <rect x={-600} y={-600} width={2160} height={1740} fill="url(#ik-pool)" />
       {/* Linear rail with a travel scale. */}
-      <rect x={-600} y={RAIL_Y - 22} width={2160} height={44} fill="url(#ik-rail)" />
+      <rect
+        x={-600}
+        y={RAIL_Y - 22}
+        width={2160}
+        height={44}
+        fill="url(#ik-rail)"
+      />
       <g stroke="#3b3e49" strokeWidth={2}>
         <line x1={-600} y1={RAIL_Y - 15} x2={1560} y2={RAIL_Y - 15} />
         <line x1={-600} y1={RAIL_Y + 15} x2={1560} y2={RAIL_Y + 15} />
       </g>
       <g stroke="#262831" strokeWidth={1}>
         {Array.from({ length: 81 }, (_, i) => -600 + i * 27).map((x, i) => (
-          <line key={x} x1={x} y1={RAIL_Y + 22} x2={x} y2={RAIL_Y + (i % 5 === 0 ? 34 : 28)} />
+          <line
+            key={x}
+            x1={x}
+            y1={RAIL_Y + 22}
+            x2={x}
+            y2={RAIL_Y + (i % 5 === 0 ? 34 : 28)}
+          />
         ))}
       </g>
       {/* The sled the base rides on. */}
       <g transform={`translate(${pose.base[0].toFixed(2)} ${RAIL_Y})`}>
-        <rect x={-74} y={-30} width={148} height={60} rx={8} fill="#15161c" stroke="#2c2e37" strokeWidth={1} />
+        <rect
+          x={-74}
+          y={-30}
+          width={148}
+          height={60}
+          rx={8}
+          fill="#15161c"
+          stroke="#2c2e37"
+          strokeWidth={1}
+        />
         {[-60, 60].map((x) => (
           <g key={x}>
             <circle cx={x} cy={-18} r={3} fill="#3a3c46" />
@@ -209,7 +440,17 @@ const Bed: React.FC<{ pose: IkPose }> = ({ pose }) => {
 export const IK_RIG_SETTLED = Math.ceil(IK_RIG_PLAN.end);
 
 export const IkRigPreview: React.FC = () => {
-  const frame = useCurrentFrame();
+  const frame = useFrame30();
+  const f30 = useFramesAt30();
+  // The component plans at the player's rate, so its frame-count options scale
+  // with it (it caches plans by content, so a fresh object per frame is fine).
+  const plot: IkPlot = {
+    ...IK_RIG_PLOT,
+    ramp: f30(PLOT_OPTIONS.ramp ?? 6),
+    liftFrames: f30(PLOT_OPTIONS.liftFrames ?? 5),
+    minTravelFrames: f30(PLOT_OPTIONS.minTravelFrames ?? 12),
+    startFrame: -f30(PREROLL),
+  };
   // Camera: pushes in and flattens its tilt over the shot, and leans a third of the way toward the pen.
   const t = interpolate(frame, [0, IK_RIG_SETTLED + 30], [0, 1], {
     extrapolateLeft: "clamp",
@@ -233,7 +474,7 @@ export const IkRigPreview: React.FC = () => {
         <IkRig
           base={railBase}
           lengths={ARM.lengths}
-          plot={IK_RIG_PLOT}
+          plot={plot}
           bend={ARM.bend}
           softness={ARM.softness}
           thickness={42}
@@ -249,7 +490,8 @@ export const IkRigPreview: React.FC = () => {
         style={{
           position: "absolute",
           inset: 0,
-          background: "radial-gradient(ellipse 75% 70% at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.6) 100%)",
+          background:
+            "radial-gradient(ellipse 75% 70% at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.6) 100%)",
         }}
       />
     </PreviewFrame>

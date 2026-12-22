@@ -1,27 +1,22 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { EASING_CUT_OUT, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type ScorebugTeam = {
   /** Three-letter broadcast abbreviation. */
   abbr: string;
   score: number;
-  /** Team colour for the abbreviation chip. */
+  /** Team colour. It floods the bug when the team scores. */
   color?: string;
-  /** Marks the home side with a possession dot. */
+  /** Marks the side in possession. */
   possession?: boolean;
 };
 
@@ -37,284 +32,247 @@ export type ScoreChange = {
 export type SportsScorebugProps = {
   home: ScorebugTeam;
   away: ScorebugTeam;
-  /** Period furniture — Q3, 2ND HALF, SET 2. */
+  /** Period, e.g. "Q3" or "2nd". */
   period?: string;
   /** Game clock at the top of the scene, in seconds. Counts down. */
   clockSeconds?: number;
-  /** Scores that land mid-scene. Each one flashes its side and bumps the total. */
+  /** Scores that land mid-scene. */
   changes?: ScoreChange[];
-  /** Which edge the bug sits against. */
+  /** Which edge the bug sits against, at the top of the frame. */
   align?: "left" | "center" | "right";
+  /** Colour of the clock block. */
   accentColor?: string;
+  /** Ink or paper score blocks. */
   theme?: "dark" | "light";
-  /** Seconds the bug holds before it retreats. Omit to leave it up. */
+  /** Seconds before the bug folds back behind its clock. Omit to hold. */
   holdSeconds?: number;
-  /**
-   * Size multiplier for the bug itself. Broadcast furniture is deliberately
-   * small against a live feed; a preview tile or a wide frame needs it larger
-   * without every caller having to restate the type scale.
-   */
+  /** Size multiplier. At 1 the bug is 8% of the short edge tall. */
   scale?: number;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
 
-/** Beat plan in seconds. */
-const T = {
-  bug: 0,
-  bugFor: 0.46,
-  teams: 0.2,
-  teamStagger: 0.08,
-  clock: 0.38,
-  /**
-   * How long a scoring side stays lit after its points land. Long enough that
-   * a still sampled a few frames either side of the basket still catches the
-   * flash — a 0.9s window decayed to zero between samples and the signature
-   * beat never appeared in a frame.
-   */
-  flashFor: 1.3,
-  exitFor: 0.4,
-} as const;
+/** Seconds a score floods the bug: in, held, out. */
+const FLOOD = { in: 0.22, hold: 0.55, out: 0.3 } as const;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
-
-const formatClock = (seconds: number) => {
+export const formatClock = (seconds: number) => {
   const whole = Math.max(0, Math.ceil(seconds));
-  const minutes = Math.floor(whole / 60);
-  return `${minutes}:${String(whole % 60).padStart(2, "0")}`;
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 };
 
-/**
- * Broadcast score furniture: the bug wipes in from its own edge, the clock runs
- * down live, and points landing mid-scene bump the total and flash that side
- * rather than silently swapping the number.
- */
-export const SportsScorebug: React.FC<SportsScorebugProps> = ({
+/** A team's score at second `t`: it moves once the flood covers the bug. */
+export function scoreAt(base: number, side: "home" | "away", changes: ScoreChange[], t: number): number {
+  return changes
+    .filter((change) => change.side === side && t >= change.atSeconds + FLOOD.in)
+    .reduce((sum, change) => sum + change.points, base);
+}
+
+type BodyProps = Required<
+  Pick<SportsScorebugProps, "home" | "away" | "period" | "clockSeconds" | "changes" | "align" | "accentColor" | "scale" | "fontFamily" | "speed">
+> &
+  Pick<SportsScorebugProps, "holdSeconds"> & { block: string };
+
+const BugBody: React.FC<BodyProps> = ({
   home,
   away,
-  period = "Q3",
-  clockSeconds = 154,
-  changes = [],
-  align = "center",
-  accentColor = "#E8B86D",
-  theme = "dark",
+  period,
+  clockSeconds,
+  changes,
+  align,
+  accentColor,
+  block,
+  scale,
+  fontFamily,
   holdSeconds,
-  scale = 1,
-  speed = 1,
+  speed,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const display = (text: string) => textEm(text, fontFamily);
 
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  const u =
-    (portrait
-      ? Math.min(width / 620, height / 1120)
-      : Math.min(width / 1280, height / 720)) * scale;
-
-  const seconds = (frame / fps) * speed;
-  const bug = spring({
-    frame: frame - at(T.bug),
-    fps,
-    config: { damping: 18, stiffness: 140, mass: 0.8 },
-  });
-  const open = ease(T.bug, T.bug + T.bugFor, EASING.editorial);
-  const clockIn = ease(T.clock, T.clock + 0.4);
-
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
-
-  const sideState = (side: "home" | "away", base: number) => {
-    const landed = changes.filter((c) => c.side === side && seconds >= c.atSeconds);
-    const score = landed.reduce((sum, c) => sum + c.points, base);
-    const last = landed[landed.length - 1];
-    // Lit for `flashFor` after the most recent points, then back to rest.
-    const flash = last
-      ? interpolate(
-          seconds,
-          [last.atSeconds, last.atSeconds + 0.16, last.atSeconds + T.flashFor],
-          [0, 1, 0],
-          clamp,
-        )
-      : 0;
-    const bump = last
-      ? spring({
-          frame: frame - at(last.atSeconds),
-          fps,
-          config: { damping: 11, stiffness: 220, mass: 0.6 },
-        })
-      : 1;
-    return { score, flash, bump: last ? bump : 1 };
+  const teams = [
+    { side: "away" as const, team: away, fallback: POSTER.red },
+    { side: "home" as const, team: home, fallback: POSTER.teal },
+  ];
+  // Laid out at a unit height, then scaled to fit the frame.
+  const layout = (h: number) => {
+    const abbrW = h * 0.35 + Math.max(...teams.map(({ team }) => display(team.abbr))) * h * 0.52 + h * 0.3;
+    const scoreW = h * 0.3 + display("000") * h * 0.62;
+    const clockW = h * 0.5 + display(`${period} 00:00`) * h * 0.46;
+    return abbrW * 2 + scoreW * 2 + clockW;
   };
+  const margin = short * 0.05;
+  const h = Math.min(short * 0.08 * scale, (W - margin * 2) / layout(1));
+  const abbrW = h * 0.35 + Math.max(...teams.map(({ team }) => display(team.abbr))) * h * 0.52 + h * 0.3;
+  const scoreW = h * 0.3 + display("000") * h * 0.62;
+  const clock = `${period} ${formatClock(clockSeconds - Math.max(0, t - 0.6))}`;
+  const clockW = h * 0.5 + display(`${period} 00:00`) * h * 0.46;
+  const blocks = [abbrW, scoreW, abbrW, scoreW, clockW];
+  const total = blocks.reduce((a, b) => a + b, 0);
+  const left = align === "left" ? margin : align === "right" ? W - margin - total : (W - total) / 2;
+  const lefts = blocks.map((_, i) => blocks.slice(0, i).reduce((a, b) => a + b, 0));
 
-  const homeState = sideState("home", home.score);
-  const awayState = sideState("away", away.score);
-  const clockLeft = Math.max(0, clockSeconds - seconds);
+  // Blocks unfold out of the clock, nearest first, and fold back into it.
+  const clockIn = enterProgress(t, 0.05, 0.35, EASING_SETTLE) * (1 - leaveProgress(t, holdSeconds, 0.45, 0.25));
+  const out = (i: number) =>
+    enterProgress(t, 0.25 + (3 - i) * 0.07, 0.45, EASING_SETTLE) *
+    (1 - leaveProgress(t, holdSeconds, i * 0.06, 0.35));
+  const shift = (i: number) => (1 - out(i)) * (lefts[4] - lefts[i]);
 
-  const justify =
-    align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
+  const flood = changes
+    .map((change) => {
+      const local = t - change.atSeconds;
+      const amount =
+        enterProgress(local, 0, FLOOD.in, EASING_CUT_OUT) *
+        (1 - enterProgress(local, FLOOD.in + FLOOD.hold, FLOOD.out, EASING_SETTLE));
+      return { change, amount };
+    })
+    .find(({ amount }) => amount > 0);
 
-  const teamBlock = (
-    team: ScorebugTeam,
-    state: { score: number; flash: number; bump: number },
-    index: number,
-  ) => {
-    const rowAt = T.teams + T.teamStagger * index;
-    const rowIn = ease(rowAt, rowAt + 0.4);
-    const color = team.color ?? accentColor;
-
-    return (
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12 * u,
-          opacity: rowIn,
-          translate: `0 ${(1 - rowIn) * 10 * u}px`,
-        }}
-      >
-        <div
-          style={{
-            width: 6 * u,
-            height: 34 * u,
-            borderRadius: 999,
-            background: color,
-            boxShadow: state.flash > 0 ? `0 0 ${16 * u}px ${color}` : undefined,
-          }}
-        />
-        <span
-          style={{
-            color: palette.fg,
-            fontSize: 24 * u,
-            fontWeight: 600,
-            letterSpacing: "0.06em",
-          }}
-        >
-          {team.abbr}
-        </span>
-        {team.possession ? (
-          <span
-            style={{
-              width: 8 * u,
-              height: 8 * u,
-              borderRadius: "50%",
-              background: accentColor,
-            }}
-          />
-        ) : null}
-        <span
-          style={{
-            marginLeft: 4 * u,
-            color: state.flash > 0.05 ? color : palette.fg,
-            fontSize: 30 * u,
-            fontWeight: 700,
-            fontVariantNumeric: "tabular-nums",
-            minWidth: 48 * u,
-            textAlign: "right",
-            // The bump is the point landing, not a loop — it settles at 1.
-            scale: 1 + state.flash * 0.12 * state.bump,
-            textShadow: state.flash > 0 ? `0 0 ${20 * u}px ${color}80` : undefined,
-          }}
-        >
-          {state.score}
-        </span>
-      </div>
-    );
-  };
+  const cell = (width: number, background: string, content: React.ReactNode, i: number) => (
+    <div
+      key={i}
+      style={{
+        position: "absolute",
+        left: lefts[i] + shift(i),
+        width: width + 0.5,
+        height: h,
+        background,
+        color: inkOn(background),
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        zIndex: i === 4 ? 2 : 1,
+        opacity: i === 4 ? 1 : Math.min(1, out(i) * 4),
+      }}
+    >
+      {content}
+    </div>
+  );
 
   return (
-    <AbsoluteFill style={{ pointerEvents: "none", fontFamily }}>
+    <AbsoluteFill style={{ fontFamily, whiteSpace: "nowrap", pointerEvents: "none" }}>
       <div
         style={{
           position: "absolute",
-          left: safe.paddingLeft,
-          right: safe.paddingRight,
-          top: Math.max(safe.paddingTop, 52 * u),
-          display: "flex",
-          justifyContent: justify,
+          left,
+          top: margin,
+          width: total,
+          height: h,
+          fontWeight: 800,
+          letterSpacing: `${POSTER_TRACKING}em`,
         }}
       >
+        {teams.flatMap(({ side, team, fallback }, n) => {
+          const color = team.color ?? fallback;
+          return [
+            cell(
+              abbrW,
+              color,
+              <span style={{ fontSize: h * 0.52, display: "flex", alignItems: "center", gap: h * 0.12 }}>
+                {team.abbr}
+                {team.possession ? (
+                  <svg width={h * 0.2} height={h * 0.2} viewBox="0 0 10 10">
+                    <path d="M0 0L10 5L0 10Z" fill={inkOn(color)} />
+                  </svg>
+                ) : null}
+              </span>,
+              n * 2,
+            ),
+            cell(
+              scoreW,
+              block,
+              <span style={{ fontSize: h * 0.62, fontVariantNumeric: "tabular-nums" }}>
+                {scoreAt(team.score, side, changes, t)}
+              </span>,
+              n * 2 + 1,
+            ),
+          ];
+        })}
         <div
           style={{
+            position: "absolute",
+            left: lefts[4],
+            width: clockW,
+            height: h,
+            zIndex: 2,
+            background: accentColor,
+            color: inkOn(accentColor),
             display: "flex",
-            alignItems: "stretch",
-            width: "fit-content",
-            borderRadius: 14 * u,
-            background: `${palette.window}F2`,
-            border: `1px solid ${palette.border}`,
-            boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${18 * u}px ${
-              44 * u
-            }px ${palette.shadow}`,
-            overflow: "hidden",
-            clipPath: `inset(0 ${(1 - open) * 100}% 0 0 round ${14 * u}px)`,
-            opacity: 1 - exit,
-            translate: `0 ${(1 - bug) * -18 * u + exit * -24 * u}px`,
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: h * 0.46,
+            fontVariantNumeric: "tabular-nums",
+            transformOrigin: "right center",
+            scale: `${clockIn} 1`,
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 8 * u,
-              padding: `${14 * u}px ${20 * u}px`,
-            }}
-          >
-            {teamBlock(away, awayState, 0)}
-            {teamBlock(home, homeState, 1)}
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: 4 * u,
-              padding: `0 ${22 * u}px`,
-              background: palette.band,
-              borderLeft: `1px solid ${palette.border}`,
-              opacity: clockIn,
-            }}
-          >
-            <span
-              style={{
-                color: accentColor,
-                fontSize: 18 * u,
-                fontWeight: 600,
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-              }}
-            >
-              {period}
-            </span>
-            <span
-              style={{
-                color: palette.fg,
-                fontSize: 28 * u,
-                fontWeight: 700,
-                fontVariantNumeric: "tabular-nums",
-                letterSpacing: "-0.01em",
-              }}
-            >
-              {formatClock(clockLeft)}
-            </span>
-          </div>
+          {clock}
         </div>
+
+        {flood ? (
+          (() => {
+            const scorer = flood.change.side === "away" ? 0 : 1;
+            const { team, fallback } = teams[scorer];
+            const color = team.color ?? fallback;
+            const from = lefts[scorer * 2];
+            const to = 0;
+            const reach = total;
+            return (
+              <div
+                style={{
+                  position: "absolute",
+                  left: from + (to - from) * flood.amount,
+                  width: abbrW + (reach - abbrW) * flood.amount,
+                  height: h,
+                  zIndex: 3,
+                  background: color,
+                  color: inkOn(color),
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: h * 0.3,
+                  fontSize: h * 0.62,
+                  overflow: "hidden",
+                }}
+              >
+                <span style={{ opacity: flood.amount }}>{team.abbr}</span>
+                <span style={{ opacity: flood.amount }}>+{flood.change.points}</span>
+              </div>
+            );
+          })()
+        ) : null}
       </div>
     </AbsoluteFill>
   );
 };
+
+/**
+ * Broadcast score furniture in solid blocks. The teams unfold out of the
+ * clock, the clock runs down, and a score floods the whole bug in the scoring
+ * team's colour before the number moves.
+ */
+export const SportsScorebug: React.FC<SportsScorebugProps> = ({
+  period = "Q3",
+  clockSeconds = 154,
+  changes = [],
+  align = "center",
+  accentColor = POSTER.gold,
+  theme = "dark",
+  scale = 1,
+  fontFamily = POSTER_FONT,
+  speed = 1,
+  ...rest
+}) => (
+  <PosterFrame background="transparent" fontFamily={fontFamily} speed={speed} blur={[]}>
+    <BugBody
+      {...rest}
+      {...{ period, clockSeconds, changes, align, accentColor, scale, fontFamily, speed }}
+      block={theme === "light" ? POSTER.paper : POSTER.ink}
+    />
+  </PosterFrame>
+);

@@ -6,6 +6,7 @@ import {
   getPathDrawStyles,
   samplePath,
 } from "@/remotion/lib/path-utils";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type PathDrawProps = {
   /** One path, or several drawn in order with `staggerInFrames` between them. */
@@ -32,9 +33,9 @@ const AUTO_FIT_PADDING = 8;
 
 export const PathDraw: React.FC<PathDrawProps> = ({
   d,
-  durationInFrames = 60,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
-  staggerInFrames = 8,
+  staggerInFrames: staggerInFramesProp,
   stroke = "#e8b86d",
   strokeWidth = 4,
   width = 200,
@@ -44,6 +45,8 @@ export const PathDraw: React.FC<PathDrawProps> = ({
   head = true,
   glow = true,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 60);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 8);
   const frame = useCurrentFrame();
   const { id } = useVideoConfig();
   const paths = (Array.isArray(d) ? d : [d]).filter(Boolean);

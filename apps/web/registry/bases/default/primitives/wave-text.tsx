@@ -4,6 +4,7 @@ import {
   type SplitTextCharsProps,
 } from "@/remotion/primitives/split-text-chars";
 import type { SplitUnitState } from "@/remotion/lib/text-split";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type WaveTextProps = Omit<
   SplitTextCharsProps,
@@ -39,12 +40,13 @@ export type WaveTextProps = Omit<
 export const WaveText: React.FC<WaveTextProps> = ({
   amplitude = 0.16,
   wavelength = 6,
-  periodInFrames = 48,
+  periodInFrames: periodInFramesProp,
   direction = "forward",
   scale = 0.06,
   shade = 0.25,
   ...splitProps
 }) => {
+  const periodInFrames = useDefaultFrames(periodInFramesProp, 48);
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   // fps only normalises the period so the same props read the same at 60fps.

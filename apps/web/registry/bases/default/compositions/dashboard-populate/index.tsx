@@ -5,6 +5,7 @@ import { AnimatedBarChart } from "@/remotion/scenes/animated-bar-chart";
 import { MetricTicker, type MetricTickerItem } from "@/remotion/scenes/metric-ticker";
 import { DURATION } from "@/remotion/lib/motion-tokens";
 import type { ChartDatum } from "@/remotion/lib/chart-utils";
+import { useFramesAt30 } from "@/remotion/lib/timing";
 
 const BAR_DATA: ChartDatum[] = [
   { label: "Mon", value: 42 },
@@ -62,11 +63,12 @@ export const DashboardPopulate: React.FC<DashboardPopulateProps> = ({
   chartTitle = "Weekly throughput",
   backgroundColor = "#080810",
 }) => {
+  const at = useFramesAt30();
   // A wipe rather than a crossfade: both scenes head their own frame, and a
   // dissolve between them prints one heading over the other for the whole
   // overlap. The wipe keeps exactly one heading legible at any frame.
   const wipe = transitionDirectionalWipe({
-    durationInFrames: DURATION.fast,
+    durationInFrames: at(DURATION.fast),
     direction: "from-right",
     edgeSoftness: 0.08,
   });
@@ -74,12 +76,12 @@ export const DashboardPopulate: React.FC<DashboardPopulateProps> = ({
   return (
     <AbsoluteFill style={{ background: backgroundColor }}>
       <TransitionSeries>
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.metrics}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.metrics)}>
           <MetricTicker metrics={metrics} title={metricsTitle} />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition {...wipe} />
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.chart}>
-          <AnimatedBarChart data={barData} title={chartTitle} />
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.chart)}>
+          <AnimatedBarChart data={barData} title={chartTitle} sort={false} />
         </TransitionSeries.Sequence>
       </TransitionSeries>
     </AbsoluteFill>

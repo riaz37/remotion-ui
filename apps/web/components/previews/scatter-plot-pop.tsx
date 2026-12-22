@@ -2,6 +2,7 @@
 
 import { ScatterPlotPop } from "../../registry/bases/default/primitives/scatter-plot-pop";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /** Deterministic cloud with a real positive correlation and honest spread. */
 const POINTS = Array.from({ length: 26 }, (_, index) => {
@@ -16,17 +17,20 @@ const POINTS = Array.from({ length: 26 }, (_, index) => {
  * nearly complete at the second; the trend line lands after the last dot and
  * the drain at 96 covers the third.
  */
-export const ScatterPlotPopPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <ScatterPlotPop
-      points={POINTS}
-      width={800}
-      height={380}
-      xLabel="Scenes per project"
-      delayInFrames={6}
-      durationInFrames={18}
-      staggerInFrames={3}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const ScatterPlotPopPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <ScatterPlotPop
+        points={POINTS}
+        width={800}
+        height={380}
+        xLabel="Scenes per project"
+        delayInFrames={f30(6)}
+        durationInFrames={f30(18)}
+        staggerInFrames={f30(3)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

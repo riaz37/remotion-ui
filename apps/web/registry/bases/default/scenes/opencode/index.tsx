@@ -2,6 +2,7 @@ import { loadFont } from "@remotion/google-fonts/JetBrainsMono";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
   AI_TYPING_START_TUI,
+  at30,
   Caret,
   fadeUpAt,
   introBounceIn,
@@ -111,13 +112,13 @@ export const Opencode: React.FC<OpencodeProps> = ({
   const tw = useTypewriter(query, {
     cps: TYPING_CPS,
     speed,
-    startFrame: AI_TYPING_START_TUI,
+    startFrame: at30(AI_TYPING_START_TUI, fps),
   });
 
   const intro = introBounceIn(frame * speed, fps);
-  const logoFade = fadeUpAt(frame * speed, [4, 22]);
-  const boxFade = fadeUpAt(frame * speed, [12, 30]);
-  const hintsFade = fadeUpAt(frame * speed, [20, 38]);
+  const logoFade = fadeUpAt(frame * speed, [at30(4, fps), at30(22, fps)]);
+  const boxFade = fadeUpAt(frame * speed, [at30(12, fps), at30(30, fps)]);
+  const hintsFade = fadeUpAt(frame * speed, [at30(20, fps), at30(38, fps)]);
 
   const boxWidth = 1000;
 

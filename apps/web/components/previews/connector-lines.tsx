@@ -3,6 +3,7 @@
 import { ConnectorLines } from "../../registry/bases/default/primitives/connector-lines";
 import { PreviewFrame } from "./preview-frame";
 import { PREVIEW_RADIUS, usePreviewStage } from "./preview-stage";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const WIDTH = 700;
 const HEIGHT = 380;
@@ -26,6 +27,7 @@ const ANCHORS = [
  * docs-internal/preview-audit-rubric.md.
  */
 export const ConnectorLinesPreview: React.FC = () => {
+  const f30 = useFramesAt30();
   const tokens = usePreviewStage();
 
   return (
@@ -36,10 +38,10 @@ export const ConnectorLinesPreview: React.FC = () => {
           height={HEIGHT}
           strokeWidth={5}
           anchors={ANCHORS}
-          delayInFrames={0}
-          durationInFrames={26}
-          staggerInFrames={14}
-          exitAtInFrames={95}
+          delayInFrames={f30(0)}
+          durationInFrames={f30(26)}
+          staggerInFrames={f30(14)}
+          exitAtInFrames={f30(95)}
         />
         {ANCHORS.map((anchor) => (
           <div

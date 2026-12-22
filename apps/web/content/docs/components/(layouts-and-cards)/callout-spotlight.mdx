@@ -1,18 +1,18 @@
 ---
 title: Callout Spotlight
-description: A spotlight that is aimed. Mask, ping, connector, then the callout.
+description: A region of a capture, lifted out of it and tagged with a slab of colour.
 ---
 
 import { CalloutSpotlightPreview } from '@/components/previews/callout-spotlight';
 
 <ComponentPage name="callout-spotlight" preview={CalloutSpotlightPreview}>
 
-The frame dims and the mask closes in from the whole picture onto `target`, a
-ring pings the region once it lands, and only then does a connector draw out to
-the callout card: the eye is taken to the thing before it is told about it.
+The rest of the frame is knocked back toward `backgroundColor`, the region rises
+slightly out of the capture while an outline draws round it, and a tag of colour
+unfolds from its edge on the side with the most room. The target is given in
+source pixels and mapped through the same cover fit the capture gets.
 
-`target` is in source pixels; give `sourceWidth`/`sourceHeight` when it was
-measured against a different size and it is scaled and clamped into the safe
-area. The card flips above the target when there is no room below.
+With `holdSeconds` the tag folds back and the region drops. Set your brand with
+`accentColor` (outline and tag), `backgroundColor` or `theme`, and `fontFamily`.
 
 </ComponentPage>

@@ -1,324 +1,191 @@
 import type { Caption } from "@remotion/captions";
-import { loadFont } from "@remotion/google-fonts/Inter";
 import { useMemo } from "react";
+import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { DEFAULT_CAPTION_PAGE_MS, groupCaptionsIntoPages } from "@/remotion/lib/caption-utils";
 import {
-  AbsoluteFill,
-  interpolate,
-  Loop,
-  Sequence,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CaptionHighlight } from "@/remotion/primitives/caption-highlight";
-import { KaraokeCaptions } from "@/remotion/primitives/karaoke-captions";
-import {
-  DEFAULT_CAPTION_PAGE_MS,
-  getPageSequenceTiming,
-  groupCaptionsIntoPages,
-} from "@/remotion/lib/caption-utils";
-import {
-  getSafeAreaPadding,
-  scaleFont,
-  type SafeAreaPadding,
-} from "@/remotion/lib/layout";
-import { DURATION, EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["500", "600", "700", "800"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  placeWords,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type CaptionPlacement = "lower-third" | "center";
 
-export type CaptionSceneMode =
-  | "highlight"
-  | "karaoke-scale"
-  | "karaoke-underline";
-
 /**
  * How the caption sits on the footage:
- * - `shadow` — bare text with a drop shadow, the standard broadcast/YouTube
- *   lower-third treatment. Nothing behind the words but the video itself.
- * - `boxed` — a solid line-hugging background behind each page, the
- *   Reels/YouTube auto-caption convention. Use this over very busy or
- *   low-contrast footage where a shadow alone will not hold up.
+ * - `outline`: bare words with a hard ink outline. Nothing behind them but the video.
+ * - `boxed`: the page on a solid block, for very busy or low-contrast footage.
  */
-export type CaptionSceneStyle = "shadow" | "boxed";
+export type CaptionSceneStyle = "outline" | "boxed";
 
 export type CaptionSceneProps = {
   captions: Caption[];
   combineTokensWithinMilliseconds?: number;
+  /** Colour of the slab behind the word being spoken. */
   activeColor?: string;
+  /** Colour of the words. */
   inactiveColor?: string;
+  /** Full-frame fill. Transparent by default, to lay over footage. */
   backgroundColor?: string;
   placement?: CaptionPlacement;
-  mode?: CaptionSceneMode;
-  /** Defaults to `"shadow"` — a direct-on-footage caption, no card. */
   style?: CaptionSceneStyle;
   /**
-   * How long this scene actually plays for. Pass the enclosing `Sequence`'s
-   * `durationInFrames` when the scene is nested inside one (it is shorter
-   * than `useVideoConfig().durationInFrames`, which always reports the full
-   * composition). Falls back to the composition duration when omitted.
+   * How long this scene plays. Pass the enclosing `Sequence`'s length when
+   * nested: the transcript loops to fill it. Defaults to the composition.
    */
   durationInFrames?: number;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
 };
 
-const COLORS = {
-  active: "#ff6b00",
-  boxBackground: "rgba(9, 9, 11, 0.72)",
-} as const;
+/** Seconds the slab takes to jump to the next word. */
+const JUMP_FOR = 0.14;
 
-type CaptionPageProps = {
-  page: ReturnType<typeof groupCaptionsIntoPages>[number];
-  mode: CaptionSceneMode;
-  style: CaptionSceneStyle;
-  activeColor: string;
-  inactiveColor: string;
-  fontSize: number;
-  placement: CaptionPlacement;
-  captionZoneWidth: number;
-  safeArea: SafeAreaPadding;
-  bottomSlot: number;
-};
+type Page = ReturnType<typeof groupCaptionsIntoPages>[number];
 
-function CaptionPage({
-  page,
-  mode,
-  style,
-  activeColor,
-  inactiveColor,
-  fontSize,
-  placement,
-  captionZoneWidth,
-  safeArea,
-  bottomSlot,
-}: CaptionPageProps) {
-  const frame = useCurrentFrame();
-  const { width } = useVideoConfig();
-  const enter = interpolate(frame, [0, DURATION.fast], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: EASING.enter,
-  });
+/** The page on screen at `ms` and the index of the token being spoken in it. */
+export function activeToken(pages: Page[], ms: number): { page: number; token: number } {
+  const page = pages.reduce((found, p, i) => (ms >= p.startMs ? i : found), 0);
+  const tokens = pages[page]?.tokens ?? [];
+  const token = tokens.reduce((found, tk, i) => (ms >= tk.fromMs ? i : found), 0);
+  return { page, token };
+}
 
-  const boxed = style === "boxed";
-  const karaokeInactive = boxed ? "rgba(255,255,255,0.44)" : inactiveColor;
-
-  const content =
-    mode === "karaoke-scale" ? (
-      <KaraokeCaptions
-        page={page}
-        frame={frame}
-        activeColor={activeColor}
-        completedColor={boxed ? inactiveColor : "#ffffff"}
-        inactiveColor={karaokeInactive}
-        fontSize={fontSize}
-        mode="scale"
-        shadow={!boxed}
-      />
-    ) : mode === "karaoke-underline" ? (
-      <KaraokeCaptions
-        page={page}
-        frame={frame}
-        activeColor={activeColor}
-        completedColor={boxed ? inactiveColor : "#ffffff"}
-        inactiveColor={karaokeInactive}
-        fontSize={fontSize}
-        mode="underline"
-        shadow={!boxed}
-      />
-    ) : (
-      <CaptionHighlight
-        page={page}
-        frame={frame}
-        activeColor={activeColor}
-        inactiveColor={inactiveColor}
-        fontSize={fontSize}
-        textAlign={placement === "center" ? "center" : "left"}
-        shadow={!boxed}
-      />
-    );
-
-  const centered = placement === "center";
-  const boxPaddingY = scaleFont(14, width);
-  const boxPaddingX = scaleFont(22, width);
-
-  const body = boxed ? (
-    <div
-      style={{
-        width: "100%",
-        maxWidth: captionZoneWidth,
-        borderRadius: scaleFont(8, width),
-        background: COLORS.boxBackground,
-        padding: `${boxPaddingY}px ${boxPaddingX}px`,
-      }}
-    >
-      {content}
-    </div>
-  ) : (
-    <div style={{ width: "100%", maxWidth: captionZoneWidth }}>{content}</div>
-  );
-
-  // Content lives in a flex slot inside the safe area — never raw top/left offsets,
-  // so long copy pushes the box instead of overflowing the frame.
-  return (
-    <AbsoluteFill
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: centered ? "center" : "flex-end",
-        paddingTop: safeArea.paddingTop,
-        paddingRight: safeArea.paddingRight,
-        paddingBottom: centered ? safeArea.paddingBottom : bottomSlot,
-        paddingLeft: safeArea.paddingLeft,
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          width: "100%",
-          opacity: enter,
-          translate: interpolate(
-            frame,
-            [0, DURATION.fast],
-            ["0px 10px", "0px 0px"],
-            {
-              extrapolateLeft: "clamp",
-              extrapolateRight: "clamp",
-              easing: EASING.enter,
-            },
-          ),
-        }}
-      >
-        {body}
-      </div>
-    </AbsoluteFill>
+/** One entry per word, pointing at the token it came from. */
+export function wordsOf(page: Page): { word: string; token: number }[] {
+  return page.tokens.flatMap((tk, token) =>
+    tk.text
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((word) => ({ word, token })),
   );
 }
 
+type BodyProps = Required<Omit<CaptionSceneProps, "durationInFrames" | "backgroundColor">> & { total: number };
+
+const CaptionBody: React.FC<BodyProps> = ({ captions, combineTokensWithinMilliseconds, activeColor, inactiveColor, placement, style, total, fontFamily }) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const short = Math.min(W, H);
+  const pages = useMemo(() => groupCaptionsIntoPages(captions, combineTokensWithinMilliseconds), [captions, combineTokensWithinMilliseconds]);
+  if (pages.length === 0 || frame >= total) return null;
+  const last = pages[pages.length - 1];
+  const loopMs = Math.max(1, last.startMs + last.durationMs);
+  // The transcript loops until the scene ends, so a short take never leaves it blank.
+  const ms = ((frame / fps) * 1000) % loopMs;
+  const { page: pageIndex, token } = activeToken(pages, ms);
+  const page = pages[pageIndex];
+  const words = wordsOf(page);
+  if (words.length === 0) return null;
+
+  const width = (s: string) => textEm(s, fontFamily);
+  const center = placement === "center";
+  const block = fitBlock({
+    text: words.map((w) => w.word).join(" "),
+    maxWidth: W * (center ? 0.8 : 0.86),
+    maxHeight: short * (center ? 0.42 : 0.3),
+    maxSize: short * (center ? 0.12 : 0.085),
+    maxLines: 3,
+    lineHeight: 1.12,
+    width,
+  });
+  const placed = placeWords(block, 1.12, width);
+  const ok = placed.length === words.length;
+  const cx = W / 2;
+  const blockH = block.lines.length * block.size * 1.12;
+  const cy = center ? H / 2 : H - short * 0.1 - blockH / 2;
+
+  const rect = (i: number) => {
+    const at = ok ? placed[Math.max(0, Math.min(placed.length - 1, i))] : placed[0];
+    const w = width(words[i]?.word ?? "") * block.size;
+    return { x: cx + at.x, y: cy + at.y, w };
+  };
+  const tokenWords = (tk: number) => words.map((w, i) => (w.token === tk ? i : -1)).filter((i) => i >= 0);
+  const span = (tk: number) => {
+    const ids = tokenWords(tk);
+    if (ids.length === 0) return rect(0);
+    const first = rect(ids[0]);
+    const lastRect = rect(ids[ids.length - 1]);
+    return first.y === lastRect.y ? { x: first.x, y: first.y, w: lastRect.x + lastRect.w - first.x } : first;
+  };
+  const from = span(Math.max(0, token - 1));
+  const to = span(token);
+  const jumpAt = (page.tokens[token]?.fromMs ?? page.startMs) / 1000;
+  const jump = token === 0 ? 1 : enterProgress(ms / 1000, jumpAt, JUMP_FOR, EASING_SETTLE);
+  const padX = block.size * 0.12;
+  const slab = {
+    x: interpolate(jump, [0, 1], [from.x, to.x]) - padX,
+    y: interpolate(jump, [0, 1], [from.y, to.y]) + block.size * 0.04,
+    w: interpolate(jump, [0, 1], [from.w, to.w]) + padX * 2,
+    h: block.size * 1.1,
+  };
+  const pageIn = enterProgress(ms / 1000, page.startMs / 1000, 0.2, EASING_SETTLE);
+  const outline = style === "outline" ? Math.max(2, block.size * 0.09) : 0;
+  const boxPad = block.size * 0.35;
+
+  return (
+    <AbsoluteFill style={{ fontFamily, pointerEvents: "none", scale: `${drift(frame, fps, 0.006)}`, transformOrigin: `50% ${(cy / H) * 100}%` }}>
+      {style === "boxed" ? (
+        <div style={{ position: "absolute", left: cx - Math.max(...block.lines.map(width)) * block.size / 2 - boxPad, top: cy - blockH / 2 - boxPad * 0.6, width: Math.max(...block.lines.map(width)) * block.size + boxPad * 2, height: blockH + boxPad * 1.2, background: POSTER.ink }} />
+      ) : null}
+      <div style={{ position: "absolute", left: slab.x, top: slab.y, width: slab.w, height: slab.h, background: activeColor, scale: `1 ${pageIn}` }} />
+      {words.map((w, i) => {
+        const r = rect(i);
+        const onSlab = w.token === token && jump > 0.5;
+        return (
+          <div
+            key={`${pageIndex}-${i}`}
+            style={{
+              position: "absolute",
+              left: r.x,
+              top: r.y,
+              fontSize: block.size,
+              fontWeight: 800,
+              lineHeight: 1.12,
+              letterSpacing: `${POSTER_TRACKING}em`,
+              whiteSpace: "nowrap",
+              color: onSlab ? inkOn(activeColor) : inactiveColor,
+              WebkitTextStroke: onSlab || !outline ? undefined : `${outline}px ${POSTER.ink}`,
+              paintOrder: "stroke fill",
+              translate: `0 ${(1 - pageIn) * block.size * 0.25}px`,
+            }}
+          >
+            {w.word}
+          </div>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * Captions as big display words with a slab of colour behind the one being
+ * spoken. The slab jumps from word to word with the voice instead of the
+ * words lighting up, and each page cuts in as the speaker reaches it.
+ * Transparent, so lay it over the footage; the transcript loops to fill the scene.
+ */
 export const CaptionScene: React.FC<CaptionSceneProps> = ({
   captions,
   combineTokensWithinMilliseconds = DEFAULT_CAPTION_PAGE_MS,
-  activeColor = COLORS.active,
-  inactiveColor = "#ffffff",
+  activeColor = POSTER.gold,
+  inactiveColor = POSTER.paper,
   backgroundColor = "transparent",
   placement = "lower-third",
-  mode = "highlight",
-  style = "shadow",
+  style = "outline",
   durationInFrames,
+  fontFamily = POSTER_FONT,
 }) => {
   const config = useVideoConfig();
-  const { fps, width, height } = config;
-  // `useVideoConfig().durationInFrames` is always the *composition's* total
-  // length. When this scene sits inside a bounded `<Sequence>` (a
-  // TransitionSeries slot, for instance) that slot is shorter, so the caller
-  // must pass its own `durationInFrames` — otherwise the fallback below is
-  // the best available estimate.
-  const targetDuration = durationInFrames ?? config.durationInFrames;
-  const safeArea = getSafeAreaPadding({ width, height });
-  const fontSize = scaleFont(placement === "center" ? 54 : 48, width);
-  const bottomSlot = Math.max(
-    safeArea.paddingBottom,
-    Math.round(height * 0.1),
-  );
-
-  const pages = useMemo(
-    () => groupCaptionsIntoPages(captions, combineTokensWithinMilliseconds),
-    [captions, combineTokensWithinMilliseconds],
-  );
-
-  const captionZoneWidth = Math.min(
-    width - safeArea.paddingLeft - safeArea.paddingRight,
-    Math.round(width * (placement === "center" ? 0.74 : 0.86)),
-  );
-
-  // The last page's own `getPageSequenceTiming` duration is bounded by its
-  // own spoken span (there is no next page to bound it against) — that is
-  // shorter than however long the parent actually gives this scene to play.
-  // Wrapping every pass in `<Loop>` re-plays the caption pages for the rest
-  // of the assigned duration instead of leaving the scene blank once the
-  // transcript runs out.
-  const naturalDuration = useMemo(() => {
-    if (pages.length === 0) {
-      return 0;
-    }
-    const last = pages[pages.length - 1];
-    return Math.max(
-      1,
-      Math.round(((last.startMs + last.durationMs) / 1000) * fps),
-    );
-  }, [pages, fps]);
-
-  const loopTimes =
-    naturalDuration > 0
-      ? Math.max(1, Math.ceil(targetDuration / naturalDuration))
-      : 0;
-
-  const pageSequences = pages.map((page, index) => {
-    const { startFrame, durationInFrames: pageDuration } =
-      getPageSequenceTiming(pages, index, fps, combineTokensWithinMilliseconds);
-
-    if (pageDuration <= 0) {
-      return null;
-    }
-
-    return (
-      <Sequence
-        key={`${page.startMs}-${index}`}
-        from={Math.round(startFrame)}
-        durationInFrames={Math.round(pageDuration)}
-        layout="none"
-      >
-        <CaptionPage
-          page={page}
-          mode={mode}
-          style={style}
-          activeColor={activeColor}
-          inactiveColor={inactiveColor}
-          fontSize={fontSize}
-          placement={placement}
-          captionZoneWidth={captionZoneWidth}
-          safeArea={safeArea}
-          bottomSlot={bottomSlot}
-        />
-      </Sequence>
-    );
-  });
-
-  // A shadow-only caption over a bright, low-contrast frame (a white product
-  // screen, a sky) can still lose the text — the scrim buys a guaranteed
-  // contrast floor without putting a card behind every word. Skipped for
-  // `boxed`, which already carries its own background.
-  const showScrim = style === "shadow" && placement === "lower-third";
-
+  const total = durationInFrames ?? config.durationInFrames;
   return (
-    <AbsoluteFill style={{ backgroundColor, fontFamily }}>
-      {showScrim ? (
-        <div
-          style={{
-            position: "absolute",
-            right: 0,
-            bottom: 0,
-            left: 0,
-            height: "40%",
-            background:
-              "linear-gradient(to top, rgba(0,0,0,0.55), rgba(0,0,0,0))",
-            pointerEvents: "none",
-          }}
-        />
-      ) : null}
-
-      {loopTimes > 0 ? (
-        <Loop
-          durationInFrames={naturalDuration}
-          times={loopTimes}
-          layout="none"
-        >
-          {pageSequences}
-        </Loop>
-      ) : null}
-    </AbsoluteFill>
+    <PosterFrame background={backgroundColor} fontFamily={fontFamily} blur={[]}>
+      <CaptionBody {...{ captions, combineTokensWithinMilliseconds, activeColor, inactiveColor, placement, style, total, fontFamily }} />
+    </PosterFrame>
   );
 };

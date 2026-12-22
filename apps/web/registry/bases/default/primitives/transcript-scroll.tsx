@@ -1,6 +1,7 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import type { SubtitleCue } from "@/remotion/lib/caption-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type TranscriptScrollProps = {
   cues: SubtitleCue[];
@@ -60,9 +61,10 @@ export const TranscriptScroll: React.FC<TranscriptScrollProps> = ({
   showMarker = true,
   markerColor = "#e8b86d",
   fadeEdges = 90,
-  settleInFrames = 16,
+  settleInFrames: settleInFramesProp,
   frame: frameOverride,
 }) => {
+  const settleInFrames = useDefaultFrames(settleInFramesProp, 16);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
   const { fps } = useVideoConfig();

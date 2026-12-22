@@ -2,6 +2,7 @@
 
 import { GanttTimeline } from "../../registry/bases/default/primitives/gantt-timeline";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const COLUMNS = ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8"];
 
@@ -19,21 +20,24 @@ const TASKS = [
  * stagger wipe from frame 10 to 101: one row is running at the first sample
  * and four at the second, and the top-down exit at 96 covers the third.
  */
-export const GanttTimelinePreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <GanttTimeline
-      tasks={TASKS}
-      columns={COLUMNS}
-      width={780}
-      rowHeight={44}
-      gap={10}
-      labelWidth={210}
-      markerAt={5.5}
-      markerLabel="Today"
-      delayInFrames={4}
-      durationInFrames={26}
-      staggerInFrames={13}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const GanttTimelinePreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <GanttTimeline
+        tasks={TASKS}
+        columns={COLUMNS}
+        width={780}
+        rowHeight={44}
+        gap={10}
+        labelWidth={210}
+        markerAt={5.5}
+        markerLabel="Today"
+        delayInFrames={f30(4)}
+        durationInFrames={f30(26)}
+        staggerInFrames={f30(13)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

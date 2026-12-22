@@ -1,4 +1,3 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AbsoluteFill,
@@ -17,24 +16,23 @@ import {
   DEMO_ROUTE,
   getCameraOptions,
   greatCircleLine,
-  mapVignetteStyle,
-  MAP_THEME,
   type LngLat,
 } from "@/remotion/lib/map-utils";
-import { getSafeAreaPadding, scaleFont } from "@/remotion/lib/layout";
 import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["600", "700"],
-  subsets: ["latin"],
-});
+import { fitBlock, inkOn, POSTER, POSTER_FONT, POSTER_TRACKING, PosterFrame, textEm } from "@/remotion/lib/poster";
+import { EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type MapFlightProps = {
   from?: LngLat;
   to?: LngLat;
   fromLabel?: string;
   toLabel?: string;
+  /** Seen until the tiles load. */
   backgroundColor?: string;
+  /** Colour of the route and the destination label. */
+  accentColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
 };
 
 export const MapFlight: React.FC<MapFlightProps> = ({
@@ -42,7 +40,9 @@ export const MapFlight: React.FC<MapFlightProps> = ({
   to = DEMO_ROUTE.to,
   fromLabel,
   toLabel,
-  backgroundColor = MAP_THEME.background,
+  backgroundColor = POSTER.ink,
+  accentColor = POSTER.red,
+  fontFamily = POSTER_FONT,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const frame = useCurrentFrame();
@@ -163,81 +163,46 @@ export const MapFlight: React.FC<MapFlightProps> = ({
     extrapolateRight: "clamp",
     easing: EASING.editorial,
   });
-  const safe = getSafeAreaPadding({ width, height });
   const showLabels = Boolean(fromLabel || toLabel);
-  const fromReveal = interpolate(timelineProgress, [0, 0.14], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: EASING.enter,
-  });
-  const toReveal = interpolate(timelineProgress, [0.78, 0.94], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: EASING.enter,
-  });
 
   return (
     <AbsoluteFill style={{ backgroundColor }}>
-      <div
-        ref={containerRef}
-        style={{ width, height, position: "absolute" }}
-      />
-      <MapRoute map={map} route={targetRoute} progress={routeProgress} />
-      <MapMarkers map={map} markers={markers} revealProgress={1} />
-      <div style={mapVignetteStyle} />
+      <div ref={containerRef} style={{ width, height, position: "absolute" }} />
+      <MapRoute map={map} route={targetRoute} progress={routeProgress} lineColor={accentColor} glowColor="rgba(0,0,0,0)" />
+      <MapMarkers map={map} markers={markers} revealProgress={1} dotColor={POSTER.paper} glowColor="rgba(0,0,0,0)" />
       {showLabels ? (
-        <div
-          style={{
-            position: "absolute",
-            left: safe.paddingLeft,
-            right: safe.paddingRight,
-            bottom: safe.paddingBottom,
-            display: "flex",
-            justifyContent: "space-between",
-            gap: 16,
-            fontFamily,
-            pointerEvents: "none",
-          }}
-        >
-          {fromLabel ? (
-            <EndpointLabel label={fromLabel} reveal={fromReveal} width={width} />
-          ) : null}
-          {toLabel ? (
-            <EndpointLabel label={toLabel} reveal={toReveal} width={width} />
-          ) : null}
-        </div>
+        <PosterFrame background="transparent" fontFamily={fontFamily} blur={[]}>
+          <EndpointLabels fromLabel={fromLabel} toLabel={toLabel} timeline={timelineProgress} accent={accentColor} fontFamily={fontFamily} />
+        </PosterFrame>
       ) : null}
     </AbsoluteFill>
   );
 };
 
-const EndpointLabel: React.FC<{
-  label: string;
-  reveal: number;
-  width: number;
-}> = ({ label, reveal, width }) => (
-  <div
-    style={{
-      opacity: reveal,
-      translate: `0 ${(1 - reveal) * 12}px`,
-      padding: `${scaleFont(10, width)}px ${scaleFont(18, width)}px`,
-      borderRadius: 12,
-      background: "rgba(8, 8, 16, 0.82)",
-      border: "1px solid rgba(255, 255, 255, 0.1)",
-      color: MAP_THEME.label,
-      fontSize: scaleFont(26, width),
-      fontWeight: 700,
-      boxShadow: "0 12px 40px rgba(0,0,0,0.35)",
-    }}
-  >
-    <span
-      style={{
-        display: "inline-block",
-        borderBottom: `2px solid ${MAP_THEME.marker}`,
-        paddingBottom: 2,
-      }}
-    >
-      {label}
-    </span>
-  </div>
-);
+/**
+ * Departure on a paper slab at the left foot, destination on an accent slab
+ * at the right; each unrolls from its outer edge when the plane is there.
+ */
+const EndpointLabels: React.FC<{ fromLabel?: string; toLabel?: string; timeline: number; accent: string; fontFamily: string }> = ({ fromLabel, toLabel, timeline, accent, fontFamily }) => {
+  const { width: W, height: H } = useVideoConfig();
+  const short = Math.min(W, H);
+  const pad = short * 0.06;
+  const maxWidth = (W - pad * 3) / 2 - short * 0.05;
+  const slab = (text: string, at: number, color: string, right: boolean) => {
+    const fit = fitBlock({ text, maxWidth, maxHeight: short * 0.18, maxSize: short * 0.075, maxLines: 2, width: (s) => textEm(s, fontFamily) });
+    const unroll = enterProgress(timeline, at, 0.12, EASING_SETTLE);
+    return (
+      <div style={{ position: "absolute", bottom: pad, [right ? "right" : "left"]: pad, padding: `${short * 0.015}px ${short * 0.025}px`, background: color, color: inkOn(color), fontSize: fit.size, fontWeight: 800, lineHeight: 1.02, letterSpacing: `${POSTER_TRACKING}em`, whiteSpace: "nowrap", textAlign: right ? "right" : "left", clipPath: right ? `inset(0 0 0 ${(1 - unroll) * 100}%)` : `inset(0 ${(1 - unroll) * 100}% 0 0)` }}>
+        {fit.lines.map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+      </div>
+    );
+  };
+  return (
+    <AbsoluteFill style={{ fontFamily, pointerEvents: "none" }}>
+      {fromLabel ? slab(fromLabel, 0.02, POSTER.paper, false) : null}
+      {toLabel ? slab(toLabel, 0.8, accent, true) : null}
+    </AbsoluteFill>
+  );
+};

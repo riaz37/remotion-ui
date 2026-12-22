@@ -70,13 +70,17 @@ export type TransitionFadeConfig = {
 
 /** Fade transition config for use with TransitionSeries.Transition */
 export function transitionFade({
-  durationInFrames = 18,
+  durationInFrames,
   variant = "editorial",
   dipTo,
 }: TransitionFadeConfig = {}) {
   return {
     presentation: crossfade({ dipTo }),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 18,
+      variant,
+    }),
   };
 }
 

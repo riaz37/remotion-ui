@@ -107,7 +107,10 @@ function buildGridMask(
     }
   }
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">${cells.join("")}</svg>`;
+  // Neighbouring squares rarely meet on a whole pixel. Antialiased, their edges
+  // leave a grid of hairlines across the scene; dots still need the smoothing.
+  const rendering = shape === "square" ? "crispEdges" : "auto";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none" shape-rendering="${rendering}">${cells.join("")}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
@@ -183,7 +186,7 @@ export type TransitionGridPixelateWipeConfig = {
 
 /** Grid pixelate wipe transition config for use with TransitionSeries.Transition */
 export function transitionGridPixelateWipe({
-  durationInFrames = 26,
+  durationInFrames,
   cols = 12,
   rows = 8,
   order = "from-left",
@@ -193,7 +196,11 @@ export function transitionGridPixelateWipe({
 }: TransitionGridPixelateWipeConfig = {}) {
   return {
     presentation: gridPixelateWipe({ cols, rows, order, shape, stagger }),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 26,
+      variant,
+    }),
   };
 }
 

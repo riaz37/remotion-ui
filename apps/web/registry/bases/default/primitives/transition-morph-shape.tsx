@@ -120,13 +120,17 @@ export type TransitionMorphShapeConfig = MorphShapeProps & {
 
 /** Shape morph transition config for use with TransitionSeries.Transition */
 export function transitionMorphShape({
-  durationInFrames = 24,
+  durationInFrames,
   variant = "editorial",
   ...presentationProps
 }: TransitionMorphShapeConfig = {}) {
   return {
     presentation: morphShape(presentationProps),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 24,
+      variant,
+    }),
   };
 }
 

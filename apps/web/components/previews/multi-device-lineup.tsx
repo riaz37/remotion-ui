@@ -2,6 +2,7 @@
 
 import { MultiDeviceLineup } from "../../registry/bases/default/primitives/multi-device-lineup";
 import { PREVIEW_UI_FONT, PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /** One responsive layout, laying itself out at whatever width it is given. */
 const ResponsiveScreen: React.FC = () => (
@@ -57,18 +58,21 @@ const ResponsiveScreen: React.FC = () => (
  * finished the lift at 108 and emptied that frame.
  * See docs-internal/preview-audit-rubric.md.
  */
-export const MultiDeviceLineupPreview: React.FC = () => (
-  <PreviewFrame lane="spatial">
-    <MultiDeviceLineup
-      scale={0.72}
-      delayInFrames={4}
-      staggerInFrames={6}
-      exitAtInFrames={96}
-      phone={{ label: "Phone" }}
-      tablet={{ label: "Tablet" }}
-      laptop={{ label: "Laptop" }}
-    >
-      <ResponsiveScreen />
-    </MultiDeviceLineup>
-  </PreviewFrame>
-);
+export const MultiDeviceLineupPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="spatial">
+      <MultiDeviceLineup
+        scale={0.72}
+        delayInFrames={f30(4)}
+        staggerInFrames={f30(6)}
+        exitAtInFrames={f30(96)}
+        phone={{ label: "Phone" }}
+        tablet={{ label: "Tablet" }}
+        laptop={{ label: "Laptop" }}
+      >
+        <ResponsiveScreen />
+      </MultiDeviceLineup>
+    </PreviewFrame>
+  );
+};

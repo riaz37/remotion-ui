@@ -1,6 +1,6 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
-import { EASING_ENTER } from "@/remotion/lib/timing";
+import { EASING_ENTER, useDefaultFrames } from "@/remotion/lib/timing";
 
 export type BlurFocusInProps = {
   text: string;
@@ -15,7 +15,7 @@ export type BlurFocusInProps = {
 
 export const BlurFocusIn: React.FC<BlurFocusInProps> = ({
   text,
-  durationInFrames = 36,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   maxBlur = 18,
   fontSize: fontSizeProp,
@@ -23,6 +23,7 @@ export const BlurFocusIn: React.FC<BlurFocusInProps> = ({
   fontWeight = 600,
   fontFamily,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 36);
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const fontSize = fontSizeProp ?? scaleFont(84, width);

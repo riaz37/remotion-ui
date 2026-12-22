@@ -1,18 +1,18 @@
 ---
 title: Data Flow Pipes
-description: A pipeline running end to end, with payloads hopping stage to stage.
+description: Stages as slabs joined by pipes; each flashes and ticks its tally as a payload lands.
 ---
 
 import { DataFlowPipesPreview } from '@/components/previews/data-flow-pipes';
 
 <ComponentPage name="data-flow-pipes" preview={DataFlowPipesPreview}>
 
-Stages come up in dependency order, the pipes draw between them, and a stream of
-payloads travels hop by hop (lighting each stage as it lands, ticking that
-stage's tally, and filling its progress line) until the last stage drains and
-checks off.
+The stages wipe in as slabs and the pipes draw between them. Payloads then
+travel hop by hop: each stage flashes `accentColor` and ticks its tally as one
+lands, until the last stage has them all and stays lit with a check. Stages run
+across the frame in landscape and down it in portrait.
 
-`stages` takes two to five `{ label, detail }` entries, `packets` sets how many
-payloads are pushed through, and `unit` names what is being counted.
+Every stage name shares one size cap; a long name takes more lines instead of
+shrinking the others. With `holdSeconds` the stages wipe off one after another.
 
 </ComponentPage>

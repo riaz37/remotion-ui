@@ -4,6 +4,7 @@ import {
   type ChartDatum,
 } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type TreemapBlocksProps = {
   blocks: ChartDatum[];
@@ -154,13 +155,16 @@ export const TreemapBlocks: React.FC<TreemapBlocksProps> = ({
   inkColor = "#0b0b10",
   showShare = true,
   valueFormatter = (value: number) => formatCompactNumber(value),
-  durationInFrames = 20,
-  staggerInFrames = 6,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 20);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 6);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

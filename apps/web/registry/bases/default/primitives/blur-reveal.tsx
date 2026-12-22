@@ -1,6 +1,6 @@
 import type { TransitionPresentation } from "@remotion/transitions";
 import { useMemo } from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, useVideoConfig } from "remotion";
 import {
   resolveTransitionTiming,
   transitionPhase,
@@ -28,6 +28,7 @@ const BlurRevealPresentation: React.FC<
     shouldBlurOutExitingScene = true,
   },
 }) => {
+  const { width, height } = useVideoConfig();
   const isEntering = presentationDirection === "entering";
   const phase = transitionPhase(presentationProgress, presentationDirection, {
     lead: isEntering ? 0.74 : 0.7,
@@ -40,25 +41,29 @@ const BlurRevealPresentation: React.FC<
       return { opacity: 1 };
     }
 
+    /* A blurred layer goes part-transparent at its edges, so grow it past the
+     * frame by about 2 sigma, measured against the short side. */
+    const blur = phase.displace * maxBlur;
+    const overscan = 1 + (4 * blur) / Math.min(width, height);
+
     // `displace` is 0 whenever the scene is at rest, so a scene that is not
     // mid-transition renders untouched — no blur, no scale.
     return {
       opacity: phase.opacity,
       filter:
         phase.displace > 0.002
-          ? `blur(${(phase.displace * maxBlur).toFixed(2)}px)`
+          ? `blur(${blur.toFixed(2)}px)`
           : undefined,
-      scale: phase.isEntering
-        ? 1 + phase.displace * scaleBy
-        : 1 - phase.displace * scaleBy * 0.66,
+      scale: overscan * (1 + phase.displace * scaleBy),
     };
   }, [
     isHeld,
     maxBlur,
     phase.displace,
-    phase.isEntering,
     phase.opacity,
     scaleBy,
+    width,
+    height,
   ]);
 
   return <AbsoluteFill style={style}>{children}</AbsoluteFill>;
@@ -84,7 +89,7 @@ export type TransitionBlurRevealConfig = {
 
 /** Blur reveal transition config for use with TransitionSeries.Transition */
 export function transitionBlurReveal({
-  durationInFrames = 22,
+  durationInFrames,
   maxBlur = 24,
   scaleBy = 0.03,
   variant = "editorial",
@@ -92,7 +97,11 @@ export function transitionBlurReveal({
 }: TransitionBlurRevealConfig = {}) {
   return {
     presentation: blurReveal({ maxBlur, scaleBy, shouldBlurOutExitingScene }),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 22,
+      variant,
+    }),
   };
 }
 

@@ -11,6 +11,7 @@ type SceneMonitorPreviewProps = {
   name: string;
   component: ComponentType<Record<string, unknown>>;
   durationInFrames: number;
+  fps: number;
   previewWidth: number;
   previewHeight: number;
   inputProps?: Record<string, unknown>;
@@ -22,6 +23,7 @@ export function SceneMonitorPreview({
   name,
   component,
   durationInFrames,
+  fps,
   previewWidth,
   previewHeight,
   inputProps = {},
@@ -29,7 +31,7 @@ export function SceneMonitorPreview({
   lane,
 }: SceneMonitorPreviewProps) {
   const playerRef = useRef<PlayerRef>(null);
-  const meta = `30fps · ${previewWidth}×${previewHeight}`;
+  const meta = `${fps}fps · ${previewWidth}×${previewHeight}`;
 
   useEffect(() => {
     const player = playerRef.current;
@@ -76,7 +78,7 @@ export function SceneMonitorPreview({
         playerRef={playerRef}
         component={component}
         durationInFrames={durationInFrames}
-        fps={30}
+        fps={fps}
         width={previewWidth}
         height={previewHeight}
         inputProps={inputProps}

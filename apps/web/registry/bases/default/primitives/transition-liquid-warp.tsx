@@ -92,13 +92,17 @@ export type TransitionLiquidWarpConfig = LiquidWarpProps & {
 
 /** Liquid warp transition config for use with TransitionSeries.Transition */
 export function transitionLiquidWarp({
-  durationInFrames = 26,
+  durationInFrames,
   variant = "editorial",
   ...presentationProps
 }: TransitionLiquidWarpConfig = {}) {
   return {
     presentation: liquidWarp(presentationProps),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 26,
+      variant,
+    }),
   };
 }
 

@@ -1,20 +1,16 @@
 import { useMemo } from "react";
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { EASING_CUT_IN, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type OrgNode = {
   name: string;
@@ -25,13 +21,13 @@ export type OrgNode = {
    * must appear before their children.
    */
   parent?: number;
-  /** Node accent. Falls back to the level's colour. */
+  /** Block colour. Falls back to the level's colour. */
   color?: string;
 };
 
 export type OrgChartBuildProps = {
   nodes?: OrgNode[];
-  /** Heading above the chart. Omit to drop it. */
+  /** Heading above the chart. Pass "" to drop it. */
   title?: string;
   /** Second the root lands. */
   startAtSeconds?: number;
@@ -39,16 +35,17 @@ export type OrgChartBuildProps = {
   levelStaggerSeconds?: number;
   /** Seconds between siblings inside a level. */
   siblingStaggerSeconds?: number;
-  /**
-   * Seconds the finished chart holds before it retreats. Omit to leave it up
-   * for the rest of the scene.
-   */
+  /** Seconds before the levels wipe away, deepest first. Omit to hold. */
   holdSeconds?: number;
+  /** Colour of the title. Defaults to ink or paper, whichever reads. */
   accentColor?: string;
   /** One colour per depth. Deeper levels reuse the last entry. */
   levelColors?: string[];
   backgroundColor?: string;
+  /** Paper or ink page when `backgroundColor` is not set. */
   theme?: "dark" | "light";
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
@@ -63,31 +60,180 @@ const DEFAULT_NODES: OrgNode[] = [
   { name: "Lea Fontaine", role: "Motion", parent: 2 },
 ];
 
-const DEFAULT_LEVEL_COLORS = ["#E8B86D", "#7DD3E8", "#C99BE8"];
+const DEFAULT_LEVEL_COLORS = [POSTER.ink, POSTER.red, POSTER.teal, POSTER.gold];
 
-/** Beat plan in seconds. Node times come from the props. */
-const T = {
-  head: 0.06,
-  headFor: 0.4,
-  /** A connector draws over the gap before its child lands. */
-  connectorLead: 0.34,
-  exitFor: 0.42,
-} as const;
+const DROP_FOR = 0.6;
+const EXIT_FOR = 0.36;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+export type TreeSlot = {
+  depth: number;
+  /** Left edge in leaf widths. */
+  start: number;
+  /** Width in leaf widths. */
+  span: number;
+  /** Position among the nodes of its depth, left to right. */
+  order: number;
+};
 
 /**
- * A hierarchy that assembles top-down: each level's connectors draw down from
- * the parents that are already standing, and the nodes land on the ends of the
- * lines a beat later — so the chart builds the way it would be drawn by hand
- * rather than fading in as a finished diagram.
- *
- * Positions come from a leaf walk, not a grid: leaves are spread evenly and
- * every parent centres over the span of its own children, which keeps a lopsided
- * tree balanced without any node needing to know its siblings' widths.
+ * Icicle layout: every leaf is one unit wide, and each parent spans exactly
+ * its children. Nodes whose parent is missing or comes later become roots.
+ */
+export function layoutTree(nodes: OrgNode[]): { slots: TreeSlot[]; leaves: number; depth: number } {
+  const parentOf = nodes.map((node, i) =>
+    node.parent !== undefined && node.parent >= 0 && node.parent < i ? node.parent : -1,
+  );
+  const children = nodes.map((_, i) => parentOf.flatMap((p, child) => (p === i ? [child] : [])));
+  const spans: number[] = new Array(nodes.length).fill(0);
+  for (let i = nodes.length - 1; i >= 0; i -= 1) {
+    spans[i] = children[i].length === 0 ? 1 : children[i].reduce((sum, c) => sum + spans[c], 0);
+  }
+  const depths: number[] = [];
+  const starts: number[] = [];
+  const place = (index: number, depth: number, start: number) => {
+    depths[index] = depth;
+    starts[index] = start;
+    children[index].reduce((at, child) => {
+      place(child, depth + 1, at);
+      return at + spans[child];
+    }, start);
+  };
+  const leaves = parentOf.reduce((at, p, i) => {
+    if (p !== -1) return at;
+    place(i, 0, at);
+    return at + spans[i];
+  }, 0);
+  const slots = nodes.map((_, i) => ({ depth: depths[i], start: starts[i], span: spans[i], order: 0 }));
+  const ordered = slots.map((slot, i) => ({ ...slot, order: slots.filter((s, j) => s.depth === slot.depth && (s.start < slot.start || (s.start === slot.start && j < i))).length }));
+  return { slots: ordered, leaves, depth: nodes.length === 0 ? 0 : Math.max(...depths) + 1 };
+}
+
+type BodyProps = Required<
+  Pick<
+    OrgChartBuildProps,
+    "nodes" | "title" | "startAtSeconds" | "levelStaggerSeconds" | "siblingStaggerSeconds" | "levelColors" | "fontFamily" | "speed"
+  >
+> & { field: string; titleColor: string; holdSeconds?: number };
+
+const ChartBody: React.FC<BodyProps> = ({
+  nodes,
+  title,
+  startAtSeconds,
+  levelStaggerSeconds,
+  siblingStaggerSeconds,
+  levelColors,
+  field,
+  titleColor,
+  holdSeconds,
+  fontFamily,
+  speed,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const pad = short * 0.055;
+  const gutter = Math.max(2, short * 0.008);
+  const { slots, leaves, depth } = useMemo(() => layoutTree(nodes), [nodes]);
+  const display = (text: string) => textEm(text, fontFamily);
+  const label = (text: string) => textEm(text, fontFamily, 600, -0.02);
+
+  const titleFit = title
+    ? fitBlock({ text: title, maxWidth: W - pad * 2, maxHeight: H * 0.16, maxSize: short * 0.1, width: display })
+    : { lines: [], size: 0 };
+  const titleH = title ? titleFit.lines.length * titleFit.size * 1.02 + pad * 0.6 : 0;
+  const top = pad + titleH;
+  const rowH = (H - top - pad) / Math.max(1, depth);
+  const unit = (W - pad * 2 + gutter) / Math.max(1, leaves);
+  const titleIn = enterProgress(t, 0, 0.5, EASING_SETTLE);
+  const titleOut = leaveProgress(t, holdSeconds, Math.max(0, depth) * 0.08, EXIT_FOR);
+  const grow = 1 + t * 0.006;
+
+  return (
+    <AbsoluteFill style={{ background: field, fontFamily, overflow: "hidden", whiteSpace: "nowrap", scale: grow }}>
+      {title ? (
+        <div
+          style={{
+            position: "absolute",
+            left: pad,
+            top: pad,
+            color: titleColor,
+            fontSize: titleFit.size,
+            fontWeight: 800,
+            lineHeight: 1.02,
+            letterSpacing: `${POSTER_TRACKING}em`,
+            clipPath: `inset(-10% ${Math.max(1 - titleIn, titleOut) * 100}% -20% 0)`,
+          }}
+        >
+          {titleFit.lines.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+      ) : null}
+      {slots
+        .map((slot, i) => ({ slot, node: nodes[i], i }))
+        .sort((a, b) => b.slot.depth - a.slot.depth)
+        .map(({ slot, node, i }) => {
+          const color = node.color ?? levelColors[Math.min(slot.depth, levelColors.length - 1)] ?? POSTER.ink;
+          const ink = inkOn(color);
+          const x = pad + slot.start * unit;
+          const w = slot.span * unit - gutter;
+          const h = rowH - gutter;
+          const y = top + slot.depth * rowH;
+          const at = startAtSeconds + slot.depth * levelStaggerSeconds + slot.order * siblingStaggerSeconds;
+          // The root wipes in from the left; every other block drops out from
+          // behind its parent, so the frame splits one level at a time.
+          const land = enterProgress(t, at, slot.depth === 0 ? 0.45 : DROP_FOR, slot.depth === 0 ? EASING_CUT_IN : EASING_SETTLE);
+          const wipe = slot.depth === 0 ? land : 1;
+          const fall = slot.depth === 0 ? 0 : (1 - land) * rowH;
+          const leave = leaveProgress(t, holdSeconds, (depth - 1 - slot.depth) * 0.08 + slot.order * 0.03, EXIT_FOR);
+          const inner = w - pad * 0.8;
+          const cap = short * (slot.depth === 0 ? 0.1 : 0.075);
+          const name = fitBlock({ text: node.name, maxWidth: inner, maxHeight: h * 0.5, maxSize: cap, maxLines: 2, width: display });
+          const roleSize = node.role ? Math.min(name.size * 0.6, short * 0.05, inner / Math.max(0.01, label(node.role))) : 0;
+          const showRole = node.role !== undefined && roleSize >= short * 0.03;
+          return (
+            <div
+              key={i}
+              style={{
+                position: "absolute",
+                left: x,
+                top: y - fall,
+                width: w,
+                height: h,
+                background: color,
+                color: ink,
+                boxSizing: "border-box",
+                padding: pad * 0.4,
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "flex-end",
+                opacity: land > 0 ? 1 : 0,
+                clipPath: `inset(0 ${Math.max(1 - wipe, leave) * 100}% 0 0)`,
+                // Hidden under its parent until it falls clear.
+                zIndex: depth - slot.depth,
+              }}
+            >
+              <div style={{ fontSize: name.size, fontWeight: 800, lineHeight: 1.02, letterSpacing: `${POSTER_TRACKING}em` }}>
+                {name.lines.map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </div>
+              {showRole ? (
+                <div style={{ fontSize: roleSize, fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.02em" }}>{node.role}</div>
+              ) : null}
+            </div>
+          );
+        })}
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * The chart is the frame. The root wipes in across the top, then each level
+ * drops out from under the one above it, every block as wide as the team
+ * under it, until the frame is split down to the last person. On the way out
+ * the levels wipe away, deepest first.
  */
 export const OrgChartBuild: React.FC<OrgChartBuildProps> = ({
   nodes = DEFAULT_NODES,
@@ -95,293 +241,27 @@ export const OrgChartBuild: React.FC<OrgChartBuildProps> = ({
   startAtSeconds = 0.34,
   levelStaggerSeconds = 0.62,
   siblingStaggerSeconds = 0.12,
-  holdSeconds,
-  accentColor = "#E8B86D",
   levelColors = DEFAULT_LEVEL_COLORS,
   backgroundColor,
-  theme = "dark",
+  accentColor,
+  theme = "light",
+  fontFamily = POSTER_FONT,
   speed = 1,
+  holdSeconds,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  // D1. Authored against a 1280x720 reference, u resolves to 0.75 on the 960
-  // docs stage, so a 15-unit label landed at 11px — 3.6px once the contact
-  // sheet reduces the stage 3.1x. The reference is the whole design's scale, so
-  // shrinking it grows the layout into the margin it was leaving empty and
-  // lifts every tier of type with it, instead of hand-tuning font sizes against
-  // a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-
-  const headIn = ease(T.head, T.head + T.headFor);
-
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
-
-  const chartW = Math.min(width - safe.paddingLeft - safe.paddingRight, 900 * u);
-  const nodeH = 54 * u;
-  const levelH = 92 * u;
-
-  /* The whole layout is a function of the tree and the stage, not of the frame.
-   * It used to be four closures called from inside the render: `centerOf`
-   * recursed the subtree on every reference, `orderInLevel` re-sorted a whole
-   * level per node, and both ran again for the connector and for the card — so
-   * a 9-node chart re-walked itself dozens of times a frame. Keyed on a
-   * signature of the tree rather than on `nodes`, because a caller passing an
-   * array literal hands this a new reference every frame. */
-  const signature = nodes
-    .map((node) => `${node.name}:${node.parent ?? "-"}`)
-    .join("|");
-
-  const layout = useMemo(() => {
-    const childIndices: number[][] = nodes.map(() => []);
-    nodes.forEach((node, index) => {
-      const parent = node.parent;
-      if (parent !== undefined && parent !== index && nodes[parent] !== undefined) {
-        childIndices[parent].push(index);
-      }
-    });
-
-    /* Depth walks up the parent chain iteratively and remembers where it has
-     * been. `parent` is a public prop with no validation behind it, so a cycle
-     * — or a chain long enough to matter — would otherwise recurse until the
-     * stack ran out, in a render that runs once per frame. */
-    const depths = nodes.map((_, index) => {
-      const seen = new Set<number>([index]);
-      let depth = 0;
-      let cursor = nodes[index].parent;
-      while (cursor !== undefined && nodes[cursor] !== undefined && !seen.has(cursor)) {
-        seen.add(cursor);
-        depth += 1;
-        cursor = nodes[cursor].parent;
-      }
-      return depth;
-    });
-
-    const maxDepth = depths.reduce((max, depth) => Math.max(max, depth), 0);
-    const leaves = nodes.reduce<number[]>(
-      (list, _, index) => (childIndices[index].length === 0 ? [...list, index] : list),
-      [],
-    );
-    const leafSpan = chartW / Math.max(1, leaves.length);
-
-    /* Centres resolve deepest-first rather than by recursion: a child always
-     * carries a greater depth than its parent, so one pass in that order has
-     * every child's centre already in hand — and it terminates whatever the
-     * caller passes. Leaves sit on their own slot, parents over their span. */
-    const centers = nodes.map(() => 0);
-    const deepestFirst = nodes
-      .map((_, index) => index)
-      .sort((a, b) => depths[b] - depths[a]);
-    for (const index of deepestFirst) {
-      const children = childIndices[index];
-      if (children.length === 0) {
-        centers[index] = (leaves.indexOf(index) + 0.5) * leafSpan;
-        continue;
-      }
-      const spans = children.map((child) => centers[child]);
-      centers[index] = (Math.min(...spans) + Math.max(...spans)) / 2;
-    }
-
-    // Siblings inside a level are ordered by their own centres, left to right.
-    const orderInLevel = nodes.map(() => 0);
-    for (let depth = 0; depth <= maxDepth; depth += 1) {
-      nodes
-        .map((_, index) => index)
-        .filter((index) => depths[index] === depth)
-        .sort((a, b) => centers[a] - centers[b])
-        .forEach((index, position) => {
-          orderInLevel[index] = position;
-        });
-    }
-
-    return {
-      depths,
-      maxDepth,
-      centers,
-      nodeW: Math.min(190 * u, leafSpan - 16 * u),
-      landings: nodes.map(
-        (_, index) =>
-          startAtSeconds +
-          depths[index] * levelStaggerSeconds +
-          orderInLevel[index] * siblingStaggerSeconds,
-      ),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    signature,
-    chartW,
-    u,
-    startAtSeconds,
-    levelStaggerSeconds,
-    siblingStaggerSeconds,
-  ]);
-
-  const { depths, maxDepth, centers, nodeW, landings } = layout;
-
-  const chartH = (maxDepth + 1) * levelH;
-  const rowY = (depth: number) => depth * levelH;
-
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+  const levels = theme === "dark" && levelColors === DEFAULT_LEVEL_COLORS ? [POSTER.paper, ...levelColors.slice(1)] : levelColors;
+  const drops = Array.from({ length: layoutTree(nodes).depth }, (_, d) => {
+    const at = (startAtSeconds + d * levelStaggerSeconds) * 1;
+    return [at, at + 0.35] as const;
+  });
   return (
-    <AbsoluteFill
-      style={{
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: `${safe.paddingTop}px ${safe.paddingRight}px`,
-      }}
-    >
-      <div
-        style={{
-          width: chartW,
-          opacity: 1 - exit,
-          translate: `0 ${exit * 26 * u}px`,
-        }}
-      >
-        {title ? (
-          <div
-            style={{
-              marginBottom: 18 * u,
-              color: palette.fg,
-              fontSize: 28 * u,
-              fontWeight: 700,
-              letterSpacing: "-0.02em",
-              opacity: headIn,
-              translate: `0 ${(1 - headIn) * 12 * u}px`,
-            }}
-          >
-            {title}
-          </div>
-        ) : null}
-
-        <div style={{ position: "relative", height: chartH }}>
-          <svg
-            width={chartW}
-            height={chartH}
-            viewBox={`0 0 ${chartW} ${chartH}`}
-            style={{ position: "absolute", inset: 0 }}
-          >
-            {nodes.map((node, index) => {
-              if (node.parent === undefined) return null;
-              const landing = landings[index];
-              const draw = ease(
-                landing - T.connectorLead,
-                landing + 0.06,
-                EASING.editorial,
-              );
-              if (draw <= 0) return null;
-              const x1 = centers[node.parent];
-              const y1 = rowY(depths[node.parent]) + nodeH;
-              const x2 = centers[index];
-              const y2 = rowY(depths[index]);
-              const mid = (y1 + y2) / 2;
-              const color =
-                node.color ??
-                levelColors[Math.min(depths[index], levelColors.length - 1)];
-              // An elbow, not a diagonal: org charts are read as columns, and a
-              // straight line between two boxes reads as a relationship of a
-              // different kind entirely.
-              return (
-                <path
-                  key={`edge-${index}`}
-                  d={`M ${x1} ${y1} L ${x1} ${mid} L ${x2} ${mid} L ${x2} ${y2}`}
-                  fill="none"
-                  stroke={color}
-                  strokeWidth={1.8 * u}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  opacity={0.6}
-                  pathLength={1}
-                  strokeDasharray={1}
-                  strokeDashoffset={1 - draw}
-                />
-              );
-            })}
-          </svg>
-
-          {nodes.map((node, index) => {
-            const landing = landings[index];
-            const pop = spring({
-              frame: frame - at(landing),
-              fps,
-              config: { damping: 16, stiffness: 165, mass: 0.65 },
-            });
-            const fade = ease(landing, landing + 0.3);
-            const color =
-              node.color ?? levelColors[Math.min(depths[index], levelColors.length - 1)];
-
-            return (
-              <div
-                key={node.name}
-                style={{
-                  position: "absolute",
-                  left: centers[index] - nodeW / 2,
-                  top: rowY(depths[index]),
-                  width: nodeW,
-                  height: nodeH,
-                  borderRadius: 11 * u,
-                  background: palette.window,
-                  border: `1px solid ${color}${depths[index] === 0 ? "88" : "44"}`,
-                  boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${8 * u}px ${
-                    22 * u
-                  }px ${palette.shadow}`,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "center",
-                  padding: `0 ${12 * u}px`,
-                  opacity: fade,
-                  scale: `${0.9 + pop * 0.1}`,
-                }}
-              >
-                <div
-                  style={{
-                    color: palette.fg,
-                    fontSize: 15 * u,
-                    fontWeight: 600,
-                    letterSpacing: "-0.01em",
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  {node.name}
-                </div>
-                {node.role ? (
-                  <div
-                    style={{
-                      marginTop: 2 * u,
-                      color: depths[index] === 0 ? accentColor : palette.dim,
-                      fontSize: 14.5 * u,
-                      fontWeight: 500,
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {node.role}
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </AbsoluteFill>
+    <PosterFrame background={field} fontFamily={fontFamily} speed={speed} blur={drops}>
+      <ChartBody
+        {...{ nodes, title, startAtSeconds, levelStaggerSeconds, siblingStaggerSeconds, field, holdSeconds, fontFamily, speed }}
+        levelColors={levels.length > 0 ? levels : DEFAULT_LEVEL_COLORS}
+        titleColor={accentColor ?? inkOn(field)}
+      />
+    </PosterFrame>
   );
 };

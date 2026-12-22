@@ -1,30 +1,28 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700", "800"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  groundOf,
+  inkOn,
+  leaveProgress,
+  mixColor,
+  placeWords,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_CUT_IN, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type QuizQuestionProps = {
   question?: string;
-  /** Answer options in display order. Four is the readable maximum at 1080p. */
+  /** Two to six answers in display order. Four is the readable maximum at 1080p. */
   options?: string[];
   /** Index of the right answer. */
   correctIndex?: number;
   /**
-   * Index the scene picks before the reveal — the wrong-answer beat. Set it to
-   * `correctIndex` for a scene where the pick is right, or -1 for no pick at
-   * all.
+   * Index the scene picks before the reveal. Set it to `correctIndex` for a
+   * right pick, or -1 for no pick at all.
    */
   pickedIndex?: number;
   /** Small line above the question. */
@@ -38,14 +36,17 @@ export type QuizQuestionProps = {
   /** Second the right answer is revealed. */
   revealAtSeconds?: number;
   /**
-   * Seconds the resolved question holds before it retreats. Omit to leave it up
-   * for the rest of the scene.
+   * Seconds before the question closes over the answer. Omit to hold, which is
+   * right inside a `TransitionSeries`, where the transition covers the tail.
    */
   holdSeconds?: number;
+  /** Tile that is picked. */
   accentColor?: string;
   correctColor?: string;
   wrongColor?: string;
   backgroundColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   theme?: "dark" | "light";
   /** Animation speed multiplier. */
   speed?: number;
@@ -58,30 +59,309 @@ const DEFAULT_OPTIONS = [
   "It needs a paid licence",
 ];
 
-/** Beat plan in seconds. Option and reveal times come from the props. */
-const T = {
-  card: 0,
-  cardFor: 0.46,
-  question: 0.16,
-  questionFor: 0.44,
-  exitFor: 0.42,
-} as const;
-
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
-
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
+/** Seconds between the verdict and the right answer taking the frame. */
+const VERDICT = 0.38;
+const TAKE_FOR = 0.6;
+const EXIT_FOR = 0.42;
+/** Extra room the picked tile takes from its neighbours. */
+const SWELL = 0.35;
+
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
+
+/** Shares of one axis: even, then leaning to the pick, then all to the answer. */
+export function trackShares(
+  count: number,
+  picked: number,
+  pick: number,
+  correct: number,
+  take: number,
+): number[] {
+  const weights = Array.from({ length: count }, (_, i) => (i === picked ? 1 + SWELL * pick : 1));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  return weights.map((weight, i) => mix(weight / sum, i === correct ? 1 : 0, take));
+}
+
+type BodyProps = Required<
+  Pick<
+    QuizQuestionProps,
+    | "question"
+    | "correctIndex"
+    | "pickedIndex"
+    | "optionsAtSeconds"
+    | "staggerSeconds"
+    | "pickAtSeconds"
+    | "revealAtSeconds"
+    | "accentColor"
+    | "correctColor"
+    | "wrongColor"
+    | "fontFamily"
+    | "speed"
+  >
+> &
+  Pick<QuizQuestionProps, "eyebrow" | "holdSeconds"> & { answers: string[]; field: string; ground: string };
+
+const QuizBody: React.FC<BodyProps> = ({
+  question,
+  answers,
+  correctIndex,
+  pickedIndex,
+  eyebrow,
+  optionsAtSeconds,
+  staggerSeconds,
+  pickAtSeconds,
+  revealAtSeconds,
+  accentColor,
+  correctColor,
+  wrongColor,
+  field,
+  ground,
+  fontFamily,
+  holdSeconds,
+  speed,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const short = Math.min(W, H);
+  const ink = inkOn(ground);
+  const display = (text: string) => textEm(text, fontFamily);
+  const count = answers.length;
+  const cols = portrait || count % 2 === 1 ? 1 : 2;
+  const rows = Math.max(1, Math.ceil(count / cols));
+  const valid = (index: number) => index >= 0 && index < count;
+
+  const pick = valid(pickedIndex) ? enterProgress(t, pickAtSeconds, 0.34, EASING_SETTLE) : 0;
+  const verdict = valid(correctIndex) ? enterProgress(t, revealAtSeconds, 0.26) : 0;
+  const take = valid(correctIndex)
+    ? enterProgress(t, revealAtSeconds + VERDICT, TAKE_FOR, EASING_SETTLE)
+    : 0;
+  const leave = leaveProgress(t, holdSeconds, 0, EXIT_FOR);
+
+  // The question has the frame to itself, then makes room for the answers.
+  const pad = short * 0.06;
+  const small = short * 0.047;
+  const above = eyebrow ? small * 1.5 : 0;
+  const band = H * (portrait ? 0.3 : 0.32);
+  const asked = fitBlock({
+    text: question,
+    maxWidth: W - pad * 2,
+    maxHeight: band - above - pad * 1.6,
+    maxSize: short * 0.2,
+    maxLines: portrait ? 5 : 3,
+    lineHeight: 0.98,
+    width: display,
+  });
+  const alone = fitBlock({
+    text: question,
+    maxWidth: W - pad * 2,
+    maxHeight: H * 0.8 - above,
+    maxSize: H * 0.4,
+    maxLines: portrait ? 8 : 5,
+    lineHeight: 0.98,
+    width: display,
+  });
+  const room = count > 0 ? enterProgress(t, optionsAtSeconds - 0.1, 0.55, EASING_SETTLE) : 0;
+  const shown = enterProgress(t, 0.02, 0.4, EASING_SETTLE);
+  const bandNow = mix(mix(H, band, room), H, leave);
+  // Sideways first and upwards second, so no word crosses the line it is joining.
+  const across = count > 0 ? enterProgress(t, optionsAtSeconds - 0.1, 0.2, EASING_CUT_IN) : 0;
+  const upwards = count > 0 ? enterProgress(t, optionsAtSeconds + 0.03, 0.24, EASING_CUT_IN) : 0;
+  const size = mix(alone.size, asked.size, across);
+  const askedHeight = Math.min(
+    mix(alone.lines.length * alone.size, asked.lines.length * asked.size, upwards) * 0.98,
+    bandNow - above - pad,
+  );
+  // Evens out the shrinking type, or the words would overshoot the right edge.
+  const along = (across * asked.size) / size;
+  // The words travel from one set of breaks to the other, in em so the spacing holds.
+  const large = placeWords({ ...alone, size: 1 }, 0.98, display, "left");
+  const set = placeWords({ ...asked, size: 1 }, 0.98, display, "left");
+
+  const col = (index: number) => (valid(index) ? index % cols : -1);
+  const row = (index: number) => (valid(index) ? Math.floor(index / cols) : -1);
+  const widths = trackShares(cols, col(pickedIndex), pick, col(correctIndex), take).map((share) => share * W);
+  const heights = trackShares(rows, row(pickedIndex), pick, row(correctIndex), take).map(
+    (share) => share * (H - band),
+  );
+  const before = (list: number[], index: number) => list.slice(0, index).reduce((a, b) => a + b, 0);
+
+  const evenW = W / cols;
+  const evenH = (H - band) / rows;
+  // Answers share a size while they compete.
+  const gutter = small * 1.9;
+  const fitted = answers.map((answer) =>
+    fitBlock({
+      text: answer,
+      maxWidth: (evenW - pad * 1.4 - gutter) * 0.94,
+      maxHeight: evenH * 0.72,
+      maxSize: short * 0.12,
+      maxLines: 3,
+      lineHeight: 1,
+      width: display,
+    }),
+  );
+  const common = Math.min(...fitted.map((item) => item.size));
+
+  return (
+    <AbsoluteFill style={{ background: field, color: ink, fontFamily, whiteSpace: "nowrap", overflow: "hidden" }}>
+      {answers.map((answer, i) => {
+        const arrive = enterProgress(t, optionsAtSeconds + i * staggerSeconds, 0.45, EASING_SETTLE);
+        if (arrive <= 0) return null;
+        const right = i === correctIndex;
+        const chosen = i === pickedIndex;
+        const base = mixColor(ink, ground, 0.09 * i);
+        const picked = chosen ? mixColor(base, accentColor, pick) : base;
+        const tone = right
+          ? mixColor(picked, correctColor, verdict)
+          : chosen
+            ? mixColor(picked, wrongColor, verdict)
+            : picked;
+        const width = widths[i % cols];
+        const height = heights[Math.floor(i / cols)];
+        const { lines } = fitted[i];
+        const widest = Math.max(0.01, ...lines.map(display));
+        const full = Math.min(
+          (W - pad * 1.4 - gutter) * 0.94 / widest,
+          ((H - band) * 0.7) / lines.length,
+          short * 0.3,
+        );
+        const squeeze = Math.min(1, width / evenW, height / evenH);
+        const lean = chosen ? 1 + 0.1 * pick * (1 - take) : 1;
+        const type = mix(common * lean * squeeze, right ? full : common * squeeze, take);
+        const marked = right || chosen ? verdict : 0;
+        const mark = mix(small * 1.3, short * 0.16, right ? take : 0) * (right ? 1 : squeeze);
+        const color = inkOn(tone);
+
+        return (
+          <div
+            key={`${answer}-${i}`}
+            style={{
+              position: "absolute",
+              left: before(widths, i % cols),
+              top: band + before(heights, Math.floor(i / cols)) + (1 - arrive) * H,
+              // A pixel over, so no seam shows between tiles.
+              width: width + 1,
+              height: height + 1,
+              overflow: "hidden",
+              background: tone,
+              color,
+              display: "flex",
+              alignItems: "center",
+              boxSizing: "border-box",
+              paddingLeft: pad * 0.7,
+            }}
+          >
+            <div
+              style={{
+                width: gutter,
+                flexShrink: 0,
+                fontSize: small * squeeze,
+                fontWeight: 600,
+                lineHeight: 1,
+              }}
+            >
+              {LETTERS[i]}
+            </div>
+            <div
+              style={{
+                fontSize: type,
+                fontWeight: 800,
+                lineHeight: 1,
+                letterSpacing: `${POSTER_TRACKING}em`,
+                transformOrigin: "left center",
+                scale: right
+                  ? drift(frame - ((revealAtSeconds + VERDICT) * fps) / speed, fps / speed, 0.008)
+                  : undefined,
+              }}
+            >
+              {lines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>
+            {marked > 0 ? (
+              <svg
+                width={mark}
+                height={mark}
+                viewBox="0 0 24 24"
+                fill="none"
+                style={{ position: "absolute", right: pad * 0.5, bottom: pad * 0.4 }}
+              >
+                <path
+                  d={right ? "M3 13l6 6L21.5 5.5" : "M5 5l14 14M19 5L5 19"}
+                  stroke={color}
+                  strokeWidth={4}
+                  pathLength={1}
+                  strokeDasharray="1 2"
+                  strokeDashoffset={1 - marked}
+                />
+              </svg>
+            ) : null}
+          </div>
+        );
+      })}
+
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          height: bandNow,
+          background: field,
+          boxSizing: "border-box",
+          padding: `0 ${pad}px`,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            // Only while it opens and closes: the words travel outside this box in between.
+            clipPath: shown < 1 || leave > 0 ? `inset(${leave * 100}% -5% ${(1 - shown) * 120 - 20}%)` : undefined,
+          }}
+        >
+          {eyebrow ? (
+            <div
+              style={{ height: above, fontSize: small, fontWeight: 600, lineHeight: 1.1, letterSpacing: "-0.025em" }}
+            >
+              {eyebrow}
+            </div>
+          ) : null}
+          <div
+            style={{
+              position: "relative",
+              height: askedHeight,
+              fontSize: size,
+              fontWeight: 800,
+              lineHeight: 0.98,
+              letterSpacing: `${POSTER_TRACKING}em`,
+            }}
+          >
+            {asked.lines.join(" ").split(" ").map((word, i) => (
+              <span
+                key={i}
+                style={{
+                  position: "absolute",
+                  left: mix(large[i]?.x ?? 0, set[i]?.x ?? 0, along) * size,
+                  top: askedHeight / 2 + mix(large[i]?.y ?? 0, set[i]?.y ?? 0, upwards) * size,
+                }}
+              >
+                {word}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
 
 /**
- * A question that resolves: options arrive one at a time, one is picked, and
- * then the right answer lights while everything else drops back — so the reveal
- * is a change of state on an established set rather than a new element.
- *
- * The pick and the reveal are separate beats. Collapsing them into one frame is
- * what makes quiz scenes unreadable: the eye needs to have settled on a choice
- * before it can register being told it was wrong.
+ * The answers tile the frame and compete for it. A pick swells at its
+ * neighbours' expense; the reveal marks it right or wrong, and then the right
+ * answer pushes every other one out until it has all the room.
  */
 export const QuizQuestion: React.FC<QuizQuestionProps> = ({
   question = "What does the RemotionUI CLI actually do?",
@@ -89,214 +369,40 @@ export const QuizQuestion: React.FC<QuizQuestionProps> = ({
   correctIndex = 1,
   pickedIndex = 2,
   eyebrow = "Question 3 of 8",
-  optionsAtSeconds = 0.55,
-  staggerSeconds = 0.2,
-  pickAtSeconds = 1.75,
-  revealAtSeconds = 2.35,
+  optionsAtSeconds = 0.75,
+  staggerSeconds = 0.12,
+  pickAtSeconds = 1.85,
+  revealAtSeconds = 2.45,
   holdSeconds,
-  accentColor = "#E8B86D",
-  correctColor = "#7FD1A0",
-  wrongColor = "#E89B9B",
+  accentColor = POSTER.gold,
+  correctColor = POSTER.teal,
+  wrongColor = POSTER.red,
   backgroundColor,
-  theme = "dark",
+  fontFamily = POSTER_FONT,
+  theme = "light",
   speed = 1,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  // D1. Authored against a 1280x720 reference, u resolves to 0.75 on the 960
-  // docs stage, so a 15-unit label landed at 11px — 3.6px once the contact
-  // sheet reduces the stage 3.1x. The reference is the whole design's scale, so
-  // shrinking it grows the layout into the margin it was leaving empty and
-  // lifts every tier of type with it, instead of hand-tuning font sizes against
-  // a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-
-  const cardIn = spring({
-    frame: frame - at(T.card),
-    fps,
-    config: { damping: 18, stiffness: 130, mass: 0.85 },
-  });
-  const open = ease(T.card, T.card + T.cardFor, EASING.editorial);
-  const questionIn = ease(T.question, T.question + T.questionFor);
-
-  const pick = ease(pickAtSeconds, pickAtSeconds + 0.26, EASING.editorial);
-  const reveal = ease(revealAtSeconds, revealAtSeconds + 0.4, EASING.editorial);
-
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
-
-  const cardW = Math.min(width - safe.paddingLeft - safe.paddingRight, 720 * u);
-  const pad = 30 * u;
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+  const answers = options.slice(0, 6);
 
   return (
-    <AbsoluteFill
-      style={{
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: `${safe.paddingTop}px ${safe.paddingRight}px`,
-      }}
+    <PosterFrame
+      background={field}
+      fontFamily={fontFamily}
+      speed={speed}
+      blur={[
+        [0, optionsAtSeconds + answers.length * staggerSeconds + 0.45],
+        [pickAtSeconds, pickAtSeconds + 0.34],
+        [revealAtSeconds + VERDICT, revealAtSeconds + VERDICT + TAKE_FOR],
+        ...(holdSeconds === undefined ? [] : [[holdSeconds, holdSeconds + EXIT_FOR] as const]),
+      ]}
     >
-      <div
-        style={{
-          width: cardW,
-          borderRadius: 22 * u,
-          background: palette.window,
-          border: `1px solid ${palette.border}`,
-          boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${26 * u}px ${
-            64 * u
-          }px ${palette.shadow}`,
-          padding: pad,
-          overflow: "hidden",
-          clipPath: `inset(0 0 ${(1 - open) * 100}% 0 round ${22 * u}px)`,
-          opacity: 1 - exit,
-          transform: `translateY(${(1 - cardIn) * 22 * u + exit * 30 * u}px)`,
-        }}
-      >
-        {eyebrow ? (
-          <div
-            style={{
-              color: accentColor,
-              fontSize: 14.5 * u,
-              fontWeight: 700,
-              letterSpacing: "0.14em",
-              textTransform: "uppercase",
-              opacity: questionIn,
-            }}
-          >
-            {eyebrow}
-          </div>
-        ) : null}
-
-        <div
-          style={{
-            marginTop: 10 * u,
-            marginBottom: 22 * u,
-            color: palette.fg,
-            fontSize: 30 * u,
-            fontWeight: 700,
-            letterSpacing: "-0.02em",
-            lineHeight: 1.2,
-            opacity: questionIn,
-            transform: `translateY(${(1 - questionIn) * 12 * u}px)`,
-          }}
-        >
-          {question}
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 * u }}>
-          {options.map((option, index) => {
-            const optionAt = optionsAtSeconds + index * staggerSeconds;
-            const arrive = ease(optionAt, optionAt + 0.36);
-
-            const isPicked = index === pickedIndex;
-            const isCorrect = index === correctIndex;
-            // Three states, resolved in order: picked, then right, then wrong.
-            // A row can be picked and right at once, which is why correct wins.
-            const picked = isPicked ? pick * (1 - reveal * (isCorrect ? 0 : 0.5)) : 0;
-            const right = isCorrect ? reveal : 0;
-            const wrong = isPicked && !isCorrect ? reveal : 0;
-
-            const stateColor = right > 0.1 ? correctColor : wrong > 0.1 ? wrongColor : accentColor;
-            const lit = Math.max(picked, right, wrong);
-            // Everything not involved in the answer steps back on the reveal,
-            // so the resolution reads as focus rather than as new colour.
-            const dim = isCorrect || isPicked ? 0 : reveal * 0.55;
-
-            return (
-              <div
-                key={option}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 14 * u,
-                  height: 54 * u,
-                  padding: `0 ${16 * u}px`,
-                  borderRadius: 12 * u,
-                  background:
-                    lit > 0.05 ? `${stateColor}${right > 0.1 ? "1E" : "14"}` : palette.band,
-                  border: `1px solid ${
-                    lit > 0.05 ? `${stateColor}${right > 0.1 ? "AA" : "66"}` : palette.border
-                  }`,
-                  opacity: arrive * (1 - dim),
-                  transform: `translateY(${(1 - arrive) * 12 * u}px) scale(${
-                    1 + right * 0.015
-                  })`,
-                }}
-              >
-                <span
-                  style={{
-                    width: 28 * u,
-                    height: 28 * u,
-                    flexShrink: 0,
-                    borderRadius: 8 * u,
-                    display: "grid",
-                    placeItems: "center",
-                    background: lit > 0.05 ? `${stateColor}2E` : palette.window,
-                    border: `1px solid ${lit > 0.05 ? `${stateColor}88` : palette.border}`,
-                    color: lit > 0.05 ? stateColor : palette.dim,
-                    fontSize: 14.5 * u,
-                    fontWeight: 700,
-                  }}
-                >
-                  {LETTERS[index] ?? index + 1}
-                </span>
-                <span
-                  style={{
-                    color: lit > 0.05 ? palette.fg : palette.dim,
-                    fontSize: 17 * u,
-                    fontWeight: lit > 0.05 ? 600 : 500,
-                  }}
-                >
-                  {option}
-                </span>
-
-                {right > 0.05 || wrong > 0.05 ? (
-                  <svg
-                    width={20 * u}
-                    height={20 * u}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    style={{ marginLeft: "auto", flexShrink: 0 }}
-                  >
-                    <path
-                      d={
-                        right > 0.05
-                          ? "M5 12.5 L10 17.5 L19 7"
-                          : "M7.5 7.5 L16.5 16.5 M16.5 7.5 L7.5 16.5"
-                      }
-                      stroke={right > 0.05 ? correctColor : wrongColor}
-                      strokeWidth={2.6}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      pathLength={1}
-                      strokeDasharray={1}
-                      strokeDashoffset={1 - Math.max(right, wrong)}
-                    />
-                  </svg>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </AbsoluteFill>
+      <QuizBody
+        {...{ question, answers, correctIndex, pickedIndex, eyebrow, optionsAtSeconds, staggerSeconds }}
+        {...{ pickAtSeconds, revealAtSeconds, accentColor, correctColor, wrongColor }}
+        {...{ field, fontFamily, holdSeconds, speed }}
+        ground={groundOf(field, theme)}
+      />
+    </PosterFrame>
   );
 };

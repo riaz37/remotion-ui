@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type DepthOfFieldLayer = {
   /** What sits on this plane. */
@@ -55,7 +56,7 @@ export const DepthOfFieldBlur: React.FC<DepthOfFieldBlurProps> = ({
   layers,
   focusFrom = 0,
   focusTo = 1,
-  startAtInFrames = 6,
+  startAtInFrames: startAtInFramesProp,
   durationInFrames,
   maxBlur = 16,
   aperture = 2.2,
@@ -64,6 +65,7 @@ export const DepthOfFieldBlur: React.FC<DepthOfFieldBlurProps> = ({
   progress,
   backgroundColor = "#07080e",
 }) => {
+  const startAtInFrames = useDefaultFrames(startAtInFramesProp, 6);
   const frame = useCurrentFrame();
   const { durationInFrames: windowFrames } = useVideoConfig();
 

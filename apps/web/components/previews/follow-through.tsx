@@ -8,9 +8,16 @@ import {
   type Keyframe,
   type Vec2,
 } from "../../registry/bases/default/lib/ae-motion";
-import { smoothThrough, toD } from "../../registry/bases/default/lib/bezier-path";
-import { FollowThrough, type FollowLink } from "../../registry/bases/default/primitives/follow-through";
+import {
+  smoothThrough,
+  toD,
+} from "../../registry/bases/default/lib/bezier-path";
+import {
+  FollowThrough,
+  type FollowLink,
+} from "../../registry/bases/default/primitives/follow-through";
 import { DEMO_PALETTE } from "@/lib/demo-assets";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 import { PreviewFrame } from "./preview-frame";
 
 /**
@@ -36,13 +43,16 @@ const STOPS: Array<[number, Vec2]> = [
   [124, [430, 230]],
   [LOOP, [190, 300]],
 ];
-const LEADER_TRACK: Keyframe<Vec2>[] = STOPS.map(([frame, value]) => easyEase(frame, value, 0.55));
+const LEADER_TRACK: Keyframe<Vec2>[] = STOPS.map(([frame, value]) =>
+  easyEase(frame, value, 0.55),
+);
 
 /** The leader shifted vertically, so the three tails sit apart. */
 const shifted =
   (dy: number): Animatable<Vec2> =>
-  ({ frame }) => {
-    const [x, y] = sampleTrack(LEADER_TRACK, frame, { loopOut: "cycle" });
+  ({ time }) => {
+    // The track is keyed at 30 fps; `time` keeps it on that clock at any rate.
+    const [x, y] = sampleTrack(LEADER_TRACK, time * 30, { loopOut: "cycle" });
     return [x, y + dy];
   };
 const LEADERS = {
@@ -56,12 +66,12 @@ const LEADERS = {
  * normal by a half-width that shrinks toward the tail, and the closed outline
  * is smoothed and filled with a head-to-tail gradient.
  */
-const Ribbon: React.FC<{ links: FollowLink[]; color: string; tail: string; width: number }> = ({
-  links,
-  color,
-  tail,
-  width,
-}) => {
+const Ribbon: React.FC<{
+  links: FollowLink[];
+  color: string;
+  tail: string;
+  width: number;
+}> = ({ links, color, tail, width }) => {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const pts = links.map((l) => l.position);
   const n = pts.length;
@@ -83,7 +93,14 @@ const Ribbon: React.FC<{ links: FollowLink[]; color: string; tail: string; width
   return (
     <>
       <defs>
-        <linearGradient id={`g${id}`} gradientUnits="userSpaceOnUse" x1={head[0]} y1={head[1]} x2={end[0]} y2={end[1]}>
+        <linearGradient
+          id={`g${id}`}
+          gradientUnits="userSpaceOnUse"
+          x1={head[0]}
+          y1={head[1]}
+          x2={end[0]}
+          y2={end[1]}
+        >
           <stop offset="0" stopColor={color} />
           <stop offset="1" stopColor={tail} stopOpacity={0.4} />
         </linearGradient>
@@ -91,13 +108,21 @@ const Ribbon: React.FC<{ links: FollowLink[]; color: string; tail: string; width
           <feGaussianBlur stdDeviation={9} />
         </filter>
       </defs>
-      <path d={d} fill={`url(#g${id})`} opacity={0.55} filter={`url(#b${id})`} />
+      <path
+        d={d}
+        fill={`url(#g${id})`}
+        opacity={0.55}
+        filter={`url(#b${id})`}
+      />
       <path d={d} fill={`url(#g${id})`} />
     </>
   );
 };
 
-const Head: React.FC<{ link: FollowLink; color: string }> = ({ link, color }) =>
+const Head: React.FC<{ link: FollowLink; color: string }> = ({
+  link,
+  color,
+}) =>
   link.index === 0 ? (
     <div
       style={{
@@ -119,27 +144,57 @@ const Tail: React.FC<{
   frequency: number;
   falloff?: number;
   delay?: number;
-}> = ({ leader, color, tail, width, damping, frequency, falloff = 1, delay = 0 }) => (
-  <div style={{ position: "absolute", inset: 0 }}>
-    <FollowThrough
-      leader={leader}
-      links={18}
-      frequency={frequency}
-      damping={damping}
-      falloff={falloff}
-      delay={delay}
-      preroll={LOOP}
-      {...SIZE}
-      renderSpine={({ links }) => <Ribbon links={links} color={color} tail={tail} width={width} />}
-      renderLink={(link) => <Head link={link} color={color} />}
-    />
-  </div>
-);
+}> = ({
+  leader,
+  color,
+  tail,
+  width,
+  damping,
+  frequency,
+  falloff = 1,
+  delay = 0,
+}) => {
+  const f30 = useFramesAt30();
+  return (
+    <div style={{ position: "absolute", inset: 0 }}>
+      <FollowThrough
+        leader={leader}
+        links={18}
+        frequency={frequency}
+        damping={damping}
+        falloff={falloff}
+        delay={f30(delay)}
+        preroll={f30(LOOP)}
+        {...SIZE}
+        renderSpine={({ links }) => (
+          <Ribbon links={links} color={color} tail={tail} width={width} />
+        )}
+        renderLink={(link) => <Head link={link} color={color} />}
+      />
+    </div>
+  );
+};
 
 export const FollowThroughPreview: React.FC = () => (
   <PreviewFrame lane="motion" padding={0}>
-    <Tail leader={LEADERS.teal} color={DEMO_PALETTE.teal} tail="#0f3d39" width={26} damping={1} frequency={7} delay={2} />
-    <Tail leader={LEADERS.rose} color={DEMO_PALETTE.rose} tail="#3d1330" width={26} damping={0.5} frequency={5} delay={1.5} />
+    <Tail
+      leader={LEADERS.teal}
+      color={DEMO_PALETTE.teal}
+      tail="#0f3d39"
+      width={26}
+      damping={1}
+      frequency={7}
+      delay={2}
+    />
+    <Tail
+      leader={LEADERS.rose}
+      color={DEMO_PALETTE.rose}
+      tail="#3d1330"
+      width={26}
+      damping={0.5}
+      frequency={5}
+      delay={1.5}
+    />
     <Tail
       leader={LEADERS.phosphor}
       color={DEMO_PALETTE.phosphor}

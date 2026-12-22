@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useCurrentFrame } from "remotion";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type GlowPulseMode = "breathe" | "beat";
 
@@ -68,7 +69,7 @@ export const GlowPulse: React.FC<GlowPulseProps> = ({
   radius = 26,
   intensity = 1,
   floor = 0.28,
-  periodInFrames = 36,
+  periodInFrames: periodInFramesProp,
   mode = "breathe",
   scale = 0.04,
   halo = 2.4,
@@ -77,6 +78,7 @@ export const GlowPulse: React.FC<GlowPulseProps> = ({
   style,
   className,
 }) => {
+  const periodInFrames = useDefaultFrames(periodInFramesProp, 36);
   const frame = useCurrentFrame();
 
   const period = Math.max(2, Math.round(periodInFrames));

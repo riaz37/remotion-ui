@@ -1,31 +1,18 @@
 ---
 title: Commit Graph
-description: A branch graph that draws itself, every edge grows from its parent, and each commit pops the moment its line arrives.
+description: The pen draws each edge down its lane, the commit stamps, and the message slides out beside it.
 ---
 
 import { CommitGraphPreview } from '@/components/previews/commit-graph';
 
 <ComponentPage name="commit-graph" preview={CommitGraphPreview}>
 
-Commits land one at a time in a window styled like `git log --graph`. Each
-edge grows from the commit it descends from, the dot pops as the line reaches
-it, and the message beside it fades up a beat later, so the eye follows the
-rail rather than jumping ahead to the text.
+The pen draws each edge down from its parent (a curve across lanes for a fork
+or a merge) over `stepSeconds`, the commit stamps onto its lane as the pen
+arrives, and its hash, message and any `ref` slab slide out beside it. The
+trunk is `accentColor`; branches take `laneColors`. A long message wraps or
+shrinks only itself.
 
-`parent` defaults to the previous entry, which is all a straight run needs.
-Point it further back to fork a branch, put the fork's commits on `lane: 1`, and
-set `mergeFrom` on the commit that brings it home; that commit draws two edges,
-one per parent, in each parent's own lane colour.
-
-Edges declare `pathLength={1}`, so the dash offset that reveals a segment is the
-same number as the commit's progress whether the segment is a one-row vertical
-hop or a long merge curve. A fork and a straight run therefore draw at the same
-apparent speed instead of the curve appearing to rush.
-
-Fork and merge curves leave their parent vertically and arrive vertically, which
-is what makes them read as lane changes rather than diagonal shortcuts.
-
-`stepSeconds` sets the pace for both the edge and the commit that follows it,
-so a longer history is a matter of lowering it rather than restaging the beats.
+With `holdSeconds` the graph wipes off.
 
 </ComponentPage>

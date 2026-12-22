@@ -6,6 +6,7 @@ import {
   scaleValue,
 } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type WaterfallStep = {
   label: string;
@@ -78,13 +79,16 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
   showValues = true,
   showAxis = true,
   valueFormatter = (value: number) => formatCompactNumber(value),
-  durationInFrames = 20,
-  staggerInFrames = 10,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 20);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 10);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

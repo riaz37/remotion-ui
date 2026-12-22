@@ -2,7 +2,6 @@
 
 import { transitionBlinds } from "../../registry/bases/default/primitives/transition-blinds";
 import {
-  TRANSITION_FRAMES,
   TransitionSeriesPreview,
 } from "./transition-previews";
 
@@ -14,8 +13,8 @@ import {
  */
 export const TransitionBlindsPreview: React.FC = () => (
   <TransitionSeriesPreview
-    transition={transitionBlinds({
-      durationInFrames: TRANSITION_FRAMES,
+    transition={(durationInFrames) => transitionBlinds({
+      durationInFrames,
       orientation: "horizontal", slats: 12,
     })}
     label={{

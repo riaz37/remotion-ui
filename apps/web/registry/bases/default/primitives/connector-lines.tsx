@@ -1,5 +1,6 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type ConnectorAnchor = {
   /** Name the edges refer to. */
@@ -94,11 +95,14 @@ export const ConnectorLines: React.FC<ConnectorLinesProps> = ({
   strokeWidth = 2,
   dashed = false,
   delayInFrames = 0,
-  durationInFrames = 26,
-  staggerInFrames = 10,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   exitAtInFrames,
-  exitInFrames = 16,
+  exitInFrames: exitInFramesProp,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 26);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 10);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 16);
   const frame = useCurrentFrame();
   // Mask ids are document-global, so two diagrams on one frame would share one.
   const { id: compositionId } = useVideoConfig();

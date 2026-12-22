@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { interpolate, random, useCurrentFrame, useVideoConfig } from "remotion";
 import { DURATION, EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type ConfettiBurstProps = {
   count?: number;
@@ -67,10 +68,11 @@ export const ConfettiBurst: React.FC<ConfettiBurstProps> = ({
   colors = DEFAULT_COLORS,
   gravity = DEFAULT_GRAVITY,
   drag = DEFAULT_DRAG,
-  durationInFrames = DURATION.slow,
+  durationInFrames: durationProp,
 }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
+  const durationInFrames = useDefaultFrames(durationProp, DURATION.slow);
   /* The particle table is a pure function of these four props, so it must not
    * be rebuilt per frame — 48 particles is 7 `random()` calls each. Keyed on
    * the joined palette rather than on `colors`: a caller passing an array

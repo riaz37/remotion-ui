@@ -37,7 +37,7 @@ Refresh mirror: `pnpm docs:remotion`
 | Per-char opacity typewriter | String slicing |
 | Stagger via absolute offsets | `<Sequence from={…} layout="none">` |
 | `AbsoluteFill` on list items | Flex/grid for content; `AbsoluteFill` for full-frame only |
-| Guessed font size | `fitText()` / `measureText()` or `text-fit-utils` |
+| Guessed font size | `fitBlock()` / `textEm()` from `lib/poster` |
 | CSS fake transitions in previews | Real `TransitionSeries` |
 | Linear interpolate everywhere | Bézier enter `bezier(0.16, 1, 0.3, 1)`, exit ease-in |
 
@@ -45,32 +45,38 @@ Refresh mirror: `pnpm docs:remotion`
 
 | Dimension | Rule |
 |-----------|------|
-| Remotion API | Frame-driven motion only; still-frame verify |
-| Layout | Flex/grid slots; `getSafeAreaPadding()`; `fitText()` when length varies |
-| Motion | Shared tokens; layered beats via Sequence stagger; springs for emphasis |
-| Typography | `scaleFont()`; headline ≥84px @1080; measure before placing |
-| Copy | Story-specific; no tagline-as-hook |
-| Visual | Curated accent palette; no uppercase tracking kickers |
+| Remotion API | Frame-driven motion only; check dense mp4 frames, not just stills |
+| Idea | One motion idea per component, its own exit. Never a shared slide layout |
+| Exit | Only when `holdSeconds` is set; otherwise the scene holds. Use `leaveProgress`, never pass `Infinity` to `enterProgress` |
+| Field | Full-bleed flat colour from `lib/poster` (`POSTER`); background, accent and `fontFamily` are props |
+| Typography | Bricolage Grotesque 800/600 via `POSTER_FONT`; size with `fitBlock`/`textEm`; small text ≥ 0.045 of the short edge |
+| Sizing | Shared cap, not shared size: a long string takes more lines (`maxLines`) or shrinks only itself |
+| Code | JetBrains Mono via `fitMono` + `wrapTokens`: long lines wrap instead of shrinking the listing |
+| Hold | Text is never completely still (`drift`), never drifts to the frame edge |
+| Visual | No navy, no glow, no radial gradients, no uppercase tracking kickers, no letter rise, no upward exit |
 
 ## Content placement rules
 
-1. Readable content never uses raw `top`/`left`/`bottom`/`right` — flex/grid inside safe area.
-2. Safe area mandatory on every scene root via `getSafeAreaPadding()`.
-3. Assume user copy wraps — test at 2× default length.
-4. One focal slot per beat — headline, support, CTA in vertical column with `gap`.
-5. Aspect matrix: 960×540, 1920×1080, 1080×1920 (portrait scenes).
-6. `overflow: hidden` only on media/decoration layers, not text parents.
-7. Use `clampRectToSafeArea()` for coordinate props (spotlight targets, etc.).
+1. Text stays inside the frame at every aspect; overlays shrink to fit portrait width.
+2. Assume user copy wraps — test at 2× default length (each harness has `-long` variants).
+3. One focal slot per beat.
+4. Aspect matrix: 960×540, 1920×1080, 1080×1920.
+5. `overflow: hidden` only on media/decoration layers, not text parents.
+6. Use `clampRectToSafeArea()` for coordinate props (spotlight targets, etc.).
 
-## Demo palette (installers may override)
+## Poster palette (installers may override)
 
-| Lane | Hex | Use |
+| Name | Hex | Use |
 |------|-----|-----|
-| Phosphor | `#e8b86d` | Primary accent, hooks |
-| Amber | `#f59e0b` | Features, warmth |
-| Teal | `#2dd4bf` | Stats, data |
-| Rose | `#f472b6` | Quotes, social |
-| Neutral bg | `#080810` | Scene backgrounds |
+| Paper | `#F2F0EA` | Default field |
+| Ink | `#0B0B0A` | Type on paper; terminals and dark fields |
+| Red | `#E04A16` | Primary accent and full-bleed fields |
+| Teal | `#35D3B5` | Data, success, secondary fields |
+| Gold | `#EFB24A` | Highlights, slabs on ink |
+
+Pick ink or paper type with `inkOn(background)` and accents with
+`readableOn(background, ...)`. Overlay previews sit over `DEMO_PHOTO_SRC`,
+never on a navy plate.
 
 ## Verification
 

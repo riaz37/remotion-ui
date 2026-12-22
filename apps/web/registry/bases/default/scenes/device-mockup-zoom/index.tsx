@@ -1,43 +1,54 @@
 import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, Img, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { EASING, STAGGER } from "@/remotion/lib/motion-tokens";
 import {
-  AbsoluteFill,
-  Img,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { getSafeAreaPadding, scaleFont } from "@/remotion/lib/layout";
-import { DURATION, EASING, STAGGER } from "@/remotion/lib/motion-tokens";
-import { springSmooth } from "@/remotion/lib/springs";
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  readableOn,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
+/** The sample screens are product UI, so they keep a UI face. */
 const { fontFamily } = loadFont("normal", {
   weights: ["500", "600", "700", "800"],
   subsets: ["latin"],
 });
 
 export type DeviceMockupZoomProps = {
+  /** Image shown on the screen. Ignored when `children` is given. */
   src?: string;
   title?: string;
   subtitle?: string;
+  /** Short line above the title. */
   eyebrow?: string;
+  /** Screen content. Defaults to a sample dashboard (or checklist on a phone). */
   children?: React.ReactNode;
   device?: "phone" | "browser" | "laptop";
   backgroundColor?: string;
+  /** Eyebrow colour, and the accent in the sample screens. */
   accentColor?: string;
+  theme?: "dark" | "light";
+  /** Second the camera starts pulling back from the screen. */
+  pullAtSeconds?: number;
+  /** Seconds before the camera pushes back into the screen. Omit to hold. */
+  holdSeconds?: number;
+  /** Display face for the title. */
+  fontFamily?: string;
+  /** Animation speed multiplier. */
+  speed?: number;
 };
 
 const COLORS = {
-  bg: "#080810",
-  panel: "#0d111b",
-  panelSoft: "#111827",
   screen: "#f6f1e8",
   ink: "#111827",
   muted: "#6b7280",
   line: "rgba(17, 24, 39, 0.12)",
-  chrome: "#171b26",
-  chromeLight: "#242a3a",
-  accent: "#e8b86d",
   teal: "#2dd4bf",
   rose: "#f472b6",
 } as const;
@@ -501,257 +512,123 @@ const PhoneChecklist: React.FC<MockupContentProps> = ({
   );
 };
 
-type DeviceShellProps = {
-  children: React.ReactNode;
-  device: "phone" | "browser" | "laptop";
-  accentColor: string;
-  progress: number;
-  width: number;
-};
+const PULL_FOR = 1.1;
+const PUSH_FOR = 0.55;
+const SCREEN_ASPECT = { phone: 9 / 19.5, browser: 16 / 10, laptop: 16 / 10 } as const;
 
-const DeviceShell: React.FC<DeviceShellProps> = ({
-  children,
-  device,
-  accentColor,
-  progress,
-  width,
-}) => {
-  const isPhone = device === "phone";
-  const isLaptop = device === "laptop";
-  const isBrowser = device === "browser";
+/**
+ * Camera state, 0 with the screen filling the frame to 1 with the whole
+ * device in view. It pulls back from `pullAt` and, with `holdSeconds`, pushes in again.
+ */
+export function cameraPull(t: number, pullAt: number, holdSeconds?: number): number {
+  return enterProgress(t, pullAt, PULL_FOR, EASING_SETTLE) - leaveProgress(t, holdSeconds, 0, PUSH_FOR);
+}
 
-  const radius = isPhone ? scaleFont(56, width) : scaleFont(18, width);
-  const chromePad = isPhone
-    ? scaleFont(9, width)
-    : isBrowser
-      ? scaleFont(10, width)
-      : scaleFont(7, width);
-  const screenRadius = isPhone
-    ? radius - chromePad * 0.7
-    : isBrowser
-      ? scaleFont(12, width)
-      : scaleFont(3, width);
-  const buttonWidth = scaleFont(3, width);
-  const buttonColor = "#0c0e15";
+type BodyProps = Required<Pick<DeviceMockupZoomProps, "device" | "accentColor" | "pullAtSeconds" | "fontFamily" | "speed">> &
+  Pick<DeviceMockupZoomProps, "src" | "title" | "subtitle" | "eyebrow" | "children" | "holdSeconds"> & { field: string };
+
+const DeviceBody: React.FC<BodyProps> = ({ src, title, subtitle, eyebrow, children, device, accentColor, pullAtSeconds, holdSeconds, field, fontFamily: display, speed }) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const portrait = H > W;
+  const ink = inkOn(field);
+  const pad = short * 0.07;
+  const hasCopy = Boolean(title || subtitle || eyebrow);
+  const em = (s: string) => textEm(s, display);
+  const small = (s: string) => textEm(s, display, 600, -0.02);
+
+  // Where the device rests once the camera has pulled back.
+  const stage = hasCopy
+    ? portrait
+      ? { x: pad, y: H * 0.38, w: W - pad * 2, h: H * 0.62 - pad }
+      : { x: W * 0.42, y: pad, w: W * 0.58 - pad, h: H - pad * 2 }
+    : { x: pad, y: pad, w: W - pad * 2, h: H - pad * 2 };
+  const aspect = SCREEN_ASPECT[device];
+  const bezel = device === "phone" ? 0.045 : device === "browser" ? 0.012 : 0.03;
+  const barH = device === "browser" ? 0.06 : 0;
+  const baseH = device === "laptop" ? 0.05 : 0;
+  // Device outer size relative to its screen width.
+  const outer = { w: 1 + bezel * 2, h: 1 / aspect + bezel * 2 + barH + baseH };
+  const screenW = Math.min(stage.w / (outer.w * (device === "laptop" ? 1.12 : 1)), stage.h / outer.h);
+  const screenH = screenW / aspect;
+  const dev = { w: screenW * outer.w, h: screenW * outer.h };
+  const devX = stage.x + (stage.w - dev.w) / 2;
+  const devY = stage.y + (stage.h - dev.h) / 2;
+  const screen = { x: devX + screenW * bezel, y: devY + screenW * (bezel + barH), w: screenW, h: screenH };
+
+  // At 0 the screen fills the frame; at 1 the device sits in its slot.
+  const pull = cameraPull(t, pullAtSeconds, holdSeconds);
+  const fill = Math.max(W / screen.w, H / screen.h);
+  const scale = interpolate(pull, [0, 1], [fill, 1], { output: "perceptual-scale" });
+  const cx = screen.x + screen.w / 2;
+  const cy = screen.y + screen.h / 2;
+  const shift = { x: (W / 2 - cx) * (1 - pull), y: (H / 2 - cy) * (1 - pull) };
+  const radius = device === "phone" ? screenW * 0.12 : screenW * 0.012;
+
+  const copyIn = enterProgress(t, pullAtSeconds + PULL_FOR * 0.55, 0.5, EASING_SETTLE) * (1 - leaveProgress(t, holdSeconds, -0.1, 0.3));
+  const copyBox = portrait ? { x: pad, y: pad, w: W - pad * 2, h: H * 0.38 - pad * 1.5 } : { x: pad, y: pad, w: W * 0.42 - pad * 2, h: H - pad * 2 };
+  const head = title ? fitBlock({ text: title, maxWidth: copyBox.w, maxHeight: copyBox.h * 0.6, maxSize: short * 0.14, maxLines: 3, width: em }) : undefined;
+  const sub = subtitle ? fitBlock({ text: subtitle, maxWidth: copyBox.w, maxHeight: copyBox.h * 0.25, maxSize: short * 0.055, maxLines: 3, lineHeight: 1.2, width: small }) : undefined;
+  const eye = eyebrow ? Math.min(short * 0.05, copyBox.w / Math.max(0.01, small(eyebrow))) : 0;
+
+  // The mocks are timed in 30 fps frames with plain interpolation.
+  const mockFrame = (frame * 30) / fps;
+  const screenContent = children ?? (src ? (
+    <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover", scale: `${drift(frame, fps, 0.01)}` }} />
+  ) : device === "phone" ? (
+    <PhoneChecklist frame={mockFrame} accentColor={accentColor} />
+  ) : (
+    <BrowserDashboard frame={mockFrame} accentColor={accentColor} />
+  ));
 
   return (
-    <div
-      style={{
-        width: "100%",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-      }}
-    >
-      <div
-        style={{
-          position: "relative",
-          width: isLaptop ? "92%" : "100%",
-          aspectRatio: isPhone ? "0.4615" : "1.6",
-          borderRadius: radius,
-          background: `linear-gradient(145deg, ${COLORS.chromeLight}, ${COLORS.chrome})`,
-          padding: chromePad,
-          boxShadow: `0 ${scaleFont(34, width)}px ${scaleFont(90, width)}px rgba(0,0,0,0.42), 0 0 ${scaleFont(96, width) * progress}px ${accentColor}33, inset 0 0 0 1px rgba(255,255,255,0.1)`,
-          display: "flex",
-          flexDirection: "column",
-          gap: isBrowser ? scaleFont(8, width) : 0,
-        }}
-      >
-        {isPhone ? (
-          <>
-            {/* Mute switch + volume rocker */}
-            <div
-              style={{
-                position: "absolute",
-                left: -buttonWidth,
-                top: "16%",
-                width: buttonWidth,
-                height: scaleFont(9, width),
-                borderRadius: `${buttonWidth}px 0 0 ${buttonWidth}px`,
-                background: buttonColor,
-              }}
-            />
-            <div
-              style={{
-                position: "absolute",
-                left: -buttonWidth,
-                top: "26%",
-                width: buttonWidth,
-                height: scaleFont(16, width),
-                borderRadius: `${buttonWidth}px 0 0 ${buttonWidth}px`,
-                background: buttonColor,
-              }}
-            />
-            <div
-              style={{
-                position: "absolute",
-                left: -buttonWidth,
-                top: "37%",
-                width: buttonWidth,
-                height: scaleFont(16, width),
-                borderRadius: `${buttonWidth}px 0 0 ${buttonWidth}px`,
-                background: buttonColor,
-              }}
-            />
-            {/* Power button */}
-            <div
-              style={{
-                position: "absolute",
-                right: -buttonWidth,
-                top: "22%",
-                width: buttonWidth,
-                height: scaleFont(22, width),
-                borderRadius: `0 ${buttonWidth}px ${buttonWidth}px 0`,
-                background: buttonColor,
-              }}
-            />
-          </>
-        ) : isBrowser ? (
-          <div
-            style={{
-              height: scaleFont(32, width),
-              borderRadius: scaleFont(14, width),
-              background: "rgba(255,255,255,0.06)",
-              display: "flex",
-              alignItems: "center",
-              gap: scaleFont(8, width),
-              padding: `0 ${scaleFont(12, width)}px`,
-            }}
-          >
-            {[COLORS.rose, COLORS.accent, COLORS.teal].map((color) => (
-              <span
-                key={color}
-                style={{
-                  width: scaleFont(10, width),
-                  height: scaleFont(10, width),
-                  borderRadius: 99,
-                  background: color,
-                }}
-              />
-            ))}
-            <div
-              style={{
-                flex: 1,
-                height: scaleFont(16, width),
-                borderRadius: 999,
-                background: "rgba(255,255,255,0.08)",
-                marginLeft: scaleFont(8, width),
-              }}
-            />
-          </div>
-        ) : (
-          <div
-            style={{
-              height: scaleFont(15, width),
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <div
-              style={{
-                width: scaleFont(5, width),
-                height: scaleFont(5, width),
-                borderRadius: "50%",
-                background: "#05060a",
-                boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.18)",
-              }}
-            />
-          </div>
-        )}
-
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            position: "relative",
-            borderRadius: screenRadius,
-            overflow: "hidden",
-            background: COLORS.panel,
-            border: "1px solid rgba(255,255,255,0.08)",
-          }}
-        >
-          {children}
-          {isPhone ? (
-            <div
-              style={{
-                position: "absolute",
-                top: "2.6%",
-                left: "50%",
-                transform: "translateX(-50%)",
-                width: "34%",
-                height: scaleFont(9, width),
-                borderRadius: 999,
-                background: "#000",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "flex-end",
-                padding: `0 ${scaleFont(6, width)}px`,
-                pointerEvents: "none",
-              }}
-            >
-              <div
-                style={{
-                  width: scaleFont(4, width),
-                  height: scaleFont(4, width),
-                  borderRadius: "50%",
-                  background: "#1e2230",
-                  boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)",
-                }}
-              />
+    <AbsoluteFill style={{ fontFamily: display, color: ink, whiteSpace: "nowrap" }}>
+      {hasCopy ? (
+        <div style={{ position: "absolute", left: copyBox.x, top: copyBox.y, width: copyBox.w, height: copyBox.h, display: "flex", flexDirection: "column", justifyContent: portrait ? "flex-end" : "center", gap: short * 0.02, clipPath: `inset(-5% ${(1 - copyIn) * 100}% -5% 0)` }}>
+          {eyebrow ? <div style={{ fontSize: eye, fontWeight: 600, letterSpacing: "-0.02em", color: readableOn(field, accentColor, POSTER.red) }}>{eyebrow}</div> : null}
+          {head ? (
+            <div style={{ fontSize: head.size, fontWeight: 800, lineHeight: 0.98, letterSpacing: `${POSTER_TRACKING}em` }}>
+              {head.lines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>
+          ) : null}
+          {sub ? (
+            <div style={{ fontSize: sub.size, fontWeight: 600, lineHeight: 1.2, letterSpacing: "-0.02em" }}>
+              {sub.lines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
             </div>
           ) : null}
         </div>
-      </div>
-
-      {isLaptop ? (
-        <>
-          <div
-            style={{
-              width: "104%",
-              height: 2,
-              background:
-                "linear-gradient(90deg, transparent, rgba(0,0,0,0.55) 12%, rgba(0,0,0,0.55) 88%, transparent)",
-            }}
-          />
-          <div
-            style={{
-              width: "104%",
-              height: scaleFont(30, width),
-              borderRadius: `0 0 ${scaleFont(16, width)}px ${scaleFont(16, width)}px`,
-              background:
-                "linear-gradient(180deg, #30384b 0%, #171b26 60%, #0b0d14 100%)",
-              boxShadow: `0 ${scaleFont(24, width)}px ${scaleFont(50, width)}px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.16)`,
-              display: "flex",
-              justifyContent: "center",
-            }}
-          >
-            <div
-              style={{
-                marginTop: scaleFont(6, width),
-                width: "16%",
-                height: scaleFont(4, width),
-                borderRadius: 3,
-                background: "rgba(255,255,255,0.1)",
-              }}
-            />
-          </div>
-          <div
-            style={{
-              width: "82%",
-              height: scaleFont(18, width),
-              borderRadius: "50%",
-              background: "rgba(0,0,0,0.28)",
-              filter: `blur(${scaleFont(12, width)}px)`,
-              marginTop: scaleFont(10, width),
-            }}
-          />
-        </>
       ) : null}
-    </div>
+      <AbsoluteFill style={{ transformOrigin: `${cx}px ${cy}px`, scale: `${scale}`, translate: `${shift.x}px ${shift.y}px` }}>
+        {/* A flat device: a solid body, the screen set into it. */}
+        <div style={{ position: "absolute", left: devX, top: devY, width: dev.w, height: dev.h - screenW * baseH, background: POSTER.ink, borderRadius: radius }} />
+        {device === "laptop" ? (
+          <div style={{ position: "absolute", left: devX - dev.w * 0.06, width: dev.w * 1.12, top: devY + dev.h - screenW * baseH, height: screenW * baseH, background: POSTER.ink, borderRadius: `0 0 ${screenW * 0.02}px ${screenW * 0.02}px` }} />
+        ) : null}
+        {device === "browser" ? (
+          <div style={{ position: "absolute", left: devX + screenW * 0.025, top: devY + screenW * (bezel + barH * 0.5) - screenW * 0.008, display: "flex", gap: screenW * 0.012 }}>
+            {[POSTER.red, POSTER.gold, POSTER.teal].map((c) => (
+              <div key={c} style={{ width: screenW * 0.016, height: screenW * 0.016, borderRadius: "50%", background: c }} />
+            ))}
+          </div>
+        ) : null}
+        <div style={{ position: "absolute", left: screen.x, top: screen.y, width: screen.w, height: screen.h, overflow: "hidden", borderRadius: device === "phone" ? radius * 0.75 : 0, background: COLORS.screen, fontFamily }}>{screenContent}</div>
+      </AbsoluteFill>
+    </AbsoluteFill>
   );
 };
 
+/**
+ * A product screen, then the device it lives on. The scene opens with the
+ * screen filling the frame; the camera pulls back to set it into a flat
+ * laptop, browser or phone, and the title wipes in beside it. With
+ * `holdSeconds` the camera pushes back into the screen.
+ */
 export const DeviceMockupZoom: React.FC<DeviceMockupZoomProps> = ({
   src,
   title,
@@ -759,192 +636,18 @@ export const DeviceMockupZoom: React.FC<DeviceMockupZoomProps> = ({
   eyebrow,
   children,
   device = "laptop",
-  backgroundColor = COLORS.bg,
-  accentColor = COLORS.accent,
+  backgroundColor,
+  accentColor = POSTER.red,
+  theme = "light",
+  pullAtSeconds = 0.5,
+  holdSeconds,
+  fontFamily: display = POSTER_FONT,
+  speed = 1,
 }) => {
-  const frame = useCurrentFrame();
-  const { width, height, fps } = useVideoConfig();
-  const safe = getSafeAreaPadding({ width, height });
-  const resolvedDevice = device;
-  const portrait = height > width;
-  const hasCopy = Boolean(title || subtitle || eyebrow);
-
-  const camera = spring({
-    fps,
-    frame,
-    config: springSmooth,
-    delay: 8,
-    durationInFrames: 58,
-  });
-  const copyProgress = clampProgress(frame, [0, DURATION.normal], [0, 1]);
-  const deviceProgress = clampProgress(frame, [STAGGER.normal, 64], [0, 1]);
-  const accentProgress = clampProgress(frame, [20, 72], [0, 1]);
-  // Doc rule 20. Perceived size grows with the square of the factor, so a
-  // linear ramp reads front-loaded; `perceptual-scale` interpolates in area.
-  const cameraScale = interpolate(camera, [0, 1], [1.18, 0.95], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    output: "perceptual-scale",
-  });
-  const cameraY = interpolate(camera, [0, 1], [scaleFont(20, width), 0], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-  const gridTemplateColumns = hasCopy && !portrait ? "0.66fr 1.34fr" : "1fr";
-  const mainMaxWidth =
-    resolvedDevice === "phone"
-      ? portrait
-        ? "58%"
-        : hasCopy
-          ? "42%"
-          : "32%"
-      : resolvedDevice === "laptop"
-        ? portrait
-          ? "96%"
-          : hasCopy
-            ? "100%"
-            : "86%"
-      : portrait
-        ? "96%"
-        : hasCopy
-          ? "100%"
-          : "82%";
-
-  const screenContent = children ?? (
-    <>
-      {src ? (
-        <Img
-          src={src}
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            scale: 1 + accentProgress * 0.06,
-          }}
-        />
-      ) : resolvedDevice === "phone" ? (
-        <PhoneChecklist frame={frame} accentColor={accentColor} />
-      ) : (
-        <BrowserDashboard frame={frame} accentColor={accentColor} />
-      )}
-    </>
-  );
-
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
   return (
-    <AbsoluteFill style={{ background: backgroundColor, overflow: "hidden" }}>
-      <AbsoluteFill
-        style={{
-          background: `radial-gradient(circle at 72% 42%, ${accentColor}30 0, transparent 32%), radial-gradient(circle at 16% 82%, ${COLORS.teal}20 0, transparent 26%), linear-gradient(135deg, #080810 0%, #10131d 54%, #07070d 100%)`,
-        }}
-      />
-      <AbsoluteFill
-        style={{
-          opacity: 0.16,
-          backgroundImage:
-            "linear-gradient(rgba(255,255,255,0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.2) 1px, transparent 1px)",
-          backgroundSize: `${scaleFont(56, width)}px ${scaleFont(56, width)}px`,
-          maskImage: "radial-gradient(circle at 68% 44%, black, transparent 72%)",
-        }}
-      />
-
-      <div
-        style={{
-          position: "relative",
-          zIndex: 1,
-          width,
-          height,
-          paddingLeft: safe.paddingLeft,
-          paddingRight: safe.paddingRight,
-          paddingTop: safe.paddingTop,
-          paddingBottom: safe.paddingBottom,
-          color: "#f8fafc",
-          fontFamily,
-          display: "grid",
-          gridTemplateColumns,
-          alignItems: "center",
-          gap: hasCopy
-            ? portrait
-              ? scaleFont(42, width)
-              : scaleFont(54, width)
-            : 0,
-        }}
-      >
-        {hasCopy ? (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: scaleFont(18, width),
-              maxWidth: portrait ? "100%" : scaleFont(430, width),
-              opacity: copyProgress,
-              translate: `0px ${(1 - copyProgress) * scaleFont(18, width)}px`,
-            }}
-          >
-            {eyebrow ? (
-              <div
-                style={{
-                  alignSelf: "flex-start",
-                  borderRadius: 999,
-                  padding: `${scaleFont(9, width)}px ${scaleFont(14, width)}px`,
-                  background: "rgba(255,255,255,0.08)",
-                  border: "1px solid rgba(255,255,255,0.12)",
-                  color: accentColor,
-                  fontSize: scaleFont(16, width),
-                  lineHeight: 1,
-                  fontWeight: 800,
-                }}
-              >
-                {eyebrow}
-              </div>
-            ) : null}
-            {title ? (
-              <div
-                style={{
-                  fontSize: scaleFont(portrait ? 58 : 64, width),
-                  lineHeight: 0.98,
-                  fontWeight: 800,
-                  maxWidth: "11ch",
-                }}
-              >
-                {title}
-              </div>
-            ) : null}
-            {subtitle ? (
-              <div
-                style={{
-                  color: "#cbd5e1",
-                  fontSize: scaleFont(portrait ? 28 : 24, width),
-                  lineHeight: 1.35,
-                  fontWeight: 600,
-                  maxWidth: "28ch",
-                }}
-              >
-                {subtitle}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div
-          style={{
-            width: "100%",
-            maxWidth: mainMaxWidth,
-            justifySelf: "center",
-            opacity: deviceProgress,
-            scale: cameraScale,
-            translate: `0px ${cameraY}px`,
-          }}
-        >
-          <DeviceShell
-            device={resolvedDevice}
-            accentColor={accentColor}
-            progress={accentProgress}
-            width={width}
-          >
-            {screenContent}
-          </DeviceShell>
-        </div>
-      </div>
-    </AbsoluteFill>
+    <PosterFrame background={field} fontFamily={display} speed={speed} blur={[[pullAtSeconds, pullAtSeconds + PULL_FOR * 0.5]]}>
+      <DeviceBody {...{ src, title, subtitle, eyebrow, children, device, accentColor, pullAtSeconds, holdSeconds, field, speed }} fontFamily={display} />
+    </PosterFrame>
   );
 };

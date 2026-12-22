@@ -8,6 +8,7 @@ import {
   samplePath,
   waypointsToPath,
 } from "@/remotion/lib/path-utils";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type TravelPoint = { x: number; y: number };
 
@@ -86,10 +87,12 @@ export const DashedPathTravel: React.FC<DashedPathTravelProps> = ({
   strokeWidth = 2.5,
   dash = 9,
   delayInFrames = 0,
-  durationInFrames = 70,
+  durationInFrames: durationInFramesProp,
   exitAtInFrames,
-  exitInFrames = 16,
+  exitInFrames: exitInFramesProp,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 70);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 16);
   const frame = useCurrentFrame();
   // Mask ids are document-global, so two travellers on one frame would share
   // one mask and reveal each other's trails.

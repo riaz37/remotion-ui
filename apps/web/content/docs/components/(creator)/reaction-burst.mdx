@@ -1,27 +1,26 @@
 ---
 title: Reaction Burst
-description: A continuous side-channel of hearts and likes climbing the frame.
+description: A steady stream of reactions up one edge, each one riding a colour disc that launches, sways and shrinks away.
 ---
 
 import { ReactionBurstPreview } from '@/components/previews/reaction-burst';
 
 <ComponentPage name="reaction-burst" preview={ReactionBurstPreview}>
 
-Reactions spawn on a steady cadence, climb, sway, and thin out near the top of
-their arc: the live-stream side channel rather than a celebration.
+Lay it over footage: the scene is transparent. Each reaction launches stretched
+from the bottom, lands round on its disc, sways as it climbs and shrinks to a
+point near the top of its arc. It is the live-stream side channel, not a
+celebration: for a single burst on one beat, use `confetti-burst`.
 
-This is the narrow one. `confetti-burst` is a single impulse fired on one beat;
-here the stream keeps running for as long as the scene does. `stopAfterSeconds`
-closes the tap while letting everything already in flight finish its arc.
+`stopAfterSeconds` closes the tap and lets everything in flight finish. `colors`
+sets the discs; pass `[]` for bare glyphs.
 
-Every reaction's jitter (sway phase, lane offset, scale, tilt) is a pure
-function of `seed` and its spawn index, through Remotion's `random()` helper.
-Remotion renders frames out of order and in parallel, so `Math.random()` would
-give the same glyph a different arc on every frame. Two streams in one
-composition need different `seed`s, or they trace identical arcs.
+Every reaction's jitter is a pure function of `seed` and its spawn index,
+through Remotion's `random()`. Remotion renders frames out of order, so
+`Math.random()` would give a glyph a different arc on every frame. Two streams
+in one video need different `seed`s.
 
-`reactions` takes strings, drawn in Noto Color Emoji so a render worker without
-a system emoji font does not produce tofu, or elements if you would rather ship
-your own marks.
+`reactions` takes strings, drawn in Noto Color Emoji so a render machine
+without an emoji font does not draw empty boxes, or elements for your own marks.
 
 </ComponentPage>

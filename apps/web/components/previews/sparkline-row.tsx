@@ -2,6 +2,7 @@
 
 import { SparklineRow } from "../../registry/bases/default/primitives/sparkline-row";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const ROWS = [
   {
@@ -39,17 +40,20 @@ const ROWS = [
  * and the second sits between rows three and four; the top-down exit at 96
  * overlaps the last of it.
  */
-export const SparklineRowPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <SparklineRow
-      rows={ROWS}
-      width={800}
-      rowHeight={88}
-      sparkWidth={240}
-      delayInFrames={6}
-      durationInFrames={40}
-      staggerInFrames={20}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const SparklineRowPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <SparklineRow
+        rows={ROWS}
+        width={800}
+        rowHeight={88}
+        sparkWidth={240}
+        delayInFrames={f30(6)}
+        durationInFrames={f30(40)}
+        staggerInFrames={f30(20)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

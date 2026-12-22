@@ -4,13 +4,11 @@ import { ChangelogEntry } from "../../registry/bases/default/scenes/changelog-en
 import { ScenePreviewPlate } from "./scene-preview-plate";
 
 /**
- * Change rows land every 0.28s from 0.66s and the last resolves at ~2.24s, so
- * frame 18 catches the version and rule, frame 60 (2.0s) the closing rows, and
- * `holdSeconds={3.27}` puts frame 108 mid-exit. See
- * docs-internal/preview-audit-rubric.md.
+ * The last of five changes finishes at 3.84s, so the preview runs 5s and
+ * `holdSeconds` puts the 90% sample (frame 135 of 150) mid-exit.
  */
 export const ChangelogEntryPreview: React.FC = () => (
   <ScenePreviewPlate direct>
-    <ChangelogEntry holdSeconds={3.27} />
+    <ChangelogEntry holdSeconds={4.2} />
   </ScenePreviewPlate>
 );

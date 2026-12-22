@@ -1,23 +1,20 @@
 ---
 title: Sports Scorebug
-description: Broadcast score furniture with a live clock and scores that land.
+description: Score furniture in solid blocks. A score floods the whole bug in the scoring team's colour.
 ---
 
 import { SportsScorebugPreview } from '@/components/previews/sports-scorebug';
 
 <ComponentPage name="sports-scorebug" preview={SportsScorebugPreview}>
 
-The bug wipes in from its own edge, the game clock counts down live off
-`clockSeconds`, and points listed in `changes` land mid-scene, bumping the
-total and flashing that side rather than silently swapping the number.
+Lay it over footage: the scene is transparent. The teams unfold out of the clock,
+and the clock runs down from `clockSeconds`. Each entry in `changes` floods the
+bug in that team's `color` with the points, and the score moves while it is
+covered.
 
-Each entry in `changes` is a side, a time in seconds, and the points to add, so
-the scores you pass in `home` and `away` are the values at the top of the scene,
-not the final ones. Anything not yet reached has not happened at that
-frame.
+`scale` sets the size, and the bug shrinks to fit a narrow frame. `holdSeconds`
+folds it back behind the clock.
 
-It renders nothing but the bug, so overlay it straight onto footage. `align`
-moves it to whichever corner the frame leaves free, `scale` sizes the whole bug
-against the feed behind it, and `holdSeconds` retreats it the way it came.
+Set your brand with `color` on each team, `accentColor` (the clock), `theme` and `fontFamily`.
 
 </ComponentPage>

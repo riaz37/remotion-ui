@@ -7,6 +7,7 @@ import {
   scaleValue,
 } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type Candle = {
   open: number;
@@ -73,13 +74,16 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
   averageColor = "#e8b86d",
   showLastPrice = true,
   valueFormatter = formatAxisValue,
-  durationInFrames = 12,
-  staggerInFrames = 3,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 12);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 3);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

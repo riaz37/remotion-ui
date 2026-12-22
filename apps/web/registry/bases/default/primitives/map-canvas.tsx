@@ -15,7 +15,7 @@ import {
   type LngLat,
 } from "@/remotion/lib/map-utils";
 import { DURATION } from "@/remotion/lib/motion-tokens";
-import { enterProgress } from "@/remotion/lib/timing";
+import { enterProgress, framesAtFps } from "@/remotion/lib/timing";
 
 export type MapCanvasProps = {
   center: LngLat;
@@ -44,10 +44,10 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
   const mapRef = useRef<Map | null>(null);
   const onMapReadyRef = useRef(onMapReady);
   const { delayRender, continueRender } = useDelayRender();
-  const { width, height } = useVideoConfig();
+  const { width, height, fps } = useVideoConfig();
   const [loadingHandle] = useState(() => delayRender("Loading map"));
   const frame = useCurrentFrame();
-  const reveal = animate ? enterProgress(frame, 0, DURATION.normal) : 1;
+  const reveal = animate ? enterProgress(frame, 0, framesAtFps(DURATION.normal, fps)) : 1;
 
   const [lng, lat] = center;
   /** Camera the instance was built with, so a moving camera does not rebuild it. */

@@ -1,17 +1,19 @@
 ---
 title: B-Roll Stack
-description: A deck of supporting shots dealt one at a time behind the narration.
+description: Supporting shots thrown onto a pile like prints on a table, each with its own tilt and label.
 ---
 
 import { BRollStackPreview } from '@/components/previews/b-roll-stack';
 
 <ComponentPage name="b-roll-stack" preview={BRollStackPreview}>
 
-Each shot rides to the front of the deck in turn with its own label, the one it
-replaces slides back into the stack, and the deck keeps cycling for as long as
-the scene runs, so a long narration beat never sits on a frozen fan of cards.
+Each shot flies in from the edge spinning, lands at its own tilt on top of the
+last and its label drops out of its border. The pile keeps cycling through
+`items` every `shotSeconds` for as long as the scene runs, keeping the top four
+prints. The headline, kicker and caption sit beside the pile (above it in
+portrait).
 
-`holdSeconds` sets how long a shot owns the front; the headline, kicker and
-caption sit beside the deck (above it in portrait) with a running count.
+With `holdSeconds` the pile is swept off the frame and the text leaves the other
+way. Borders cycle red, teal and gold; set one with an item's `backgroundColor`.
 
 </ComponentPage>

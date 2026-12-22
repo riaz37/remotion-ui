@@ -4,6 +4,7 @@ import type { ShapeSource } from "../../registry/bases/default/primitives/shape-
 import { ShapeLayer } from "../../registry/bases/default/primitives/shape-layer";
 import { SlitScan } from "../../registry/bases/default/primitives/slit-scan";
 import { DEMO_PALETTE } from "@/lib/demo-assets";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 import { PreviewFrame } from "./preview-frame";
 
 /**
@@ -47,7 +48,7 @@ const Stars: React.FC = () => (
         shapes={SPOKES}
         operators={[
           { op: "repeater", copies: 36, position: [0, 0], rotation: 10, composite: "above" },
-          { op: "transform", rotation: ({ frame }) => (frame / LOOP) * 360 },
+          { op: "transform", rotation: ({ time }) => ((time * 30) / LOOP) * 360 },
         ]}
         {...SIZE}
         stroke={DEMO_PALETTE.teal}
@@ -59,7 +60,7 @@ const Stars: React.FC = () => (
       <div key={fill} style={{ gridArea: "1 / 1" }}>
         <ShapeLayer
           shapes={[star]}
-          operators={[{ op: "transform", rotation: ({ frame }) => (frame / LOOP) * 360 * turns }]}
+          operators={[{ op: "transform", rotation: ({ time }) => ((time * 30) / LOOP) * 360 * turns }]}
           {...SIZE}
           stroke={null}
           fill={fill}
@@ -69,10 +70,13 @@ const Stars: React.FC = () => (
   </div>
 );
 
-export const SlitScanPreview: React.FC = () => (
-  <PreviewFrame lane="motion" padding={0}>
-    <SlitScan {...SIZE} mode="radial" strips={120} levels={120} maxDelay={40} loopFrames={LOOP}>
-      <Stars />
-    </SlitScan>
-  </PreviewFrame>
-);
+export const SlitScanPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="motion" padding={0}>
+      <SlitScan {...SIZE} mode="radial" strips={120} levels={120} maxDelay={f30(40)} loopFrames={f30(LOOP)}>
+        <Stars />
+      </SlitScan>
+    </PreviewFrame>
+  );
+};

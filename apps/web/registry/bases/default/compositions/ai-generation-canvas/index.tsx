@@ -224,6 +224,8 @@ const MetricCard: React.FC<{
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
+          // The value is sized against this box, so a long figure cannot overrun the card.
+          containerType: "inline-size",
         }}
       >
         <div>
@@ -240,7 +242,8 @@ const MetricCard: React.FC<{
           <div
             style={{
               marginTop: 10 * scale,
-              fontSize: scaleFont(58, width),
+              fontSize: `min(${scaleFont(58, width)}px, ${(100 / Math.max(1, metric.value.length * 0.62)).toFixed(2)}cqw)`,
+              whiteSpace: "nowrap",
               lineHeight: 1,
               fontWeight: 700,
               color: "white",
@@ -290,9 +293,11 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
   statusLabel = "Generating",
   speed = 1,
 }) => {
-  const rawFrame = useCurrentFrame();
+  const { fps, width, height, durationInFrames: rawDuration } = useVideoConfig();
+  // Timings are authored at 30 fps: `rawFrame` and `durationInFrames` count 30ths of a second.
+  const rawFrame = (useCurrentFrame() * 30) / fps;
+  const durationInFrames = (rawDuration * 30) / fps;
   const frame = rawFrame * speed;
-  const { fps, width, height, durationInFrames } = useVideoConfig();
   const safe = getSafeAreaPadding({ width, height });
   const isPortrait = height > width;
   const scale = width / 1920;
@@ -327,7 +332,7 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
 
   const morph = spring({
     frame: frame - promptEnd,
-    fps,
+    fps: 30,
     config: { mass: 1, damping: 17, stiffness: 118 },
     durationInFrames: morphEnd - promptEnd,
   });
@@ -626,7 +631,7 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
               const cardStart = skeletonEnd + index * 7;
               const cardSpring = spring({
                 frame: frame - cardStart,
-                fps,
+                fps: 30,
                 config: { mass: 0.9, damping: 15, stiffness: 112 },
                 durationInFrames: 28,
               });

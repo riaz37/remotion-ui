@@ -11,7 +11,7 @@ import {
   DEFAULT_ENTER_FRAMES,
   type EnterExitOptions,
 } from "@/remotion/lib/motion-primitive";
-import { staggerDelay } from "@/remotion/lib/timing";
+import { staggerDelay, useDefaultFrames } from "@/remotion/lib/timing";
 
 export type StaggerOrder = "forward" | "reverse" | "center" | "edges";
 
@@ -67,11 +67,13 @@ function acceptsMotionProps(child: ReactElement): boolean {
  */
 export const StaggerChildren: React.FC<StaggerChildrenProps> = ({
   children,
-  staggerInFrames = 8,
+  staggerInFrames: staggerInFramesProp,
   baseDelayInFrames = 0,
   order = "forward",
   exitStaggerInFrames = 0,
 }) => {
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 8);
+  const enterFrames = useDefaultFrames(undefined, DEFAULT_ENTER_FRAMES);
   const { durationInFrames: windowFrames } = useVideoConfig();
   const items = Children.toArray(children);
   const bounded = Number.isFinite(windowFrames);
@@ -91,7 +93,7 @@ export const StaggerChildren: React.FC<StaggerChildrenProps> = ({
         const lag = (items.length - 1 - rank) * exitStaggerInFrames;
         const element =
           lag > 0 && slot !== undefined && acceptsMotionProps(child)
-            ? cloneElement(child, staggeredExit(child, slot, lag))
+            ? cloneElement(child, staggeredExit(child, slot, lag, enterFrames))
             : child;
 
         return (
@@ -114,13 +116,14 @@ function staggeredExit(
   child: ReactElement,
   slot: number,
   lag: number,
+  enterFrames: number,
 ): EnterExitOptions {
   const props = child.props as EnterExitOptions;
   if (props.exitAtInFrames !== undefined) return {};
 
   const exitFrames =
     props.exitInFrames ??
-    defaultExitFrames(props.durationInFrames ?? DEFAULT_ENTER_FRAMES);
+    defaultExitFrames(props.durationInFrames ?? enterFrames);
 
   return { exitAtInFrames: Math.max(0, slot - exitFrames - lag) };
 }

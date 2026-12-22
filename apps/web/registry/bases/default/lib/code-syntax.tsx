@@ -49,15 +49,15 @@ export const MONO_ADVANCE = 0.6;
 
 export const CODE_THEMES: Record<"dark" | "light", CodeTheme> = {
   dark: {
-    page: "#07070B",
-    window: "#0B0C11",
+    page: "#0B0B0A",
+    window: "#141412",
     header: "rgba(255,255,255,0.035)",
     border: "rgba(255,255,255,0.09)",
     highlight: "rgba(255,255,255,0.14)",
     gutter: "rgba(255,255,255,0.02)",
-    fg: "#D8DCE4",
-    dim: "#7A828F",
-    faint: "#4A5160",
+    fg: "#F2F0EA",
+    dim: "#A8A399",
+    faint: "#77736A",
     band: "rgba(255,255,255,0.05)",
     shadow: "rgba(0,0,0,0.55)",
     token: {
@@ -74,15 +74,15 @@ export const CODE_THEMES: Record<"dark" | "light", CodeTheme> = {
     },
   },
   light: {
-    page: "#F4F4F2",
+    page: "#F2F0EA",
     window: "#FFFFFF",
     header: "rgba(0,0,0,0.025)",
     border: "rgba(0,0,0,0.10)",
     highlight: "rgba(255,255,255,0.9)",
     gutter: "rgba(0,0,0,0.018)",
-    fg: "#22252B",
-    dim: "#6B7280",
-    faint: "#A0A6B0",
+    fg: "#0B0B0A",
+    dim: "#5E5B55",
+    faint: "#858077",
     band: "rgba(15,18,25,0.045)",
     shadow: "rgba(15,18,25,0.18)",
     token: {
@@ -310,4 +310,55 @@ export const CodeLine: React.FC<CodeLineProps> = ({
 /** Total character count of a tokenized line. */
 export function lineLength(tokens: CodeToken[]): number {
   return tokens.reduce((total, token) => total + token.text.length, 0);
+}
+
+/**
+ * Mono type as large as a box allows, soft-wrapping long lines rather than
+ * shrinking every line to fit the longest. Returns the size and the columns
+ * a row holds; wrap each line with `wrapTokens(tokens, cols)`.
+ */
+export function fitMono({
+  lengths,
+  width,
+  height,
+  maxSize,
+  minSize,
+  lineHeight = 1.45,
+}: {
+  lengths: number[];
+  width: number;
+  height: number;
+  maxSize: number;
+  minSize: number;
+  lineHeight?: number;
+}): { size: number; cols: number } {
+  const rowsAt = (size: number) => {
+    const cols = Math.max(8, Math.floor(width / (size * MONO_ADVANCE)));
+    return { cols, rows: lengths.reduce((sum, n) => sum + Math.max(1, Math.ceil(n / cols)), 0) };
+  };
+  for (let size = maxSize; size > minSize; size *= 0.96) {
+    const { cols, rows } = rowsAt(size);
+    if (rows * size * lineHeight <= height) return { size, cols };
+  }
+  return { size: minSize, cols: rowsAt(minSize).cols };
+}
+
+/** A tokenized line cut into rows of at most `cols` characters, colours kept. */
+export function wrapTokens(tokens: CodeToken[], cols: number): CodeToken[][] {
+  const rows: CodeToken[][] = [[]];
+  let used = 0;
+  for (const token of tokens) {
+    let rest = token.text;
+    while (rest.length > 0) {
+      if (used >= cols) {
+        rows.push([]);
+        used = 0;
+      }
+      const take = rest.slice(0, cols - used);
+      rows[rows.length - 1] = [...rows[rows.length - 1], { ...token, text: take }];
+      used += take.length;
+      rest = rest.slice(take.length);
+    }
+  }
+  return rows;
 }

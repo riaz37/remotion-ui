@@ -2,7 +2,6 @@
 
 import { transitionLiquidWarp } from "../../registry/bases/default/primitives/transition-liquid-warp";
 import {
-  TRANSITION_FRAMES,
   TransitionSeriesPreview,
 } from "./transition-previews";
 
@@ -14,8 +13,8 @@ import {
  */
 export const TransitionLiquidWarpPreview: React.FC = () => (
   <TransitionSeriesPreview
-    transition={transitionLiquidWarp({
-      durationInFrames: TRANSITION_FRAMES,
+    transition={(durationInFrames) => transitionLiquidWarp({
+      durationInFrames,
     })}
     label={{
       name: "Liquid warp",

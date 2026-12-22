@@ -3,6 +3,7 @@ import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
   AI_TYPING_CPS,
   AI_TYPING_START,
+  at30,
   Caret,
   fadeUpAt,
   introBounceIn,
@@ -181,7 +182,7 @@ export const V0Composer: React.FC<V0ComposerProps> = ({
   const tw = useTypewriter(prompt, {
     cps: AI_TYPING_CPS,
     speed,
-    startFrame: AI_TYPING_START,
+    startFrame: at30(AI_TYPING_START, fps),
   });
   const morph = morphProgressAt(frame, { fps, speed });
   // The prompt has to land somewhere. Typing alone runs to the end of the
@@ -191,14 +192,14 @@ export const V0Composer: React.FC<V0ComposerProps> = ({
     promptLength: prompt.length,
     fps,
     cps: AI_TYPING_CPS,
-    startFrame: AI_TYPING_START,
+    startFrame: at30(AI_TYPING_START, fps),
   });
   // Once it is sent the composer is empty again and the prompt is in the thread.
   const showText = tw.count > 0 && !send.sent;
 
   const intro = introBounceIn(fs, fps);
-  const headingFade = fadeUpAt(fs, [4, 20]);
-  const boxFade = fadeUpAt(fs, [10, 26]);
+  const headingFade = fadeUpAt(fs, [at30(4, fps), at30(20, fps)]);
+  const boxFade = fadeUpAt(fs, [at30(10, fps), at30(26, fps)]);
 
   const boxWidth = 900;
   const boxLeft = (refW - boxWidth) / 2;

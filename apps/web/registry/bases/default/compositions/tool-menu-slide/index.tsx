@@ -94,8 +94,9 @@ const Icon: React.FC<{ name: MenuIcon; size: number; color: string }> = ({
 
 /** Menu of an actual tool: a sidebar whose selection drives a content panel. */
 export const ToolMenuSlide: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { width, height, fps } = useVideoConfig();
+  // Timings are authored at 30 fps; `frame` counts 30ths of a second at any rate.
+  const frame = (useCurrentFrame() * 30) / fps;
   const safe = getSafeAreaPadding({ width, height });
 
   const activeIndex = ACTIVE_AT.reduce(

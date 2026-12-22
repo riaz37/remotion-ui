@@ -9,21 +9,23 @@ import { EndCard } from "@/remotion/scenes/end-card";
 import { MetricTicker, type MetricTickerItem } from "@/remotion/scenes/metric-ticker";
 import { TimelineSteps, type TimelineStep } from "@/remotion/scenes/timeline-steps";
 import type { ChartDatum } from "@/remotion/lib/chart-utils";
+import { useFramesAt30 } from "@/remotion/lib/timing";
 
+/** One flat colour owns each scene; the accents are the ones that read on it. */
 const COLORS = {
-  bg: "#080810",
-  hookBg: "#0c0c14",
-  hookAccent: "#e8b86d",
-  chartBg: "#080810",
-  chartBar: "#2dd4bf",
-  tickerBg: "#0a1014",
-  tickerAccent: "#2dd4bf",
-  timelineBg: "#0c0c14",
-  timelineAccent: "#f59e0b",
-  insightBg: "#080810",
-  insightAccent: "#2dd4bf",
-  endBg: "#080810",
-  endAccent: "#e8b86d",
+  bg: "#0B0B0A",
+  hookBg: "#E04A16",
+  hookAccent: "#EFB24A",
+  chartBg: "#F2F0EA",
+  chartBar: "#E04A16",
+  tickerBg: "#0B0B0A",
+  tickerAccent: "#35D3B5",
+  timelineBg: "#EFB24A",
+  timelineAccent: "#0B0B0A",
+  insightBg: "#35D3B5",
+  insightAccent: "#0B0B0A",
+  endBg: "#E04A16",
+  endAccent: "#EFB24A",
 } as const;
 
 /**
@@ -41,7 +43,6 @@ const SCENE_DURATIONS = {
   end: 62,
 } as const;
 
-const FADE = transitionFade({ durationInFrames: DURATION.fast });
 
 // Sample data so the composition renders as soon as `add` registers it.
 const DEFAULT_BAR_DATA: ChartDatum[] = [
@@ -107,71 +108,74 @@ export const DataStory: React.FC<DataStoryProps> = ({
   insightEyebrow = "Takeaway",
   ctaTitle = "Turn your data into motion",
   ctaLabel,
-}) => (
-  <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
-    <TransitionSeries>
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.hook}>
-        <AutoFitTitle
-          title={title}
-          subtitle={subtitle}
-          // The hook leaves before the cut instead of during it: exit runs
-          // frames 58–70 at 30fps, and the crossfade to the chart only starts
-          // at frame 72 (84 − 12). Without this the hook headline and the
-          // chart's own title are both legible for the whole 12-frame overlap.
-          holdSeconds={58 / 30}
-          maxFontSize={88}
-          accentColor={COLORS.hookAccent}
-          backgroundColor={COLORS.hookBg}
-        />
-      </TransitionSeries.Sequence>
-      <TransitionSeries.Transition {...FADE} />
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.chart}>
-        <AnimatedBarChart
-          title={chartTitle}
-          data={barData}
-          backgroundColor={COLORS.chartBg}
-          barColor={COLORS.chartBar}
-        />
-      </TransitionSeries.Sequence>
-      <TransitionSeries.Transition {...FADE} />
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.metrics}>
-        <MetricTicker
-          title={metricsTitle}
-          metrics={metrics}
-          backgroundColor={COLORS.tickerBg}
-          accentColor={COLORS.tickerAccent}
-        />
-      </TransitionSeries.Sequence>
-      <TransitionSeries.Transition {...FADE} />
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.timeline}>
-        <TimelineSteps
-          // Three steps walked inside an 88-frame window.
-          speed={1.5}
-          title={timelineTitle}
-          steps={steps}
-          backgroundColor={COLORS.timelineBg}
-          accentColor={COLORS.timelineAccent}
-        />
-      </TransitionSeries.Sequence>
-      <TransitionSeries.Transition {...FADE} />
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.insight}>
-        <CaptionBumper
-          text={insight}
-          eyebrow={insightEyebrow}
-          backgroundColor={COLORS.insightBg}
-          accentColor={COLORS.insightAccent}
-        />
-      </TransitionSeries.Sequence>
-      <TransitionSeries.Transition {...FADE} />
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.end}>
-        <EndCard
-          speed={1.4}
-          title={ctaTitle}
-          cta={ctaLabel}
-          backgroundColor={COLORS.endBg}
-          accentColor={COLORS.endAccent}
-        />
-      </TransitionSeries.Sequence>
-    </TransitionSeries>
-  </AbsoluteFill>
-);
+}) => {
+  const at = useFramesAt30();
+  const FADE = transitionFade({ durationInFrames: at(DURATION.fast) });
+  return (
+    <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+      <TransitionSeries>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.hook)}>
+          <AutoFitTitle
+            title={title}
+            subtitle={subtitle}
+            // The hook leaves before the cut instead of during it: exit runs
+            // frames 58–70 at 30fps, and the crossfade to the chart only starts
+            // at frame 72 (84 − 12). Without this the hook headline and the
+            // chart's own title are both legible for the whole 12-frame overlap.
+            holdSeconds={58 / 30}
+            accentColor={COLORS.hookAccent}
+            backgroundColor={COLORS.hookBg}
+          />
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition {...FADE} />
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.chart)}>
+          <AnimatedBarChart
+            title={chartTitle}
+            data={barData}
+            backgroundColor={COLORS.chartBg}
+            barColor={COLORS.chartBar}
+          />
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition {...FADE} />
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.metrics)}>
+          <MetricTicker
+            title={metricsTitle}
+            metrics={metrics}
+            backgroundColor={COLORS.tickerBg}
+            accentColor={COLORS.tickerAccent}
+          />
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition {...FADE} />
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.timeline)}>
+          <TimelineSteps
+            // Three steps walked inside an 88-frame window.
+            speed={1.5}
+            title={timelineTitle}
+            steps={steps}
+            backgroundColor={COLORS.timelineBg}
+            accentColor={COLORS.timelineAccent}
+          />
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition {...FADE} />
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.insight)}>
+          <CaptionBumper
+            text={insight}
+            eyebrow={insightEyebrow}
+            backgroundColor={COLORS.insightBg}
+            accentColor={COLORS.insightAccent}
+          />
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition {...FADE} />
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.end)}>
+          <EndCard
+            speed={1.4}
+            title={ctaTitle}
+            cta={ctaLabel}
+            backgroundColor={COLORS.endBg}
+            accentColor={COLORS.endAccent}
+          />
+        </TransitionSeries.Sequence>
+      </TransitionSeries>
+    </AbsoluteFill>
+  );
+};

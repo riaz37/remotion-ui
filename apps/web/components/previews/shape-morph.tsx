@@ -1,8 +1,10 @@
 "use client";
 
-import { interpolate, useCurrentFrame } from "remotion";
+import { interpolate } from "remotion";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 import { ShapeMorph } from "../../registry/bases/default/primitives/shape-morph";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useFrame30 } from "./clock-30";
 import { PreviewFrame } from "./preview-frame";
 import { PREVIEW_TRACKING, usePreviewStage } from "./preview-stage";
 
@@ -27,7 +29,7 @@ const EXIT_FOR = 22;
  */
 const ShapeCaption: React.FC = () => {
   const tokens = usePreviewStage();
-  const frame = useCurrentFrame();
+  const frame = useFrame30();
 
   const progress = interpolate(frame, [0, CHAIN_FRAMES], [0, 1], {
     easing: EASING.editorial,
@@ -70,17 +72,20 @@ const ShapeCaption: React.FC = () => {
   );
 };
 
-export const ShapeMorphPreview: React.FC = () => (
-  <PreviewFrame lane="vectors" padding={20}>
-    <div style={{ display: "grid", justifyItems: "center", gap: 14 }}>
-      <ShapeMorph
-        shapes={[...SHAPES]}
-        size={420}
-        durationInFrames={CHAIN_FRAMES}
-        exitAtInFrames={EXIT_AT}
-        exitInFrames={EXIT_FOR}
-      />
-      <ShapeCaption />
-    </div>
-  </PreviewFrame>
-);
+export const ShapeMorphPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="vectors" padding={20}>
+      <div style={{ display: "grid", justifyItems: "center", gap: 14 }}>
+        <ShapeMorph
+          shapes={[...SHAPES]}
+          size={420}
+          durationInFrames={f30(CHAIN_FRAMES)}
+          exitAtInFrames={f30(EXIT_AT)}
+          exitInFrames={f30(EXIT_FOR)}
+        />
+        <ShapeCaption />
+      </div>
+    </PreviewFrame>
+  );
+};

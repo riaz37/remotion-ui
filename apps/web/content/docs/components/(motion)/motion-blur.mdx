@@ -1,0 +1,32 @@
+---
+title: Motion Blur
+description: Real motion blur for full-frame shots in Remotion, only on the frames that move fast. Install with npx remotion-ui@latest add motion-blur.
+---
+
+import { MotionBlurPreview } from '@/components/previews/motion-blur';
+
+<ComponentPage name="motion-blur" preview={MotionBlurPreview}>
+
+Each frame becomes the average of several moments inside the shutter, so fast
+things smear along their own path and still things stay sharp.
+
+```tsx
+import { MotionBlur } from "@/remotion/primitives/motion-blur";
+
+<MotionBlur windows={[[40, 62]]} background="#0b0b0a">
+  <MyShot />
+</MotionBlur>
+```
+
+## Blur only the fast frames
+
+Every sample draws the children again. Pass the frames around a cut or a whip
+as `windows`, and the rest of the shot renders at normal cost.
+
+## What it needs
+
+- The children must call `useCurrentFrame()` themselves.
+- The shot must be opaque. Set `background` to its colour.
+- Keep `<Audio>` and `<Video>` outside, or every sample mounts a copy.
+
+</ComponentPage>

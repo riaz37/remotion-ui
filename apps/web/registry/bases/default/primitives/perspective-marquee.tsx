@@ -5,7 +5,7 @@ import { scaleFont } from "@/remotion/lib/layout";
 
 export type PerspectiveMarqueeProps = {
   text: string;
-  /** Scroll speed in px per frame along the floor plane. */
+  /** Scroll speed in px per frame along the floor plane. Default: 10 at 30 fps, the same pace at any rate. */
   speed?: number;
   fontSize?: number;
   color?: string;
@@ -66,7 +66,7 @@ function getItemWidth(
 
 export const PerspectiveMarquee: React.FC<PerspectiveMarqueeProps> = ({
   text,
-  speed = 10,
+  speed: speedProp,
   fontSize: fontSizeProp,
   color = "#f4f4f5",
   fontWeight = 600,
@@ -80,7 +80,9 @@ export const PerspectiveMarquee: React.FC<PerspectiveMarqueeProps> = ({
   measuredTextWidth,
 }) => {
   const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { width, height, fps } = useVideoConfig();
+  // The default is 10 px a frame at 30 fps, so it scrolls at the same pace at 60.
+  const speed = speedProp ?? (10 * 30) / fps;
   const fontSize = fontSizeProp ?? scaleFont(56, width);
   const farFontSize = Math.round(fontSize * 0.58);
   const farGap = Math.round(gap * 1.1);

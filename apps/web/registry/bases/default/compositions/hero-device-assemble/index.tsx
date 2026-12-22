@@ -12,6 +12,7 @@ import { scaleFont } from "@/remotion/lib/layout";
 import { DURATION, EASING, STAGGER } from "@/remotion/lib/motion-tokens";
 import { DeviceMockupZoom } from "@/remotion/scenes/device-mockup-zoom";
 import { TitleCard } from "@/remotion/scenes/title-card";
+import { useFramesAt30 } from "@/remotion/lib/timing";
 
 /**
  * Duration math: 60 + 88 + 56 − 2 × 12 (fade) = 180.
@@ -23,15 +24,14 @@ const SCENE_DURATIONS = {
   lineup: 56,
 } as const;
 
-const FADE = transitionFade({ durationInFrames: DURATION.fast });
 
 const COLORS = {
-  bg: "#080810",
+  bg: "#E04A16",
   screen: "#f6f1e8",
   ink: "#111827",
   muted: "#6b7280",
   line: "rgba(17,24,39,0.12)",
-  accent: "#e8b86d",
+  accent: "#EFB24A",
   teal: "#2dd4bf",
   rose: "#f472b6",
 } as const;
@@ -51,7 +51,7 @@ const PHONE_DELAY = 26;
  * it still reads at a 308px tile instead of turning into a grey rectangle.
  */
 const RegistryScreen: React.FC<{ width: number }> = ({ width }) => {
-  const frame = useCurrentFrame();
+  const frame = (useCurrentFrame() * 30) / useVideoConfig().fps;
   const tiles = [
     ["Hooks", COLORS.accent],
     ["Charts", COLORS.teal],
@@ -176,7 +176,7 @@ const RegistryScreen: React.FC<{ width: number }> = ({ width }) => {
 
 /** The phone's screen — a vertical reel queue, deliberately not the laptop's. */
 const ReelScreen: React.FC<{ width: number }> = ({ width }) => {
-  const frame = useCurrentFrame();
+  const frame = (useCurrentFrame() * 30) / useVideoConfig().fps;
   const rows = ["Hook", "Proof", "CTA"] as const;
 
   return (
@@ -241,12 +241,12 @@ const ReelScreen: React.FC<{ width: number }> = ({ width }) => {
  * so the "every screen / device layers" promise in the title is actually kept.
  */
 const DeviceAssembleBeat: React.FC = () => {
-  const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
 
   const phone = spring({
     frame: frame - PHONE_DELAY,
-    fps,
+    fps: 30,
     config: { damping: 15, stiffness: 130, mass: 0.8 },
     durationInFrames: 34,
   });
@@ -268,9 +268,9 @@ const DeviceAssembleBeat: React.FC = () => {
             width: width * 0.125,
             aspectRatio: "0.4615",
             borderRadius: scaleFont(30, width),
-            background: "linear-gradient(145deg, #242a3a, #171b26)",
+            background: "#0B0B0A",
             padding: scaleFont(6, width),
-            boxShadow: `0 ${scaleFont(26, width)}px ${scaleFont(56, width)}px rgba(0,0,0,0.5), 0 0 ${scaleFont(60, width) * phone}px ${COLORS.accent}33, inset 0 0 0 1px rgba(255,255,255,0.1)`,
+            boxShadow: "none",
             opacity: phone,
             scale: `${0.86 + phone * 0.14}`,
             translate: `${(1 - phone) * scaleFont(90, width)}px ${(1 - phone) * scaleFont(40, height)}px`,
@@ -305,7 +305,7 @@ const ResponsiveScreen: React.FC = () => (
     style={{
       width: "100%",
       height: "100%",
-      background: "#12151f",
+      background: "#0B0B0A",
       padding: "9%",
       display: "flex",
       flexDirection: "column",
@@ -379,8 +379,9 @@ const ScreenLineup: React.FC<{ productName: string; tagline: string }> = ({
   productName,
   tagline,
 }) => {
-  const frame = useCurrentFrame();
-  const { width } = useVideoConfig();
+  const { width, fps } = useVideoConfig();
+  // Timings are authored at 30 fps; `frame` counts 30ths of a second at any rate.
+  const frame = (useCurrentFrame() * 30) / fps;
 
   const copyIn = interpolate(frame, [26, 48], [0, 1], {
     easing: EASING.enter,
@@ -390,7 +391,7 @@ const ScreenLineup: React.FC<{ productName: string; tagline: string }> = ({
   return (
     <AbsoluteFill
       style={{
-        background: `radial-gradient(circle at 50% 38%, ${COLORS.accent}22 0, transparent 46%), linear-gradient(135deg, #080810 0%, #10131d 54%, #07070d 100%)`,
+        background: COLORS.bg,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -454,18 +455,20 @@ export const HeroDeviceAssemble: React.FC<HeroDeviceAssembleProps> = ({
   productName = "RemotionUI",
   tagline = "One composition, every aspect ratio",
 }) => {
+  const at = useFramesAt30();
+  const FADE = transitionFade({ durationInFrames: at(DURATION.fast) });
   return (
     <AbsoluteFill style={{ background: COLORS.bg }}>
       <TransitionSeries>
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.title}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.title)}>
           <TitleCard title={title} subtitle={subtitle} />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition {...FADE} />
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.device}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.device)}>
           <DeviceAssembleBeat />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition {...FADE} />
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.lineup}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.lineup)}>
           <ScreenLineup productName={productName} tagline={tagline} />
         </TransitionSeries.Sequence>
       </TransitionSeries>

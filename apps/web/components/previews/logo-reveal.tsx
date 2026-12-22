@@ -5,11 +5,8 @@ import { DEMO_LOGO_PATH } from "@/lib/demo-assets";
 import { ScenePreviewPlate } from "./scene-preview-plate";
 
 /**
- * The tagline is the last beat and it lands well inside the 120-frame window,
- * so the tail was a settled lockup. `holdSeconds` is the corrected recipe:
- * `0.9 * window / fps - 0.79 * exitFor`, 3.6 - 0.33, which puts the eased
- * midpoint of the retreat on the audit's 90% sample rather than ending before
- * it.
+ * The tagline lands at 2s. The mark takes the name back from 3.27s, so the 90%
+ * sample (3.6s) catches it on the way out.
  */
 export const LogoRevealPreview: React.FC = () => (
   <ScenePreviewPlate direct>

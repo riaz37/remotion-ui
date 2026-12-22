@@ -1,8 +1,8 @@
-import { slide } from "@remotion/transitions/slide";
 import {
   resolveTransitionTiming,
   type TransitionVariant,
 } from "@/remotion/lib/transition-timing";
+import { spatialPush } from "@/remotion/primitives/spatial-push";
 
 export type SlideDirection =
   | "from-left"
@@ -18,13 +18,18 @@ export type TransitionSlideConfig = {
 
 /** Slide transition config for use with TransitionSeries.Transition */
 export function transitionSlide({
-  durationInFrames = 22,
+  durationInFrames,
   direction = "from-left",
   variant = "editorial",
 }: TransitionSlideConfig = {}) {
   return {
-    presentation: slide({ direction }),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    // The built-in `slide()` leaves a flickering hairline between the scenes.
+    presentation: spatialPush({ direction }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 22,
+      variant,
+    }),
   };
 }
 

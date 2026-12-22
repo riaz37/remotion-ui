@@ -2,6 +2,7 @@
 
 import { ComparisonBars } from "../../registry/bases/default/primitives/comparison-bars";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const ROWS = [
   { label: "Time to first cut", before: 240, after: 96 },
@@ -15,19 +16,22 @@ const ROWS = [
  * 18-frame stagger run from frame 4 to 98: one pair is mid-growth at the first
  * sample and the third at the second, and the exit at 96 carries the third.
  */
-export const ComparisonBarsPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <ComparisonBars
-      rows={ROWS}
-      seriesLabels={["Before", "After"]}
-      width={780}
-      rowHeight={64}
-      gap={20}
-      labelWidth={210}
-      delayInFrames={4}
-      durationInFrames={34}
-      staggerInFrames={18}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const ComparisonBarsPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <ComparisonBars
+        rows={ROWS}
+        seriesLabels={["Before", "After"]}
+        width={780}
+        rowHeight={64}
+        gap={20}
+        labelWidth={210}
+        delayInFrames={f30(4)}
+        durationInFrames={f30(34)}
+        staggerInFrames={f30(18)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

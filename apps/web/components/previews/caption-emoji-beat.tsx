@@ -2,6 +2,7 @@
 
 import { CaptionEmojiBeat } from "../../registry/bases/default/primitives/caption-emoji-beat";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const BEATS = [
   { emoji: "🔥", atInFrames: 10, x: 22, y: 26, rotate: -8 },
@@ -17,14 +18,17 @@ const BEATS = [
  * 96, each holding 26 frames before it releases, so every sample catches a
  * different set mid-wobble.
  */
-export const CaptionEmojiBeatPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={0}>
-    <CaptionEmojiBeat
-      beats={BEATS}
-      text="Punctuate the beat, not the sentence"
-      fontSize={54}
-      size={88}
-      textAtInFrames={4}
-    />
-  </PreviewFrame>
-);
+export const CaptionEmojiBeatPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={0}>
+      <CaptionEmojiBeat
+        beats={BEATS.map((beat) => ({ ...beat, atInFrames: f30(beat.atInFrames) }))}
+        text="Punctuate the beat, not the sentence"
+        fontSize={54}
+        size={88}
+        textAtInFrames={f30(4)}
+      />
+    </PreviewFrame>
+  );
+};

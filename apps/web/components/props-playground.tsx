@@ -3,6 +3,7 @@
 import type { ComponentType } from "react";
 import { useMemo, useState } from "react";
 import type { PropDefinition } from "@/lib/component-reference";
+import { previewFrames, previewMeta } from "@/lib/preview-config";
 import {
   ProgramMonitorWorkspace,
   type InspectorField,
@@ -90,12 +91,15 @@ ${propLines || "  {...yourProps}"}
     placeholder: prop.description,
   }));
 
+  // `durationInFrames` is authored at 30 fps; play it at the docs preview rate.
+  const { fps } = previewMeta(name);
+
   return (
     <ProgramMonitorWorkspace
       label={name}
       component={component}
-      durationInFrames={durationInFrames}
-      fps={30}
+      durationInFrames={previewFrames(durationInFrames, fps)}
+      fps={fps}
       width={previewWidth}
       height={previewHeight}
       inputProps={inputProps}

@@ -1,6 +1,6 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
-import { EASING_ENTER, staggerDelay } from "@/remotion/lib/timing";
+import { EASING_ENTER, staggerDelay, useDefaultFrames } from "@/remotion/lib/timing";
 
 const MASK_LINE_HEIGHT = 1.12;
 
@@ -45,8 +45,8 @@ function isWordMode(text: string | undefined, lines?: string[]): boolean {
 export const MaskedSlideReveal: React.FC<MaskedSlideRevealProps> = ({
   text,
   lines,
-  staggerInFrames = 6,
-  durationInFrames = 16,
+  staggerInFrames: staggerInFramesProp,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   fontSize: fontSizeProp,
   color = "#f4f4f5",
@@ -55,6 +55,8 @@ export const MaskedSlideReveal: React.FC<MaskedSlideRevealProps> = ({
   textAlign = "center",
   lineGap = 0.18,
 }) => {
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 6);
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 16);
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const fontSize = fontSizeProp ?? scaleFont(72, width);

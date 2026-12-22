@@ -2,6 +2,7 @@
 
 import { HeatmapGrid } from "../../registry/bases/default/primitives/heatmap-grid";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const DAYS = ["Mon", "", "Wed", "", "Fri", "", "Sun"];
 const WEEKS = 20;
@@ -22,18 +23,21 @@ const CELLS = Array.from({ length: 7 }, (_, day) =>
  * sample and past the middle at the second; the drain at 96 keeps the third
  * moving.
  */
-export const HeatmapGridPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={56}>
-    <HeatmapGrid
-      cells={CELLS}
-      rowLabels={DAYS}
-      cellSize={30}
-      gap={7}
-      delayInFrames={4}
-      durationInFrames={14}
-      columnStaggerInFrames={3.4}
-      rowStaggerInFrames={1.6}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const HeatmapGridPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={56}>
+      <HeatmapGrid
+        cells={CELLS}
+        rowLabels={DAYS}
+        cellSize={30}
+        gap={7}
+        delayInFrames={f30(4)}
+        durationInFrames={f30(14)}
+        columnStaggerInFrames={f30(3.4)}
+        rowStaggerInFrames={f30(1.6)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

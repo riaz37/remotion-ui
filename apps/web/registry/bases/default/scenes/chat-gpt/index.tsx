@@ -8,6 +8,7 @@ import {
 import {
   AI_TYPING_CPS,
   AI_TYPING_START,
+  at30,
   Caret,
   fadeUpAt,
   introBounceIn,
@@ -265,14 +266,14 @@ export const ChatGpt: React.FC<ChatGptProps> = ({
   const tw = useTypewriter(prompt, {
     cps: AI_TYPING_CPS,
     speed,
-    startFrame: AI_TYPING_START,
+    startFrame: at30(AI_TYPING_START, fps),
   });
   const morph = morphProgressAt(frame, { fps, speed });
   const send = sendBeatAt(fs, {
     promptLength: prompt.length,
     fps,
     cps: AI_TYPING_CPS,
-    startFrame: AI_TYPING_START,
+    startFrame: at30(AI_TYPING_START, fps),
   });
   // Once it is sent the composer is empty again and the prompt lives in the thread.
   const showText = tw.count > 0 && !send.sent;
@@ -282,12 +283,12 @@ export const ChatGpt: React.FC<ChatGptProps> = ({
     extrapolateRight: "clamp" as const,
   };
   const intro = introBounceIn(fs, fps);
-  const headingFade = fadeUpAt(fs, [4, 20]);
-  const pillFade = fadeUpAt(fs, [10, 26]);
-  const chipsFade = fadeUpAt(fs, [16, 32]);
+  const headingFade = fadeUpAt(fs, [at30(4, fps), at30(20, fps)]);
+  const pillFade = fadeUpAt(fs, [at30(10, fps), at30(26, fps)]);
+  const chipsFade = fadeUpAt(fs, [at30(16, fps), at30(32, fps)]);
   const clearOut = interpolate(
     fs,
-    [send.frame - 4, send.frame + 8],
+    [send.frame - at30(4, fps), send.frame + at30(8, fps)],
     [0, 1],
     clampBoth,
   );

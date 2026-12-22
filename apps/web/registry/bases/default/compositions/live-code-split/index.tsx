@@ -58,8 +58,8 @@ export const LiveCodeSplit: React.FC<LiveCodeSplitProps> = ({
   code = SAMPLE,
   previewTitle = "Live preview",
   previewAt = PREVIEW_AT,
-  backgroundColor = "#080810",
-  accentColor = "#e8b86d",
+  backgroundColor = "#F2F0EA",
+  accentColor = "#E04A16",
 }) => {
   const { width, height } = useVideoConfig();
   const unit = width / 960;
@@ -73,15 +73,9 @@ export const LiveCodeSplit: React.FC<LiveCodeSplitProps> = ({
   const codeW = Math.round((innerW - linkW) * 0.565);
   const previewW = innerW - linkW - codeW;
 
-  /**
-   * `CodeReveal` centres a 940px window on a 1280x720 stage, so its window is
-   * only ~73% of the frame width and the rest is glow plate. Fitting the whole
-   * frame into half a composition would leave a postage stamp — instead the
-   * pane is scaled so the *window* fills it, and the plate is cropped.
-   */
-  const codeWindowW = 940 * Math.min(width / 1280, height / 720);
-  const codeScale = (codeW - 22 * unit) / codeWindowW;
-  const codeH = Math.round(212 * unit);
+  // `CodeReveal` sets its listing full-bleed, so the pane holds the whole frame.
+  const codeScale = codeW / width;
+  const codeH = Math.round(height * codeScale);
 
   const previewScale = previewW / width;
   const previewH = Math.round(height * previewScale);
@@ -91,7 +85,6 @@ export const LiveCodeSplit: React.FC<LiveCodeSplitProps> = ({
     <AbsoluteFill
       style={{
         background: backgroundColor,
-        backgroundImage: `radial-gradient(ellipse 80% 60% at 50% 40%, ${accentColor}12, transparent 70%)`,
         display: "flex",
         flexDirection: "row",
         alignItems: "center",
@@ -105,7 +98,8 @@ export const LiveCodeSplit: React.FC<LiveCodeSplitProps> = ({
           <CodeReveal
             code={code}
             title="Composition.tsx"
-            accentColor={accentColor}
+            theme="dark"
+            accentColor="#EFB24A"
           />
         </Stage>
       </Pane>
@@ -125,8 +119,8 @@ export const LiveCodeSplit: React.FC<LiveCodeSplitProps> = ({
             <Loop durationInFrames={PREVIEW_LOOP} layout="none">
               <TitleCard
                 title={previewTitle}
-                backgroundColor="#0b0b14"
-                accentColor={accentColor}
+                backgroundColor={accentColor}
+                accentColor="#EFB24A"
               />
             </Loop>
           </Sequence>
@@ -234,9 +228,9 @@ const Pane: React.FC<{
       height,
       position: "relative",
       overflow: "hidden",
-      borderRadius: 18 * unit,
+      borderRadius: 0,
       border: `1px solid ${accentColor}26`,
-      background: "#0b0b14",
+      background: "#0B0B0A",
     }}
   >
     {children}
@@ -272,10 +266,10 @@ const PreviewPane: React.FC<{
     <div
       style={{
         width,
-        borderRadius: 18 * unit,
+        borderRadius: 0,
         overflow: "hidden",
         border: `1px solid ${accentColor}${ringAlpha}`,
-        background: "#0b0b14",
+        background: "#0B0B0A",
         fontFamily: "system-ui, sans-serif",
       }}
     >
@@ -329,7 +323,7 @@ const PreviewPane: React.FC<{
           height,
           position: "relative",
           overflow: "hidden",
-          background: "#0b0b14",
+          background: "#0B0B0A",
         }}
       >
         <div style={{ opacity: wake }}>{children}</div>

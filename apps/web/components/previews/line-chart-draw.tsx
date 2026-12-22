@@ -6,12 +6,14 @@ import { DEMO_LINE_POINTS, DEMO_PALETTE } from "@/lib/demo-assets";
 import { scaleFont } from "@/remotion/lib/layout";
 import { PreviewFrame } from "./preview-frame";
 import { ambientGlowBackground } from "./preview-stage";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * The primitive draws at an explicit size, so the wrapper hands it the real
  * slot width rather than a fixed number that only fits one composition size.
  */
 export const LineChartDrawPreview: React.FC = () => {
+  const f30 = useFramesAt30();
   const { width, height } = useVideoConfig();
   const contentWidth = width - 128;
 
@@ -68,7 +70,7 @@ export const LineChartDrawPreview: React.FC = () => {
               // `preview-config`. The expo-out curve spends its visible motion
               // in the first ~40% of the stated duration, so 110 frames is what
               // keeps the line drawing until roughly 75% of the loop.
-              durationInFrames={110}
+              durationInFrames={f30(110)}
               width={contentWidth}
               height={Math.round(height * 0.46)}
               color={DEMO_PALETTE.phosphor}

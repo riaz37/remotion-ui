@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useCurrentFrame } from "remotion";
 import { MotionWrapper } from "@/remotion/lib/motion-wrapper";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type SquashStretchMode = "bounce" | "pulse" | "impact";
 
@@ -74,7 +75,7 @@ function bounceAt(t: number, travel: number, squash: number, stretch: number, co
 export const SquashStretch: React.FC<SquashStretchProps> = ({
   children,
   mode = "bounce",
-  periodInFrames = 36,
+  periodInFrames: periodInFramesProp,
   travel = 90,
   squash = 0.28,
   stretch = 0.16,
@@ -85,6 +86,7 @@ export const SquashStretch: React.FC<SquashStretchProps> = ({
   style,
   className,
 }) => {
+  const periodInFrames = useDefaultFrames(periodInFramesProp, 36);
   const frame = useCurrentFrame();
 
   const period = Math.max(2, Math.round(periodInFrames));

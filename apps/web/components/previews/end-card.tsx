@@ -5,9 +5,8 @@ import { DEMO_COPY } from "@/lib/demo-assets";
 import { ScenePreviewPlate } from "./scene-preview-plate";
 
 /**
- * `holdSeconds` leaves across the 90% sample (frame 135 of 150 = 4.5s):
- * 0.9 x 150/30 - 0.79 x 0.42 = 4.17. Without it every beat was over by frame
- * 90 and the back 40% of the loop was one still card.
+ * The button grows back from 4.17s, so the 90% sample (4.5s) is mid-exit and the
+ * loop closes on the colour it opens with.
  */
 export const EndCardPreview: React.FC = () => (
   <ScenePreviewPlate direct>
