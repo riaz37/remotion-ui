@@ -142,17 +142,18 @@ const PodcastIntro: React.FC<{
 
 /**
  * The studio frame: show header, a centre slot, and the waveform along the
- * foot. The caption beat reuses it with the caption in the centre slot —
- * captions on a bare plate left ~85% of a 1080×1920 frame empty, which is the
- * D2 failure the audit caught at the 50% sample.
+ * foot. The caption beat reuses it with the caption laid over the whole frame
+ * — captions on a bare plate left ~85% of a 1080×1920 frame empty. The caption
+ * scene places words in frame coordinates, so it is an overlay rather than a
+ * child of the centre slot (inside the slot it landed on the waveform).
  */
 const PodcastStudio: React.FC<{
   audioSrc: string;
   showName: string;
   episodeTitle: string;
-  /** Fills the centre slot instead of the audio pulse. */
-  center?: React.ReactNode;
-}> = ({ audioSrc, showName, episodeTitle, center }) => {
+  /** Full-frame layer shown instead of the audio pulse. */
+  overlay?: React.ReactNode;
+}> = ({ audioSrc, showName, episodeTitle, overlay }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const at = useFramesAt30();
@@ -209,10 +210,10 @@ const PodcastStudio: React.FC<{
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          scale: center ? undefined : `${breathe}`,
+          scale: overlay ? undefined : `${breathe}`,
         }}
       >
-        {center ?? (
+        {overlay ? null : (
           <AudioPulse
             src={audioSrc}
             size={pulseSize}
@@ -247,6 +248,7 @@ const PodcastStudio: React.FC<{
           mirror
         />
       </div>
+      {overlay}
     </AbsoluteFill>
   );
 };
@@ -274,7 +276,7 @@ export const PodcastClip: React.FC<PodcastClipProps> = ({
             audioSrc={audioSrc}
             showName={showName}
             episodeTitle={title}
-            center={
+            overlay={
               <CaptionScene
                 captions={captions}
                 placement="center"

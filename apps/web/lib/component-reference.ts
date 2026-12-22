@@ -2658,12 +2658,12 @@ import { transitionFade } from "@/remotion/primitives/transition-fade";
 
 <AiGenerationCanvas
   prompt="Generate a revenue dashboard for this launch"
-  accentColor="#e8b86d"
+  accentColor="#E04A16"
   cardCount={4}
 />`,
     props: [
       { name: "prompt", type: "string", description: "Prompt typed into the input during phase one." },
-      { name: "accentColor", type: "string", description: "Accent for border, shimmer, and chart highlights." },
+      { name: "accentColor", type: "string", default: "POSTER.red", description: "Eyebrow colour above the dashboard. Prompt slab, cards and status dots use the poster palette." },
       { name: "cardCount", type: "number", description: "Dashboard cards revealed in the grid. Clamped between 1 and 6." },
       { name: "metrics", type: "AiGenerationMetric[]", description: "Labels, values, and optional deltas for the revealed dashboard cards." },
       { name: "eyebrow", type: "string", description: "Small label above the generated dashboard headline." },

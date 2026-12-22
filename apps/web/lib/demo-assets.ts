@@ -436,3 +436,11 @@ export const DEMO_LINE_POINTS = [
   { x: 4, y: 44100, label: "May" },
   { x: 5, y: 52800, label: "Jun" },
 ];
+
+/**
+ * Committed demo footage for previews that need a real `.mp4` (video mattes,
+ * video-in-type): 5 s of hard poster bands with a disc crossing, 960×540 at
+ * 30 fps, looping. Lives in `public/demo/` because `public/showcases/*.mp4` is
+ * gitignored and never deployed. Pass it through `staticFile()`.
+ */
+export const DEMO_FOOTAGE_PATH = "demo/footage.mp4";
