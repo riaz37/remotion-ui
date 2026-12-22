@@ -317,7 +317,8 @@ export function resolveExportConfig(
   // Render it at the docs framing and upscale, so the file matches the page.
   const rendersPreview = source !== registrySource;
   const base = rendersPreview
-    ? { ...EXPORT_DEFAULTS, ...previewMeta(slug) }
+    ? // Docs players run at 60 fps; exports keep the export default rate.
+      { ...EXPORT_DEFAULTS, ...previewMeta(slug, EXPORT_DEFAULTS.fps) }
     : EXPORT_DEFAULTS;
   const scaleFlags = rendersPreview ? ["--scale=2"] : [];
 

@@ -2333,7 +2333,8 @@
       ],
       "registryDependencies": [
         "layout",
-        "motion-tokens"
+        "motion-tokens",
+        "poster"
       ],
       "composition": {
         "id": "AiGenerationCanvas",

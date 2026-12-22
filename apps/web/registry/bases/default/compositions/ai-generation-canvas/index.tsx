@@ -9,6 +9,7 @@ import {
 } from "remotion";
 import { getSafeAreaPadding, scaleFont } from "@/remotion/lib/layout";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { inkOn, POSTER, POSTER_FONT, POSTER_TRACKING } from "@/remotion/lib/poster";
 
 const { fontFamily } = loadFont("normal", {
   weights: ["500", "600", "700"],
@@ -17,7 +18,10 @@ const { fontFamily } = loadFont("normal", {
 
 /** Frames over which the whole canvas fades out at the end of the demo. */
 const EXIT_DURATION = 22;
-const DEMO_BG = "#080810";
+/** Metric cards land as flat poster slabs, cycling through the palette. */
+const CARD_FIELDS = [POSTER.red, POSTER.teal, POSTER.gold, POSTER.ink];
+const faint = (color: string, alpha: number) =>
+  `${color}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`;
 
 export type AiGenerationMetric = {
   label: string;
@@ -64,10 +68,10 @@ const SparkIcon: React.FC<{ size: number; color: string }> = ({ size, color }) =
 );
 
 const MiniBarChart: React.FC<{
-  accentColor: string;
+  color: string;
   scale: number;
   progress: number;
-}> = ({ accentColor, scale, progress }) => {
+}> = ({ color, scale, progress }) => {
   const bars = [0.42, 0.72, 0.56, 0.88, 0.5, 0.95, 0.66];
 
   return (
@@ -87,9 +91,9 @@ const MiniBarChart: React.FC<{
             flex: 1,
             height: `${height * progress * 100}%`,
             minHeight: 4 * scale,
-            background: `linear-gradient(180deg, ${accentColor}, ${accentColor}88)`,
-            borderRadius: 999,
-            opacity: 0.34 + height * 0.62,
+            background: color,
+            borderRadius: 2 * scale,
+            opacity: 0.3 + height * 0.7,
           }}
         />
       ))}
@@ -97,7 +101,8 @@ const MiniBarChart: React.FC<{
   );
 };
 
-const MiniRows: React.FC<{ scale: number; progress: number }> = ({
+const MiniRows: React.FC<{ color: string; scale: number; progress: number }> = ({
+  color,
   scale,
   progress,
 }) => (
@@ -115,8 +120,8 @@ const MiniRows: React.FC<{ scale: number; progress: number }> = ({
         style={{
           height: 10 * scale,
           width: `${width * progress * 100}%`,
-          background: "rgba(255,255,255,0.14)",
-          borderRadius: 999,
+          background: faint(color, 0.22),
+          borderRadius: 2 * scale,
         }}
       />
     ))}
@@ -124,17 +129,15 @@ const MiniRows: React.FC<{ scale: number; progress: number }> = ({
 );
 
 const SkeletonCard: React.FC<{
-  accentColor: string;
   radius: number;
   scale: number;
   shimmer: number;
-}> = ({ accentColor, radius, scale, shimmer }) => (
+}> = ({ radius, scale, shimmer }) => (
   <div
     style={{
       position: "absolute",
       inset: 0,
-      background: "rgba(16,16,24,0.88)",
-      border: "1px solid rgba(255,255,255,0.08)",
+      background: faint(POSTER.ink, 0.06),
       borderRadius: radius,
       backfaceVisibility: "hidden",
       overflow: "hidden",
@@ -144,7 +147,7 @@ const SkeletonCard: React.FC<{
       style={{
         position: "absolute",
         inset: 0,
-        background: `linear-gradient(110deg, transparent 0%, transparent ${shimmer}%, ${accentColor}24 ${shimmer + 16}%, transparent ${shimmer + 32}%)`,
+        background: `linear-gradient(110deg, transparent 0%, transparent ${shimmer}%, ${faint(POSTER.ink, 0.07)} ${shimmer + 16}%, transparent ${shimmer + 32}%)`,
       }}
     />
     <div style={{ padding: 24 * scale }}>
@@ -152,7 +155,7 @@ const SkeletonCard: React.FC<{
         style={{
           width: "42%",
           height: 12 * scale,
-          background: "rgba(255,255,255,0.09)",
+          background: faint(POSTER.ink, 0.1),
           borderRadius: 999,
         }}
       />
@@ -160,8 +163,8 @@ const SkeletonCard: React.FC<{
         style={{
           width: "72%",
           height: 34 * scale,
-          background: "rgba(255,255,255,0.1)",
-          borderRadius: 10 * scale,
+          background: faint(POSTER.ink, 0.1),
+          borderRadius: 4 * scale,
           marginTop: 18 * scale,
         }}
       />
@@ -169,8 +172,8 @@ const SkeletonCard: React.FC<{
         style={{
           width: "100%",
           height: 82 * scale,
-          background: "rgba(255,255,255,0.055)",
-          borderRadius: 12 * scale,
+          background: faint(POSTER.ink, 0.06),
+          borderRadius: 4 * scale,
           marginTop: 20 * scale,
         }}
       />
@@ -179,43 +182,29 @@ const SkeletonCard: React.FC<{
 );
 
 const MetricCard: React.FC<{
-  accentColor: string;
   metric: AiGenerationMetric;
   index: number;
   progress: number;
   radius: number;
   scale: number;
   width: number;
-}> = ({ accentColor, metric, index, progress, radius, scale, width }) => {
+}> = ({ metric, index, progress, radius, scale, width }) => {
   const variant = index % 3;
+  const field = CARD_FIELDS[index % CARD_FIELDS.length];
+  const type = inkOn(field);
 
   return (
     <div
       style={{
         position: "absolute",
         inset: 0,
-        background:
-          "linear-gradient(180deg, rgba(24,24,34,0.96), rgba(12,12,18,0.96))",
-        border: `1px solid ${accentColor}38`,
+        background: field,
         borderRadius: radius,
         backfaceVisibility: "hidden",
         transform: "rotateY(180deg)",
         overflow: "hidden",
-        boxShadow: `0 0 0 1px ${accentColor}14, 0 ${24 * scale}px ${70 * scale}px rgba(0,0,0,0.34)`,
       }}
     >
-      <div
-        style={{
-          position: "absolute",
-          width: 160 * scale,
-          height: 160 * scale,
-          right: -72 * scale,
-          top: -72 * scale,
-          borderRadius: 999,
-          background: `${accentColor}18`,
-          filter: `blur(${24 * scale}px)`,
-        }}
-      />
       <div
         style={{
           position: "relative",
@@ -232,7 +221,7 @@ const MetricCard: React.FC<{
           <div
             style={{
               fontSize: scaleFont(20, width),
-              color: "rgba(255,255,255,0.58)",
+              color: faint(type, 0.72),
               fontWeight: 600,
               fontFamily,
             }}
@@ -245,9 +234,10 @@ const MetricCard: React.FC<{
               fontSize: `min(${scaleFont(58, width)}px, ${(100 / Math.max(1, metric.value.length * 0.62)).toFixed(2)}cqw)`,
               whiteSpace: "nowrap",
               lineHeight: 1,
-              fontWeight: 700,
-              color: "white",
-              fontFamily,
+              fontWeight: 800,
+              letterSpacing: `${POSTER_TRACKING}em`,
+              color: type,
+              fontFamily: POSTER_FONT,
             }}
           >
             {metric.value}
@@ -257,7 +247,7 @@ const MetricCard: React.FC<{
               style={{
                 marginTop: 10 * scale,
                 fontSize: scaleFont(19, width),
-                color: accentColor,
+                color: type,
                 fontWeight: 700,
               }}
             >
@@ -266,17 +256,13 @@ const MetricCard: React.FC<{
           ) : null}
         </div>
         {variant === 0 ? (
-          <MiniBarChart accentColor={accentColor} scale={scale} progress={progress} />
+          <MiniBarChart color={type} scale={scale} progress={progress} />
         ) : variant === 1 ? (
-          <MiniRows scale={scale} progress={progress} />
+          <MiniRows color={type} scale={scale} progress={progress} />
         ) : (
           <div>
-            <MiniBarChart
-              accentColor={accentColor}
-              scale={scale}
-              progress={progress}
-            />
-            <MiniRows scale={scale} progress={progress} />
+            <MiniBarChart color={type} scale={scale} progress={progress} />
+            <MiniRows color={type} scale={scale} progress={progress} />
           </div>
         )}
       </div>
@@ -286,7 +272,7 @@ const MetricCard: React.FC<{
 
 export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
   prompt = "Generate a revenue dashboard for this launch",
-  accentColor = "#e8b86d",
+  accentColor = POSTER.red,
   cardCount = 4,
   metrics = DEFAULT_METRICS,
   eyebrow = "AI generation canvas",
@@ -342,16 +328,9 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
     extrapolateRight: "clamp",
     easing: EASING.enter,
   });
-  /** Settle the ambient glow and shimmer clocks before the exit fade begins,
-   *  so nothing is mid-cycle when the canvas dissolves. */
-  const settledRawFrame = Math.min(rawFrame, exitStart);
+  /** Settle the shimmer clock before the exit fade begins, so nothing is
+   *  mid-cycle when the canvas dissolves. */
   const settledFrame = Math.min(frame, exitStart);
-  const backgroundPulse = interpolate(
-    settledRawFrame % 120,
-    [0, 60, 120],
-    [0.74, 1, 0.74],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
-  );
   const shimmer = ((settledFrame * 1.35) % 180) - 38;
 
   const promptSize = fittedPromptSize(prompt, width, isPortrait);
@@ -386,56 +365,20 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
   const columns = isPortrait
     ? Math.min(2, normalizedCardCount)
     : Math.min(normalizedCardCount, 4);
-  const radius = scaleFont(isPortrait ? 26 : 20, width);
+  const radius = scaleFont(isPortrait ? 10 : 8, width);
   const cardMinHeight = scaleFont(isPortrait ? 250 : 270, width);
   const cardGap = scaleFont(isPortrait ? 22 : 24, width);
 
   return (
     <AbsoluteFill
       style={{
-        background: DEMO_BG,
+        background: POSTER.paper,
+        color: POSTER.ink,
         overflow: "hidden",
         fontFamily,
         opacity: 1 - exitProgress,
       }}
     >
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          backgroundImage:
-            "linear-gradient(rgba(255,255,255,0.032) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.032) 1px, transparent 1px)",
-          backgroundSize: `${scaleFont(isPortrait ? 46 : 44, width)}px ${scaleFont(isPortrait ? 46 : 44, width)}px`,
-          maskImage:
-            "radial-gradient(ellipse at center, black 36%, transparent 78%)",
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          width: scaleFont(isPortrait ? 680 : 820, width),
-          height: scaleFont(isPortrait ? 680 : 820, width),
-          right: -scaleFont(isPortrait ? 250 : 180, width),
-          top: -scaleFont(isPortrait ? 150 : 220, width),
-          borderRadius: 999,
-          background: `${accentColor}24`,
-          filter: `blur(${scaleFont(90, width)}px)`,
-          opacity: backgroundPulse,
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          width: scaleFont(isPortrait ? 520 : 620, width),
-          height: scaleFont(isPortrait ? 520 : 620, width),
-          left: -scaleFont(isPortrait ? 210 : 140, width),
-          bottom: -scaleFont(isPortrait ? 160 : 190, width),
-          borderRadius: 999,
-          background: "rgba(45,212,191,0.16)",
-          filter: `blur(${scaleFont(100, width)}px)`,
-        }}
-      />
-
       <div
         style={{
           position: "relative",
@@ -463,17 +406,11 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
               width: inputWidth,
               height: inputHeight,
               transform: `translateY(${inputTranslateY}px)`,
-              background: "rgba(18,18,25,0.84)",
-              border: `1px solid ${accentColor}66`,
+              background: POSTER.ink,
               borderRadius: inputRadius,
-              backdropFilter: "blur(18px)",
               display: "flex",
               alignItems: morph > 0.5 ? "center" : "flex-start",
               padding: `0 ${scaleFont(isPortrait ? 24 : 22, width)}px`,
-              boxShadow:
-                morph < 0.5
-                  ? `0 0 0 ${scaleFont(8, width)}px ${accentColor}12, 0 ${scaleFont(34, width)}px ${scaleFont(100, width)}px rgba(0,0,0,0.52)`
-                  : `0 ${scaleFont(10, width)}px ${scaleFont(32, width)}px rgba(0,0,0,0.36)`,
             }}
           >
             <div
@@ -488,12 +425,12 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
                 flexShrink: 0,
               }}
             >
-              <SparkIcon size={scaleFont(isPortrait ? 31 : 24, width)} color={accentColor} />
+              <SparkIcon size={scaleFont(isPortrait ? 31 : 24, width)} color={POSTER.gold} />
             </div>
             <div
               style={{
                 minWidth: 0,
-                color: "white",
+                color: POSTER.paper,
                 fontSize: inputFontSize,
                 lineHeight: 1.15,
                 fontWeight: 600,
@@ -509,7 +446,7 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
                     display: "inline-block",
                     width: Math.max(2, scaleFont(3, width)),
                     height: inputFontSize,
-                    background: accentColor,
+                    background: POSTER.gold,
                     marginLeft: scaleFont(4, width),
                     verticalAlign: "middle",
                   }}
@@ -534,14 +471,13 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
                   width: scaleFont(10, width),
                   height: scaleFont(10, width),
                   borderRadius: 999,
-                  background: accentColor,
-                  boxShadow: `0 0 ${scaleFont(18, width)}px ${accentColor}`,
+                  background: POSTER.gold,
                 }}
               />
               <div
                 style={{
                   fontSize: scaleFont(isPortrait ? 20 : 16, width),
-                  color: "rgba(255,255,255,0.66)",
+                  color: faint(POSTER.paper, 0.72),
                   fontWeight: 700,
                 }}
               >
@@ -584,10 +520,12 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
               <div
                 style={{
                   marginTop: scaleFont(8, width),
-                  color: "white",
-                  fontSize: scaleFont(isPortrait ? 48 : 42, width),
-                  lineHeight: 1.04,
-                  fontWeight: 700,
+                  color: POSTER.ink,
+                  fontFamily: POSTER_FONT,
+                  fontSize: scaleFont(isPortrait ? 56 : 48, width),
+                  lineHeight: 1.02,
+                  fontWeight: 800,
+                  letterSpacing: `${POSTER_TRACKING}em`,
                   maxWidth: isPortrait ? safeWidth : safeWidth * 0.62,
                 }}
               >
@@ -599,7 +537,7 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
                 display: "flex",
                 alignItems: "center",
                 gap: scaleFont(12, width),
-                color: "rgba(255,255,255,0.68)",
+                color: faint(POSTER.ink, 0.7),
                 fontSize: scaleFont(isPortrait ? 22 : 18, width),
                 fontWeight: 600,
               }}
@@ -609,8 +547,7 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
                   width: scaleFont(9, width),
                   height: scaleFont(9, width),
                   borderRadius: 999,
-                  background: "#2dd4bf",
-                  boxShadow: `0 0 ${scaleFont(16, width)}px #2dd4bf`,
+                  background: POSTER.teal,
                 }}
               />
               Analysis ready
@@ -662,13 +599,11 @@ export const AiGenerationCanvas: React.FC<AiGenerationCanvasProps> = ({
                     }}
                   >
                     <SkeletonCard
-                      accentColor={accentColor}
                       radius={radius}
                       scale={scale}
                       shimmer={shimmer}
                     />
                     <MetricCard
-                      accentColor={accentColor}
                       metric={metric}
                       index={index}
                       progress={cardProgress}

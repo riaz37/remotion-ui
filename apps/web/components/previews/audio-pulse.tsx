@@ -3,10 +3,8 @@
 import { Audio } from "@remotion/media";
 import { AbsoluteFill, Sequence, useVideoConfig } from "remotion";
 import { AudioPulse } from "../../registry/bases/default/primitives/audio-pulse";
-import { DEMO_PALETTE } from "@/lib/demo-assets";
 import { useDemoAudioSrc } from "@/lib/demo-assets-audio";
 import { PreviewFrame } from "./preview-frame";
-import { ambientGlowBackground } from "./preview-stage";
 
 export const AudioPulsePreview: React.FC = () => {
   const { fps } = useVideoConfig();
@@ -31,7 +29,7 @@ export const AudioPulsePreview: React.FC = () => {
         </Sequence>
         <AbsoluteFill
           style={{
-            background: ambientGlowBackground("strong"),
+            background: "#E04A16",
           }}
         />
         <AbsoluteFill
@@ -46,7 +44,7 @@ export const AudioPulsePreview: React.FC = () => {
           <AudioPulse
             src={audioSrc}
             size={252}
-            color={DEMO_PALETTE.phosphor}
+            color="#0B0B0A"
             ringCount={4}
           />
         </AbsoluteFill>

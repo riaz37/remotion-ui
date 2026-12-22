@@ -1,29 +1,30 @@
 "use client";
 
-import { interpolate, staticFile, useCurrentFrame } from "remotion";
+import { interpolate, staticFile } from "remotion";
 import type { Vec2 } from "../../registry/bases/default/lib/ae-motion";
 import { EffectorField, type Effector } from "../../registry/bases/default/primitives/effector-field";
 import { MatteVideo, TrackMatte } from "../../registry/bases/default/primitives/track-matte";
-import { DEMO_PALETTE } from "@/lib/demo-assets";
+import { DEMO_FOOTAGE_PATH, DEMO_PALETTE } from "@/lib/demo-assets";
+import { useFrame30 } from "./clock-30";
 import { PREVIEW_UI_FONT, PreviewFrame } from "./preview-frame";
 
 /**
  * Two track mattes, running in opposite directions.
  *
- * Behind: footage *as* the matte. A luma matte made of flight footage reveals
- * a slowly turning gradient, so the map's own roads, coastlines and labels
- * glow in colour and everything dark stays black.
+ * Behind: footage *as* the matte. A luma matte made of the demo footage
+ * reveals a slowly turning gradient, so its bright bands carry the colour and
+ * its ink bands and crossing disc stay black.
  *
  * In front: type as the matte for another scene. An alpha matte of the
  * headline reveals the lane's glowing MoGraph floor, so the letters are
  * windows onto a moving 3D field.
  */
 const SIZE = { width: 960, height: 540 };
-const FOOTAGE = staticFile("showcases/map-flight.mp4");
+const FOOTAGE = staticFile(DEMO_FOOTAGE_PATH);
 const LOOP = 150;
 
 const Gradient: React.FC = () => {
-  const frame = useCurrentFrame();
+  const frame = useFrame30();
   const angle = interpolate(frame, [0, LOOP], [20, 200], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",

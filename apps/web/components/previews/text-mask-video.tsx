@@ -2,6 +2,7 @@
 
 import { staticFile } from "remotion";
 import { TextMaskVideo } from "../../registry/bases/default/primitives/text-mask-video";
+import { DEMO_FOOTAGE_PATH } from "@/lib/demo-assets";
 import { PreviewFrame } from "./preview-frame";
 import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
@@ -23,15 +24,12 @@ export const TextMaskVideoPreview: React.FC = () => {
     <PreviewFrame lane="atoms" padding={72}>
       <TextMaskVideo
         text={"IN\nMOTION"}
-        src={staticFile("showcases/map-flight.mp4")}
+        src={staticFile(DEMO_FOOTAGE_PATH)}
         media="video"
         fontSize={172}
         fontWeight={900}
         letterSpacing={-4}
         reveal="left"
-        // The showcase clip is a night basemap. Behind a letterform it reads as
-        // grey type unless it is lifted well past where it sits full-frame.
-        mediaFilter="brightness(2.6) saturate(1.7) contrast(1.05)"
         delayInFrames={f30(2)}
         durationInFrames={f30(44)}
         exitAtInFrames={f30(96)}
