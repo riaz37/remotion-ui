@@ -1,5 +1,6 @@
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type DynamicGridProps = {
   backgroundColor?: string;
@@ -25,8 +26,9 @@ export const DynamicGrid: React.FC<DynamicGridProps> = ({
   spacing = 64,
   lineWidth = 1,
   speed = 0.4,
-  sweepDurationInFrames = 150,
+  sweepDurationInFrames: sweepDurationInFramesProp,
 }) => {
+  const sweepDurationInFrames = useDefaultFrames(sweepDurationInFramesProp, 150);
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
 

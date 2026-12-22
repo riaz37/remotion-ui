@@ -8,16 +8,18 @@ import { AutoFitTitle } from "@/remotion/scenes/auto-fit-title";
 import { CaptionScene } from "@/remotion/scenes/caption-scene";
 import { EndCard } from "@/remotion/scenes/end-card";
 import { SAMPLE_AUDIO_SRC, SAMPLE_CAPTIONS } from "@/remotion/lib/sample-media";
+import { useFramesAt30 } from "@/remotion/lib/timing";
 
+/** One flat colour owns each scene; the accents are the ones that read on it. */
 const COLORS = {
-  bg: "#050508",
-  hookBg: "#1a1510",
-  hookAccent: "#e8b86d",
-  bodyBg: "#0c1222",
-  bodyAccent: "#f59e0b",
-  captionActive: "#f59e0b",
-  endBg: "#111827",
-  endAccent: "#2dd4bf",
+  bg: "#0B0B0A",
+  hookBg: "#E04A16",
+  hookAccent: "#EFB24A",
+  bodyBg: "#F2F0EA",
+  bodyAccent: "#E04A16",
+  captionActive: "#EFB24A",
+  endBg: "#0B0B0A",
+  endAccent: "#35D3B5",
 } as const;
 
 const SCENE_DURATIONS = {
@@ -26,7 +28,6 @@ const SCENE_DURATIONS = {
   end: 60,
 } as const;
 
-const FADE = transitionFade({ durationInFrames: DURATION.fast });
 
 export type SocialClipProps = {
   hookTitle?: string;
@@ -51,21 +52,22 @@ export const SocialClip: React.FC<SocialClipProps> = ({
   ctaLabel,
   ctaUrl,
 }) => {
+  const at = useFramesAt30();
+  const FADE = transitionFade({ durationInFrames: at(DURATION.fast) });
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
       <TransitionSeries>
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.hook}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.hook)}>
           <AutoFitTitle
             title={hookTitle}
             subtitle={hookSubtitle}
             logoSrc={logoSrc}
-            maxFontSize={72}
             accentColor={COLORS.hookAccent}
             backgroundColor={COLORS.hookBg}
           />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition {...FADE} />
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.body}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.body)}>
           <AbsoluteFill>
             <AudiogramScene
               src={audioSrc}
@@ -78,13 +80,12 @@ export const SocialClip: React.FC<SocialClipProps> = ({
               captions={captions}
               placement="lower-third"
               activeColor={COLORS.captionActive}
-              mode="karaoke-scale"
-              durationInFrames={SCENE_DURATIONS.body}
+              durationInFrames={at(SCENE_DURATIONS.body)}
             />
           </AbsoluteFill>
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition {...FADE} />
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.end}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.end)}>
           <EndCard
             speed={1.4}
             title={ctaTitle}

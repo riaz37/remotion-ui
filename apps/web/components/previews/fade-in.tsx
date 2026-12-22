@@ -3,6 +3,7 @@
 import { FadeIn } from "../../registry/bases/default/primitives/fade-in";
 import { DEMO_COPY } from "@/lib/demo-assets";
 import { PreviewFrame, PreviewGhostStack, ProductCard } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const Card: React.FC = () => (
   <ProductCard
@@ -21,18 +22,21 @@ const Card: React.FC = () => (
  * frame 86.5. The ghost holds the frame for the last five frames, so trading a
  * frozen tail here does not buy an empty one.
  */
-export const FadeInPreview: React.FC = () => (
-  <PreviewFrame lane="atoms">
-    <PreviewGhostStack ghost={<Card />}>
-      <FadeIn
-        delayInFrames={6}
-        durationInFrames={22}
-        exit
-        exitInFrames={22}
-        exitAtInFrames={69}
-      >
-        <Card />
-      </FadeIn>
-    </PreviewGhostStack>
-  </PreviewFrame>
-);
+export const FadeInPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms">
+      <PreviewGhostStack ghost={<Card />}>
+        <FadeIn
+          delayInFrames={f30(6)}
+          durationInFrames={f30(22)}
+          exit
+          exitInFrames={f30(22)}
+          exitAtInFrames={f30(69)}
+        >
+          <Card />
+        </FadeIn>
+      </PreviewGhostStack>
+    </PreviewFrame>
+  );
+};

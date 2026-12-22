@@ -8,7 +8,7 @@ import {
   type SpringConfig,
 } from "remotion";
 import { springBouncy, springSmooth, springSnappy } from "./springs";
-import { EASING_ENTER, EASING_EXIT } from "./timing";
+import { EASING_ENTER, EASING_EXIT, useDefaultFrames } from "./timing";
 
 /**
  * One motion contract behind every enter/exit primitive.
@@ -66,6 +66,7 @@ const MIN_EXIT_FRAMES = 6;
 /** Exit travel as a share of the enter distance. */
 const DEFAULT_EXIT_TRAVEL = 0.6;
 
+/** Authored at 30 fps. Resolve it with `useDefaultFrames`. */
 export const DEFAULT_ENTER_FRAMES = 30;
 
 /** Exit length a primitive uses when it is not given one. */
@@ -132,7 +133,7 @@ const clamp = {
  * `motion`/`displace`/`opacity` values this returns.
  */
 export function useEnterExit({
-  durationInFrames = DEFAULT_ENTER_FRAMES,
+  durationInFrames: durationProp,
   delayInFrames = 0,
   spring: springProp,
   exit = false,
@@ -143,6 +144,7 @@ export function useEnterExit({
 }: EnterExitOptions): MotionState {
   const frame = useCurrentFrame();
   const { fps, durationInFrames: windowFrames } = useVideoConfig();
+  const durationInFrames = useDefaultFrames(durationProp, DEFAULT_ENTER_FRAMES);
 
   const duration = Math.max(1, Math.round(durationInFrames));
   const delay = Math.max(0, Math.round(delayInFrames));

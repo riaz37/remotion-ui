@@ -4,6 +4,7 @@ import { SlideUp } from "../../registry/bases/default/primitives/slide-up";
 import { DEMO_COPY } from "@/lib/demo-assets";
 import { PreviewFrame, PreviewGhostStack, ProductCard } from "./preview-frame";
 import { usePreviewStage } from "./preview-stage";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const CARD_WIDTH = 590;
 const CARD_MIN_HEIGHT = 258;
@@ -55,19 +56,22 @@ const LandingBox: React.FC = () => {
  * the same picture. A full-distance exit over frames 66-96 has the card a third
  * of the way back down its mask at the exit sample.
  */
-export const SlideUpPreview: React.FC = () => (
-  <PreviewFrame lane="atoms">
-    <PreviewGhostStack ghost={<LandingBox />} ghostOpacity={0.32}>
-      <SlideUp
-        delayInFrames={6}
-        durationInFrames={30}
-        mask
-        exitAtInFrames={66}
-        exitInFrames={30}
-        exitTravel={1}
-      >
-        <Card />
-      </SlideUp>
-    </PreviewGhostStack>
-  </PreviewFrame>
-);
+export const SlideUpPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms">
+      <PreviewGhostStack ghost={<LandingBox />} ghostOpacity={0.32}>
+        <SlideUp
+          delayInFrames={f30(6)}
+          durationInFrames={f30(30)}
+          mask
+          exitAtInFrames={f30(66)}
+          exitInFrames={f30(30)}
+          exitTravel={1}
+        >
+          <Card />
+        </SlideUp>
+      </PreviewGhostStack>
+    </PreviewFrame>
+  );
+};

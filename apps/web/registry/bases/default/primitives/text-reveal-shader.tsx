@@ -22,7 +22,7 @@ export type TextRevealShaderProps = {
   angle?: number;
   /** Frame the reveal starts on. */
   delay?: number;
-  /** How many frames the sweep takes to cross the frame. */
+  /** How many frames the sweep takes to cross the frame. Default: 2.6 seconds. */
   duration?: number;
   /** How far the two crossed sines bend the edge. 0 gives a straight wipe. */
   wobble?: number;
@@ -356,7 +356,7 @@ export const TextRevealShader: React.FC<TextRevealShaderProps> = ({
   silverColor = "#ded8cf",
   angle = 34,
   delay = 0,
-  duration = 78,
+  duration: durationProp,
   wobble = 0.06,
   bandWidth = 0.022,
   refraction = 0.055,
@@ -369,6 +369,8 @@ export const TextRevealShader: React.FC<TextRevealShaderProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  // 78 frames at 30 fps by default: the same 2.6 s sweep at any rate.
+  const duration = durationProp ?? Math.round((78 * fps) / 30);
 
   const { delayRender, continueRender } = useDelayRender();
   // Claimed during render rather than from an effect: a hold opened after the

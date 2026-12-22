@@ -2,6 +2,7 @@
 
 import { TreemapBlocks } from "../../registry/bases/default/primitives/treemap-blocks";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const BLOCKS = [
   { label: "Atoms", value: 46 },
@@ -19,16 +20,19 @@ const BLOCKS = [
  * first sample and five at the second, and the collapse at 96 runs under the
  * third.
  */
-export const TreemapBlocksPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <TreemapBlocks
-      blocks={BLOCKS}
-      width={760}
-      height={380}
-      delayInFrames={4}
-      durationInFrames={22}
-      staggerInFrames={12}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const TreemapBlocksPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <TreemapBlocks
+        blocks={BLOCKS}
+        width={760}
+        height={380}
+        delayInFrames={f30(4)}
+        durationInFrames={f30(22)}
+        staggerInFrames={f30(12)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

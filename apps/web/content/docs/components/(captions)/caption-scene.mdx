@@ -1,12 +1,20 @@
 ---
 title: Caption Scene
-description: Lower-third captions synced to audio.
+description: Big display captions with a slab of colour that jumps to the word being spoken.
 ---
 
 import { CaptionScenePreview } from '@/components/previews/caption-scene';
 
 <ComponentPage name="caption-scene" preview={CaptionScenePreview}>
 
-Full caption scene with safe-area positioning and page sequencing.
+Each page of the transcript is set in large display type and cuts in as the
+speaker reaches it. A slab of `activeColor` sits behind the word being spoken
+and jumps to the next word with the voice, instead of the words lighting up.
+
+The scene is transparent: lay it over the footage. `outline` (the default) puts
+a hard ink outline on the words; `boxed` sets the page on an ink block for busy
+footage. Pages are grouped by `combineTokensWithinMilliseconds`, and the
+transcript loops to fill `durationInFrames`, which you should pass when the
+scene sits inside a shorter `Sequence`.
 
 </ComponentPage>

@@ -10,6 +10,7 @@ export const AutoFitTitlePreview: React.FC = () => (
       title={DEMO_COPY.productLaunch.title}
       subtitle={DEMO_COPY.productLaunch.subtitle}
       logoSrc={DEMO_LOGO_SRC}
+      holdSeconds={3.6}
     />
   </ScenePreviewPlate>
 );

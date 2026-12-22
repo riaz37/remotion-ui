@@ -1,14 +1,18 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { LineChartDraw } from "@/remotion/primitives/line-chart-draw";
-import { formatCompactNumber, readDelta } from "@/remotion/lib/chart-utils";
-import { getSafeAreaPadding, scaleFont } from "@/remotion/lib/layout";
-import { DURATION, EASING, STAGGER } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import { buildLinePath, countTo, formatCompactNumber, getChartDomain, scaleValue } from "@/remotion/lib/chart-utils";
+import {
+  fitBlock,
+  groundOf,
+  inkOn,
+  leaveProgress,
+  mixColor,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type MetricTickerItem = {
   label: string;
@@ -23,282 +27,350 @@ export type MetricTickerItem = {
   suffix?: string;
   /** Symbol placed before the value, e.g. `"$"`. */
   prefix?: string;
-  /** Signed change, e.g. `"+18%"` — the sign picks the colour and arrow. */
+  /** Signed change, e.g. `"+18%"` — the sign picks the arrow. */
   delta?: string;
-  /** Recent history, drawn as a sparkline under the value. */
+  /**
+   * Recent history, drawn as a skyline under the value. Without it
+   * the skyline runs straight from `from` to `value`.
+   */
   trend?: number[];
-  /** Overrides `accentColor` for this card. */
+  /** Overrides the skyline colour for this metric. */
   color?: string;
 };
 
 export type MetricTickerProps = {
   metrics: MetricTickerItem[];
   title?: string;
-  /** Short label above the title. */
+  /** Short line opposite the title: the period, the source. */
   eyebrow?: string;
   /** Formats the counted value. */
   valueFormatter?: (value: number) => string;
-  /** Cards beyond this count are dropped rather than squeezed. */
+  /** Metrics beyond this count are dropped rather than squeezed. */
   maxCards?: number;
   backgroundColor?: string;
+  /** The skyline. Defaults to the text colour. */
   accentColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /**
-   * Seconds after which the panel leaves. Omit to hold — correct inside a
-   * `TransitionSeries`, where the transition covers the tail, and wrong on
-   * its own, where the scene stands still for the rest of the clip.
+   * Seconds before the skyline rises and floods the frame. Omit to hold, which
+   * is right inside a `TransitionSeries`, where the transition covers the tail.
    */
   holdSeconds?: number;
+  /** Ink or paper background. Without it the panel is red. */
+  theme?: "dark" | "light";
+  /** Animation speed multiplier. */
+  speed?: number;
 };
 
-const COLORS = {
-  bg: "#080810",
-  ink: "#fafafa",
-  label: "rgba(250,250,250,0.58)",
-  eyebrow: "rgba(250,250,250,0.44)",
-  card: "rgba(250,250,250,0.035)",
-  border: "rgba(250,250,250,0.10)",
-  accent: "#e8b86d",
-  up: "#2dd4bf",
-  down: "#f87171",
+/** Beat plan in seconds. */
+const T = {
+  title: 0,
+  /** The skyline sets off here when there is a header, and at once without one. */
+  run: 0.22,
+  /** Each metric sets off this long after the one before it. */
+  stagger: 0.3,
+  runFor: 0.85,
+  exitFor: 0.42,
 } as const;
 
-const DELTA_GLYPH = { up: "↑", down: "↓", flat: "" } as const;
+const ARROW = { "+": "\u2191", "-": "\u2193", "\u2212": "\u2193" } as Record<string, string>;
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
 
-/**
- * KPI cards that count themselves in.
- *
- * Cards divide the full content width instead of hugging the left edge, so the
- * row reads as one instrument panel. The counter, the delta chip and the
- * sparkline are all driven off the card's own spring, staggered just enough
- * that the eye lands on each card in reading order.
- */
-export const MetricTicker: React.FC<MetricTickerProps> = ({
+/** The value on screen at `progress`, stepped in the precision it lands on. */
+function valueAt(metric: MetricTickerItem, progress: number): number {
+  const from = metric.from ?? 0;
+  return progress >= 1 ? metric.value : from + countTo(metric.value - from, progress);
+}
+
+/** Skyline of a metric in a unit box, low point first at 0.28 of the height. */
+function skyline(metric: MetricTickerItem): { x: number; y: number }[] {
+  const history =
+    metric.trend && metric.trend.length > 1 ? metric.trend : [metric.from ?? 0, metric.value];
+  const domain = getChartDomain(history);
+  return history.map((value, i) => ({
+    x: i / (history.length - 1),
+    y: 1 - mix(0.28, 1, scaleValue(value, domain.min, domain.max)),
+  }));
+}
+
+type BodyProps = Required<Pick<MetricTickerProps, "metrics" | "valueFormatter" | "fontFamily" | "speed">> &
+  Pick<MetricTickerProps, "title" | "eyebrow" | "holdSeconds"> & {
+    accent: string;
+    field: string;
+    ground: string;
+  };
+
+const TickerBody: React.FC<BodyProps> = ({
   metrics,
   title,
   eyebrow,
-  valueFormatter = formatCompactNumber,
-  maxCards = 4,
-  backgroundColor = COLORS.bg,
-  accentColor = COLORS.accent,
+  valueFormatter,
+  accent,
+  field,
+  ground,
+  fontFamily,
   holdSeconds,
+  speed,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const safe = getSafeAreaPadding({ width, height });
-  const isPortrait = height > width;
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const short = Math.min(W, H);
+  const ink = inkOn(ground);
+  const label = (text: string) => textEm(text, fontFamily, 600, -0.025);
+  const count = metrics.length;
 
-  const cards = metrics.slice(0, maxCards);
-  const columns = isPortrait ? 1 : Math.max(1, cards.length);
-  const gap = scaleFont(20, width);
-  const cardPadding = scaleFont(28, width);
-  const contentWidth = width - safe.paddingLeft - safe.paddingRight;
-  const cardWidth = (contentWidth - gap * (columns - 1)) / columns;
-  // Sparklines are drawn at an explicit width, so the card geometry has to be
-  // known here rather than left to the layout engine.
-  const sparkWidth = Math.max(1, Math.round(cardWidth - cardPadding * 2));
-  const sparkHeight = scaleFont(isPortrait ? 56 : 64, width);
-
-  const headerProgress = interpolate(frame, [0, DURATION.normal], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: EASING.enter,
+  const pad = W * (portrait ? 0.06 : 0.025);
+  const small = short * 0.048;
+  const heading = fitBlock({
+    text: title ?? "",
+    maxWidth: portrait || !eyebrow ? W - pad * 2 : W * 0.94 - pad * 2 - label(eyebrow) * small,
+    maxHeight: H * (portrait ? 0.14 : 0.16),
+    maxSize: short * (portrait ? 0.14 : 0.15),
+    lineHeight: 0.98,
+    width: (text) => textEm(text, fontFamily),
   });
+  const headTop = H * (portrait ? 0.045 : 0.045);
+  const hasHeader = Boolean(title || eyebrow);
+  const above = portrait && eyebrow ? small * 1.5 : 0;
+  const head = hasHeader
+    ? headTop + above + (title ? heading.lines.length * heading.size * 0.98 : small * 1.2) + H * (portrait ? 0.03 : 0.06)
+    : H * (portrait ? 0.03 : 0.06);
 
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [holdSeconds * fps, (holdSeconds + 0.4) * fps], [0, 1], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-          easing: EASING.exit,
-        });
+  const cell = portrait ? { w: W, h: (H - head) / count } : { w: W / count, h: H - head };
+  const textOf = (metric: MetricTickerItem, value: number) =>
+    `${metric.prefix ?? ""}${valueFormatter(value)}${metric.suffix ?? ""}`;
+  // One size for every number, set by the widest it gets on the way up.
+  const widest = Math.max(
+    ...metrics.flatMap((metric) =>
+      Array.from({ length: 13 }, (_, step) =>
+        textEm(textOf(metric, valueAt(metric, step / 12)).replace(/\d/g, "0"), fontFamily, 800, -0.05),
+      ),
+    ),
+  );
+  const number = Math.min(
+    (cell.w - pad * 2) / widest,
+    cell.h * (portrait ? 0.36 : 0.4),
+    short * 0.36,
+  );
+  const inner = cell.w - pad * 2;
+  const deltaText = (metric: MetricTickerItem) => {
+    const delta = metric.delta?.trim() ?? "";
+    return ARROW[delta.charAt(0)] ? `${ARROW[delta.charAt(0)]}${delta.slice(1)}` : delta;
+  };
+  const caption = Math.min(
+    short * 0.052,
+    ...metrics.map((metric) =>
+      inner / Math.max(1, Math.max(label(metric.label), 0) + (metric.delta ? label(deltaText(metric)) + 0.7 : 0)),
+    ),
+  );
+  // Too long to share a line: the change drops under the label instead.
+  const stacked = caption < short * 0.042;
+  const line = stacked
+    ? Math.min(short * 0.052, ...metrics.map((metric) => inner / Math.max(1, label(metric.label))))
+    : caption;
+  const textHeight = number * 0.95 + line * 1.3 * (stacked && metrics.some((m) => m.delta) ? 2 : 1);
+  // The peaks stop short of the numbers, so ink never runs into ink.
+  const land = Math.max(cell.h * 0.2, cell.h - textHeight - H * (portrait ? 0.02 : 0.05));
+
+  const shown = (at: number) => enterProgress(t, at, 0.5, EASING_SETTLE);
 
   return (
-    <div
-      style={{
-        width,
-        height,
-        background: backgroundColor,
-        backgroundImage: `radial-gradient(ellipse 70% 50% at 50% 0%, ${accentColor}12, transparent 70%)`,
-        color: COLORS.ink,
-        fontFamily,
-        paddingLeft: safe.paddingLeft,
-        paddingRight: safe.paddingRight,
-        paddingTop: safe.paddingTop,
-        paddingBottom: safe.paddingBottom,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        gap: scaleFont(44, width),
-      }}
-    >
-      {title || eyebrow ? (
-        <header
-          style={{
-            display: "grid",
-            gap: scaleFont(10, width),
-            opacity: headerProgress * (1 - exit),
-            translate: `0 ${
-              (1 - headerProgress) * scaleFont(16, width) +
-              exit * scaleFont(-26, width)
-            }px`,
-          }}
-        >
-          {eyebrow ? (
-            <span
-              style={{
-                color: COLORS.eyebrow,
-                fontSize: scaleFont(24, width),
-                fontWeight: 600,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-              }}
-            >
-              {eyebrow}
-            </span>
-          ) : null}
-          {title ? (
-            <h2
-              style={{
-                margin: 0,
-                fontSize: scaleFont(isPortrait ? 72 : 58, width),
-                fontWeight: 700,
-                lineHeight: 1.02,
-                letterSpacing: "-0.025em",
-              }}
-            >
-              {title}
-            </h2>
-          ) : null}
-        </header>
-      ) : null}
-
-      <div
+    <AbsoluteFill style={{ background: field, color: ink, fontFamily, overflow: "hidden" }}>
+      <AbsoluteFill
         style={{
-          display: "grid",
-          gridTemplateColumns: `repeat(${columns}, 1fr)`,
-          gap,
-          opacity: 1 - exit,
-          translate: `0 ${exit * scaleFont(-26, width)}px`,
+          scale: drift(frame - (1.6 * fps) / speed, fps / speed, 0.005),
+          transformOrigin: "center bottom",
         }}
       >
-        {cards.map((metric, index) => {
-          const delay = STAGGER.normal + index * STAGGER.normal;
-          const enter = spring({
-            frame: frame - delay,
-            fps,
-            config: { damping: 20, stiffness: 120, mass: 0.9 },
-            durationInFrames: DURATION.slow,
-          });
-          const delta = readDelta(metric.delta);
-          const deltaColor =
-            delta.direction === "down"
-              ? COLORS.down
-              : delta.direction === "up"
-                ? COLORS.up
-                : COLORS.label;
-          const cardColor = metric.color ?? accentColor;
-          const detailOpacity = interpolate(enter, [0.55, 1], [0, 1], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          });
-
-          return (
-            <div
-              key={metric.label}
-              style={{
-                display: "grid",
-                gap: scaleFont(14, width),
-                alignContent: "start",
-                padding: cardPadding,
-                borderRadius: scaleFont(18, width),
-                background: COLORS.card,
-                border: `1px solid ${COLORS.border}`,
-                opacity: Math.min(1, enter * 1.6),
-                translate: `0 ${(1 - enter) * scaleFont(22, width)}px`,
-              }}
-            >
-              <div
-                style={{
-                  color: COLORS.label,
-                  fontSize: scaleFont(24, width),
-                  fontWeight: 600,
-                  lineHeight: 1,
-                }}
-              >
-                {metric.label}
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "baseline",
-                  gap: scaleFont(12, width),
-                  flexWrap: "wrap",
-                }}
-              >
-                <span
+        {hasHeader ? (
+          <div
+            style={{
+              position: "absolute",
+              left: pad,
+              right: pad,
+              top: headTop,
+              display: "flex",
+              flexDirection: portrait ? "column-reverse" : "row",
+              justifyContent: "space-between",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <div>
+              {heading.lines.map((row, i) => (
+                <div
+                  key={row}
                   style={{
-                    color: cardColor,
-                    fontSize: scaleFont(isPortrait ? 76 : 64, width),
-                    fontWeight: 700,
-                    lineHeight: 1,
-                    letterSpacing: "-0.03em",
-                    fontVariantNumeric: "tabular-nums",
+                    fontSize: heading.size,
+                    fontWeight: 800,
+                    lineHeight: 0.98,
+                    letterSpacing: `${POSTER_TRACKING}em`,
+                    clipPath: `inset(-10% ${(1 - shown(T.title + i * 0.08)) * 100}% -20% -2%)`,
                   }}
                 >
-                  {metric.prefix ?? ""}
-                  {valueFormatter(
-                    (metric.from ?? 0) +
-                      (metric.value - (metric.from ?? 0)) * enter,
-                  )}
-                  {metric.suffix ?? ""}
-                </span>
-                {delta.text ? (
-                  <span
+                  {row}
+                </div>
+              ))}
+            </div>
+            {eyebrow ? (
+              <div
+                style={{
+                  height: portrait ? above : undefined,
+                  fontSize: small,
+                  fontWeight: 600,
+                  lineHeight: 1.2,
+                  letterSpacing: "-0.025em",
+                  opacity: shown(T.title + 0.2),
+                }}
+              >
+                {eyebrow}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {metrics.map((metric, i) => {
+          const start = (hasHeader ? T.run : 0) + i * T.stagger;
+          const run = enterProgress(t, start, T.runFor, EASING_SETTLE);
+          const up = enterProgress(t, start, 0.4, EASING_SETTLE);
+          const tone = metric.color ?? mixColor(accent, ground, 0.1 * (i % 2));
+          const points = skyline(metric).map((point) => ({ x: point.x * cell.w, y: point.y * land }));
+          return (
+            <div
+              key={`${metric.label}-${i}`}
+              style={{
+                position: "absolute",
+                left: portrait ? 0 : i * cell.w,
+                top: head + (portrait ? i * cell.h : 0),
+                width: cell.w,
+                height: cell.h,
+              }}
+            >
+              <svg
+                width={cell.w + 1}
+                height={land + 1}
+                viewBox={`0 0 ${cell.w} ${land}`}
+                preserveAspectRatio="none"
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  bottom: -1,
+                  // Grows out of the ground while the front edge runs on.
+                  clipPath: `inset(0 ${(1 - run) * 100}% 0 0)`,
+                  transformOrigin: "bottom",
+                  transform: `scaleY(${mix(0.35, 1, run)})`,
+                }}
+              >
+                <path d={`${buildLinePath(points)} L ${cell.w} ${land} L 0 ${land} Z`} fill={tone} />
+              </svg>
+              <div
+                style={{
+                  position: "absolute",
+                  left: pad,
+                  top: portrait ? cell.h * 0.04 : 0,
+                  width: inner,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                }}
+              >
+                <div style={{ transform: `translateY(${(1 - up) * 105}%)` }}>
+                  <div
                     style={{
-                      color: deltaColor,
-                      fontSize: scaleFont(22, width),
+                      display: "flex",
+                      flexDirection: stacked ? "column" : "row",
+                      justifyContent: "space-between",
+                      fontSize: line,
                       fontWeight: 600,
-                      lineHeight: 1,
-                      opacity: detailOpacity,
+                      lineHeight: 1.3,
+                      letterSpacing: "-0.025em",
                     }}
                   >
-                    {DELTA_GLYPH[delta.direction]} {delta.text}
-                  </span>
-                ) : null}
-              </div>
-
-              {metric.trend && metric.trend.length > 1 ? (
-                <div style={{ opacity: detailOpacity }}>
-                  <LineChartDraw
-                    points={metric.trend.map((value, pointIndex) => ({
-                      x: pointIndex,
-                      y: value,
-                    }))}
-                    width={sparkWidth}
-                    height={sparkHeight}
-                    // Tinting the sparkline by direction keeps the card from
-                    // reading as one flat accent wash and repeats the delta's
-                    // meaning in the shape below it.
-                    color={delta.text ? deltaColor : cardColor}
-                    strokeWidth={Math.max(2, scaleFont(3, width))}
-                    showAxis={false}
-                    showXLabels={false}
-                    includeZero={false}
-                    showDots={false}
-                    showHead={false}
-                    durationInFrames={DURATION.slow}
-                    delayInFrames={delay + STAGGER.tight}
-                    frame={frame}
-                  />
+                    <span>{metric.label}</span>
+                    {metric.delta ? (
+                      <span style={{ opacity: enterProgress(t, start + T.runFor * 0.6, 0.3) }}>
+                        {deltaText(metric)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: number,
+                      fontWeight: 800,
+                      lineHeight: 0.95,
+                      letterSpacing: "-0.05em",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    {textOf(metric, valueAt(metric, run))}
+                  </div>
                 </div>
-              ) : null}
+              </div>
             </div>
           );
         })}
-      </div>
-    </div>
+      </AbsoluteFill>
+
+      {/* The way out: the ground comes up and swallows everything. */}
+      {holdSeconds === undefined
+        ? null
+        : metrics.map((metric, i) => (
+            <div
+              key={i}
+              style={{
+                position: "absolute",
+                left: (i * W) / count,
+                bottom: 0,
+                width: W / count + 1,
+                height: leaveProgress(t, holdSeconds, i * 0.05, T.exitFor) * H * 1.01,
+                background: accent,
+              }}
+            />
+          ))}
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * Numbers with the ground moving under them. A skyline of recent history runs
+ * across the whole frame, metric by metric, and each number counts up while
+ * its own stretch is being drawn. Portrait gives every metric a full-width row.
+ */
+export const MetricTicker: React.FC<MetricTickerProps> = ({
+  metrics,
+  valueFormatter = formatCompactNumber,
+  maxCards = 4,
+  backgroundColor,
+  accentColor,
+  fontFamily = POSTER_FONT,
+  theme,
+  holdSeconds,
+  speed = 1,
+  ...rest
+}) => {
+  const field =
+    backgroundColor ?? (theme === "dark" ? POSTER.ink : theme === "light" ? POSTER.paper : POSTER.red);
+  const ground = groundOf(field, theme);
+  const items = metrics.slice(0, maxCards);
+  if (items.length === 0) return <AbsoluteFill style={{ background: field }} />;
+
+  return (
+    <PosterFrame
+      background={field}
+      fontFamily={fontFamily}
+      speed={speed}
+      blur={[
+        [0, T.run + (items.length - 1) * T.stagger + T.runFor],
+        ...(holdSeconds === undefined ? [] : [[holdSeconds, holdSeconds + 0.7] as const]),
+      ]}
+    >
+      <TickerBody
+        {...rest}
+        {...{ valueFormatter, field, ground, fontFamily, holdSeconds, speed }}
+        metrics={items}
+        accent={accentColor ?? inkOn(ground)}
+      />
+    </PosterFrame>
   );
 };

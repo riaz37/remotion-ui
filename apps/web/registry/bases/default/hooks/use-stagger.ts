@@ -1,4 +1,4 @@
-import { staggerDelay } from "@/remotion/lib/timing";
+import { staggerDelay, useDefaultFrames } from "@/remotion/lib/timing";
 
 export type UseStaggerOptions = {
   index: number;
@@ -8,8 +8,9 @@ export type UseStaggerOptions = {
 
 export function useStagger({
   index,
-  staggerInFrames = 8,
+  staggerInFrames: staggerProp,
   baseDelayInFrames = 0,
 }: UseStaggerOptions): number {
+  const staggerInFrames = useDefaultFrames(staggerProp, 8);
   return staggerDelay(index, staggerInFrames, baseDelayInFrames);
 }

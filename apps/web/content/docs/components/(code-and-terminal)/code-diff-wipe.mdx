@@ -1,12 +1,18 @@
 ---
 title: Code Diff Wipe
-description: A patch landing line by line, removals collapse, additions open and write themselves in.
+description: "A front travels down the file: removed lines strike and collapse, added lines open and write in."
 ---
 
 import { CodeDiffWipePreview } from '@/components/previews/code-diff-wipe';
 
 <ComponentPage name="code-diff-wipe" preview={CodeDiffWipePreview}>
 
-Pass the file before and after the change. The scene diffs the two, then plays an apply front down the listing: removed lines redden, strike through and collapse as it passes; added lines open beneath it and write in. The header tallies the change as it goes.
+The before-file sits whole, then a front of `accentColor` travels down it over
+`wipeSeconds`. Lines it removes go `removeColor`, strike through and collapse;
+lines it adds open beneath it in `addColor` and write themselves in; the tally
+beside the filename counts the change. The diff is computed line by line, and
+long lines wrap.
+
+With `holdSeconds` the listing wipes off.
 
 </ComponentPage>

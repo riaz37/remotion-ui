@@ -1,17 +1,22 @@
 ---
 title: Feature List
-description: A list being ticked off, row by row.
+description: Full-bleed sheets that stack up, each ticking off the one before.
 ---
 
 import { FeatureListPreview } from '@/components/previews/feature-list';
 
 <ComponentPage name="feature-list" preview={FeatureListPreview}>
 
-Each row arrives in turn: its rule draws across, the row settles in behind it,
-and its check strokes in, so the scene ends on a list that has visibly been
-worked through rather than one that faded in.
+Every item comes up as a sheet with the frame nearly to itself. The next one ticks
+it off and presses it down to a strip, and the scene ends on all of them at the
+same size. The sheets step in colour from the background to `accentColor`.
 
-`items` takes plain strings or `{ label, detail }` objects when a row needs a
-second line.
+`items` takes up to five plain strings or `{ label, detail }` objects. Each item
+adds about half a second, so five of them need a scene of at least four seconds.
+
+Set your brand with `accentColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

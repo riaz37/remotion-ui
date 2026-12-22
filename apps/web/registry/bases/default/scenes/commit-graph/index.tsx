@@ -1,56 +1,48 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type GraphCommit = {
   message: string;
-  /** Short hash shown in the gutter. Any length works; 7 reads as git. */
+  /** Short hash beside the message. */
   hash: string;
   /** Lane index. 0 is the trunk; 1 and up are branches to its right. */
   lane?: number;
-  /**
-   * Index of the commit this one descends from. Defaults to the previous entry,
-   * which is what you want for a straight run; point it further back to fork,
-   * and set `mergeFrom` to bring a fork home.
-   */
+  /** Index of the commit this one descends from. Defaults to the previous entry. */
   parent?: number;
-  /** Second lane this commit also descends from — draws the merge curve. */
+  /** Second commit this one also descends from: draws the merge. */
   mergeFrom?: number;
-  /** Tag or branch chip pinned to the row. */
+  /** Tag or branch slab on the row. */
   ref?: string;
 };
 
 export type CommitGraphProps = {
   commits?: GraphCommit[];
-  /** Text in the window's title bar. Omit to drop the chrome header. */
+  /** Small line above the graph. Omit to drop it. */
   windowTitle?: string;
   /** Second the first commit lands. */
   startAtSeconds?: number;
-  /** Seconds between commits. The edge draws over this same gap. */
+  /** Seconds between commits. The edge draws over the same gap. */
   stepSeconds?: number;
-  /**
-   * Seconds the finished graph holds before it retreats. Omit to leave it up
-   * for the rest of the scene.
-   */
+  /** Seconds before the graph wipes off. Omit to hold. */
   holdSeconds?: number;
-  /** Colour of the trunk. Branch lanes take `laneColors`. */
+  /** Colour of the trunk. */
   accentColor?: string;
+  /** Colours of the branch lanes. */
   laneColors?: string[];
   backgroundColor?: string;
   theme?: "dark" | "light";
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
@@ -61,41 +53,99 @@ const DEFAULT_COMMITS: GraphCommit[] = [
   { message: "Branch: retry backoff", hash: "d0e91c4", lane: 1, parent: 1 },
   { message: "Cap retries at five", hash: "51b2fa8", lane: 1 },
   { message: "Ship caption presets", hash: "7f30dd1", lane: 0, parent: 1 },
-  {
-    message: "Merge retry backoff",
-    hash: "b8c4e05",
-    lane: 0,
-    parent: 4,
-    mergeFrom: 3,
-    ref: "main",
-  },
+  { message: "Merge retry backoff", hash: "b8c4e05", lane: 0, parent: 4, mergeFrom: 3, ref: "main" },
 ];
+const DEFAULT_LANE_COLORS = [POSTER.teal, POSTER.gold, POSTER.ink];
+const EXIT_FOR = 0.4;
 
-/** Beat plan in seconds. Commit times come from the props. */
-const T = {
-  window: 0,
-  windowFor: 0.46,
-  chrome: 0.14,
-  exitFor: 0.42,
-} as const;
+/** The commits each one descends from: its parent and, for a merge, the merged commit. */
+export function edgesOf(commits: GraphCommit[]): { from: number; to: number; merge: boolean }[] {
+  return commits.flatMap((c, i) => {
+    const parent = c.parent ?? i - 1;
+    const edges = parent >= 0 && parent < i ? [{ from: parent, to: i, merge: false }] : [];
+    return c.mergeFrom !== undefined && c.mergeFrom >= 0 && c.mergeFrom < i ? [...edges, { from: c.mergeFrom, to: i, merge: true }] : edges;
+  });
+}
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+type BodyProps = Required<Omit<CommitGraphProps, "backgroundColor" | "theme" | "holdSeconds" | "windowTitle">> &
+  Pick<CommitGraphProps, "holdSeconds" | "windowTitle"> & { field: string };
 
-const DEFAULT_LANE_COLORS = ["#E8B86D", "#7DD3E8", "#C99BE8", "#9BD4A0"];
+const GraphBody: React.FC<BodyProps> = ({ commits, windowTitle, startAtSeconds, stepSeconds, holdSeconds, accentColor, laneColors, field, fontFamily, speed }) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const ink = inkOn(field);
+  const display = (s: string) => textEm(s, fontFamily);
+  const small = (s: string) => textEm(s, fontFamily, 600, -0.02);
+  const pad = short * 0.08;
+  const n = commits.length;
+  const lanes = Math.max(1, ...commits.map((c) => (c.lane ?? 0) + 1));
+  const headSize = short * 0.045;
+  const headH = windowTitle ? headSize * 1.8 : 0;
+  const rowH = Math.min(short * 0.14, (H - pad * 2 - headH) / Math.max(1, n));
+  const laneW = Math.min(rowH * 0.8, short * 0.09);
+  const graphW = lanes * laneW;
+  const textX = pad + graphW + short * 0.03;
+  const textW = W - textX - pad;
+  const colorOf = (lane: number) => (lane === 0 ? accentColor : laneColors[(lane - 1) % Math.max(1, laneColors.length)] ?? accentColor);
+  const hashSize = Math.max(short * 0.045, rowH * 0.3);
+  const refSize = Math.max(short * 0.045, rowH * 0.36);
+  const msgRoom = (c: GraphCommit) => textW - small(c.hash) * hashSize - short * 0.03 - (c.ref ? display(c.ref) * refSize + rowH * 0.24 + short * 0.03 : 0);
+  const top = (H - headH - n * rowH) / 2 + headH;
+  const node = (i: number) => ({ x: pad + (commits[i].lane ?? 0) * laneW + laneW / 2, y: top + i * rowH + rowH / 2 });
+  const at = (i: number) => startAtSeconds + i * stepSeconds;
+  const stroke = Math.max(4, laneW * 0.16);
+  const box = laneW * 0.5;
+  const leave = leaveProgress(t, holdSeconds, 0, EXIT_FOR);
+
+  return (
+    <AbsoluteFill style={{ fontFamily, color: ink, whiteSpace: "nowrap", clipPath: `inset(0 0 0 ${leave * 100}%)`, scale: `${drift(frame, fps, 0.006)}` }}>
+      {windowTitle ? <div style={{ position: "absolute", left: pad, top: top - headH, fontSize: headSize, fontWeight: 600, letterSpacing: "-0.02em" }}>{windowTitle}</div> : null}
+      <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
+        {edgesOf(commits).map(({ from, to, merge }) => {
+          const a = node(from);
+          const b = node(to);
+          // The pen draws the edge over the step before the commit lands.
+          const draw = enterProgress(t, at(to) - stepSeconds * 0.9, stepSeconds * 0.9, EASING_SETTLE);
+          const mid = (a.y + b.y) / 2;
+          const d = a.x === b.x ? `M ${a.x} ${a.y} L ${b.x} ${b.y}` : `M ${a.x} ${a.y} C ${a.x} ${mid}, ${b.x} ${mid}, ${b.x} ${b.y}`;
+          const lane = merge ? commits[from].lane ?? 0 : Math.max(commits[from].lane ?? 0, commits[to].lane ?? 0);
+          return <path key={`${from}-${to}`} d={d} fill="none" stroke={colorOf(lane)} strokeWidth={stroke} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />;
+        })}
+      </svg>
+      {commits.map((c, i) => {
+        const stamp = enterProgress(t, at(i), 0.3, EASING_SETTLE);
+        if (stamp <= 0) return null;
+        const p = node(i);
+        const color = colorOf(c.lane ?? 0);
+        const slide = enterProgress(t, at(i) + 0.05, 0.4, EASING_SETTLE);
+        // A shared cap; a long message wraps or shrinks only itself.
+        const fit = fitBlock({ text: c.message, maxWidth: msgRoom(c), maxHeight: rowH * 0.92, maxSize: Math.min(rowH * 0.48, short * 0.07), maxLines: 2, width: display });
+        return (
+          <div key={c.hash + i}>
+            <div style={{ position: "absolute", left: p.x - box / 2, top: p.y - box / 2, width: box, height: box, background: color, scale: `${stamp * (1 + 0.3 * Math.sin(Math.PI * stamp))}` }} />
+            <div style={{ position: "absolute", left: textX, top: p.y - rowH / 2, height: rowH, width: textW, display: "flex", alignItems: "center", gap: short * 0.03, clipPath: `inset(0 ${(1 - slide) * 100}% 0 0)`, translate: `${-(1 - slide) * short * 0.05}px 0` }}>
+              <span style={{ fontSize: hashSize, fontWeight: 600, letterSpacing: "-0.02em", opacity: 0.7, fontVariantNumeric: "tabular-nums" }}>{c.hash}</span>
+              <span style={{ fontSize: fit.size, fontWeight: 800, lineHeight: 1.02, letterSpacing: `${POSTER_TRACKING}em` }}>
+                {fit.lines.map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </span>
+              {c.ref ? <span style={{ padding: `${rowH * 0.04}px ${rowH * 0.12}px`, background: color, color: inkOn(color), fontSize: refSize, fontWeight: 800, letterSpacing: `${POSTER_TRACKING}em` }}>{c.ref}</span> : null}
+            </div>
+          </div>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
 
 /**
- * A branch graph that draws itself: every edge grows from its parent toward the
- * commit it feeds, the dot pops the moment the line arrives, and the message
- * beside it fades up a beat later so the eye follows the rail rather than
- * jumping to the text.
- *
- * Edges use `pathLength={1}`, so the dash offset that reveals them is the same
- * number as the commit's progress regardless of whether the segment is a short
- * vertical hop or a long merge curve — a fork and a straight run draw at the
- * same apparent speed.
+ * History written as it happens. The pen draws each edge down from its parent
+ * (a curve across lanes for a fork or a merge), the commit stamps onto its
+ * lane as the pen arrives, and its message slides out beside it. With
+ * `holdSeconds` the graph wipes off.
  */
 export const CommitGraph: React.FC<CommitGraphProps> = ({
   commits = DEFAULT_COMMITS,
@@ -103,270 +153,17 @@ export const CommitGraph: React.FC<CommitGraphProps> = ({
   startAtSeconds = 0.34,
   stepSeconds = 0.36,
   holdSeconds,
-  accentColor = "#E8B86D",
+  accentColor = POSTER.red,
   laneColors = DEFAULT_LANE_COLORS,
   backgroundColor,
-  theme = "dark",
+  theme = "light",
+  fontFamily = POSTER_FONT,
   speed = 1,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  // D1. Authored against a 1280x720 reference, u resolves to 0.75 on the 960
-  // docs stage, so a 15-unit label landed at 11px — 3.6px once the contact
-  // sheet reduces the stage 3.1x. The reference is the whole design's scale, so
-  // shrinking it grows the layout into the margin it was leaving empty and
-  // lifts every tier of type with it, instead of hand-tuning font sizes against
-  // a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-
-  const windowIn = spring({
-    frame: frame - at(T.window),
-    fps,
-    config: { damping: 18, stiffness: 130, mass: 0.85 },
-  });
-  const open = ease(T.window, T.window + T.windowFor, EASING.editorial);
-  const chromeIn = ease(T.chrome, T.chrome + 0.38);
-
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
-
-  const windowW = Math.min(width - safe.paddingLeft - safe.paddingRight, 860 * u);
-  const rowH = 48 * u;
-  const laneW = 30 * u;
-  const gutterX = 26 * u;
-  const lanes = commits.reduce((max, commit) => Math.max(max, commit.lane ?? 0), 0) + 1;
-  const graphW = gutterX + lanes * laneW;
-  const bodyH = rowH * commits.length;
-  const dotR = 6.5 * u;
-
-  const laneColor = (lane: number) =>
-    lane === 0 ? accentColor : laneColors[lane % laneColors.length];
-
-  const rowY = (index: number) => index * rowH + rowH / 2;
-  const laneX = (lane: number) => gutterX + lane * laneW;
-
-  /** Reveal of the edge feeding commit `index`, and of the commit itself. */
-  const arrivalOf = (index: number) =>
-    ease(
-      startAtSeconds + index * stepSeconds,
-      startAtSeconds + (index + 1) * stepSeconds,
-      EASING.editorial,
-    );
-
-  const edgePath = (fromIndex: number, toIndex: number) => {
-    const from = commits[fromIndex];
-    const to = commits[toIndex];
-    const x1 = laneX(from.lane ?? 0);
-    const y1 = rowY(fromIndex);
-    const x2 = laneX(to.lane ?? 0);
-    const y2 = rowY(toIndex);
-    if (x1 === x2) return `M ${x1} ${y1} L ${x2} ${y2}`;
-    // A fork leaves its parent vertically and arrives vertically, so the curve
-    // reads as a lane change rather than a diagonal shortcut.
-    const bend = (y2 - y1) * 0.55;
-    return `M ${x1} ${y1} C ${x1} ${y1 + bend}, ${x2} ${y2 - bend}, ${x2} ${y2}`;
-  };
-
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
   return (
-    <AbsoluteFill
-      style={{
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: `${safe.paddingTop}px ${safe.paddingRight}px`,
-      }}
-    >
-      <div
-        style={{
-          width: windowW,
-          borderRadius: 18 * u,
-          background: palette.window,
-          border: `1px solid ${palette.border}`,
-          boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${24 * u}px ${
-            60 * u
-          }px ${palette.shadow}`,
-          overflow: "hidden",
-          clipPath: `inset(0 0 ${(1 - open) * 100}% 0 round ${18 * u}px)`,
-          opacity: 1 - exit,
-          translate: `0 ${(1 - windowIn) * 22 * u + exit * 30 * u}px`,
-        }}
-      >
-        {windowTitle ? (
-          <div
-            style={{
-              height: 40 * u,
-              display: "flex",
-              alignItems: "center",
-              gap: 8 * u,
-              padding: `0 ${16 * u}px`,
-              background: palette.header,
-              borderBottom: `1px solid ${palette.border}`,
-              opacity: chromeIn,
-            }}
-          >
-            {[0, 1, 2].map((dot) => (
-              <span
-                key={dot}
-                style={{
-                  width: 9 * u,
-                  height: 9 * u,
-                  borderRadius: 999,
-                  background: palette.faint,
-                }}
-              />
-            ))}
-            <span
-              style={{
-                marginLeft: 10 * u,
-                color: palette.dim,
-                fontSize: 14.5 * u,
-                fontWeight: 500,
-                fontFamily: "ui-monospace, monospace",
-              }}
-            >
-              {windowTitle}
-            </span>
-          </div>
-        ) : null}
-
-        <div style={{ position: "relative", height: bodyH, padding: `${10 * u}px 0` }}>
-          <svg
-            width={graphW}
-            height={bodyH}
-            viewBox={`0 0 ${graphW} ${bodyH}`}
-            style={{ position: "absolute", left: 18 * u, top: 10 * u }}
-          >
-            {commits.map((commit, index) => {
-              if (index === 0) return null;
-              const progress = arrivalOf(index);
-              if (progress <= 0) return null;
-              const parent = commit.parent ?? index - 1;
-              const lane = commit.lane ?? 0;
-              const edges = [{ from: parent, stroke: laneColor(lane) }];
-              if (commit.mergeFrom !== undefined) {
-                edges.push({
-                  from: commit.mergeFrom,
-                  stroke: laneColor(commits[commit.mergeFrom].lane ?? 0),
-                });
-              }
-              return edges.map((edge) => (
-                <path
-                  key={`${index}-${edge.from}`}
-                  d={edgePath(edge.from, index)}
-                  fill="none"
-                  stroke={edge.stroke}
-                  strokeWidth={2.2 * u}
-                  strokeLinecap="round"
-                  opacity={0.85}
-                  pathLength={1}
-                  strokeDasharray={1}
-                  strokeDashoffset={1 - progress}
-                />
-              ));
-            })}
-
-            {commits.map((commit, index) => {
-              const progress = index === 0 ? ease(startAtSeconds - 0.24, startAtSeconds) : arrivalOf(index);
-              // The dot only exists once its edge has arrived, so a commit can
-              // never appear ahead of the line that feeds it.
-              const pop = interpolate(progress, [0.82, 1], [0, 1], clamp);
-              if (pop <= 0) return null;
-              const color = laneColor(commit.lane ?? 0);
-              return (
-                <circle
-                  key={commit.hash}
-                  cx={laneX(commit.lane ?? 0)}
-                  cy={rowY(index)}
-                  r={dotR * (0.6 + pop * 0.4)}
-                  fill={palette.window}
-                  stroke={color}
-                  strokeWidth={2.6 * u}
-                  opacity={pop}
-                />
-              );
-            })}
-          </svg>
-
-          {commits.map((commit, index) => {
-            const progress = index === 0 ? ease(startAtSeconds - 0.24, startAtSeconds) : arrivalOf(index);
-            const textIn = interpolate(progress, [0.86, 1], [0, 1], clamp);
-            return (
-              <div
-                key={commit.hash}
-                style={{
-                  position: "absolute",
-                  left: 18 * u + graphW + 14 * u,
-                  right: 20 * u,
-                  top: 10 * u + rowY(index) - 12 * u,
-                  height: 24 * u,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12 * u,
-                  opacity: textIn,
-                  translate: `${(1 - textIn) * 14 * u}px`,
-                }}
-              >
-                <span
-                  style={{
-                    color: laneColor(commit.lane ?? 0),
-                    fontSize: 14.5 * u,
-                    fontWeight: 600,
-                    fontFamily: "ui-monospace, monospace",
-                    flexShrink: 0,
-                  }}
-                >
-                  {commit.hash}
-                </span>
-                <span
-                  style={{
-                    color: palette.fg,
-                    fontSize: 15.5 * u,
-                    fontWeight: 500,
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  {commit.message}
-                </span>
-                {commit.ref ? (
-                  <span
-                    style={{
-                      flexShrink: 0,
-                      padding: `${2.5 * u}px ${8 * u}px`,
-                      borderRadius: 6 * u,
-                      background: `${accentColor}22`,
-                      border: `1px solid ${accentColor}66`,
-                      color: accentColor,
-                      fontSize: 14.5 * u,
-                      fontWeight: 600,
-                    }}
-                  >
-                    {commit.ref}
-                  </span>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </AbsoluteFill>
+    <PosterFrame background={field} fontFamily={fontFamily} speed={speed} blur={[]}>
+      <GraphBody {...{ commits, windowTitle, startAtSeconds, stepSeconds, holdSeconds, accentColor, laneColors, field, fontFamily, speed }} />
+    </PosterFrame>
   );
 };

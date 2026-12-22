@@ -7,16 +7,24 @@
  * different composition size than the one users actually see.
  */
 export type PreviewMeta = {
+  /** Authored in 30 fps frames, whatever the preview's frame rate. */
   durationInFrames?: number;
   fps?: number;
   width?: number;
   height?: number;
 };
 
-/** Composition size the preview wrappers are laid out against. */
+/** Frame rate every duration in this file is written in. */
+export const AUTHORED_FPS = 30;
+
+/**
+ * Composition size the preview wrappers are laid out against. `fps` is the
+ * rate the docs players run at; `durationInFrames` stays in 30 fps frames, as
+ * does every number in `PREVIEW_META`. `previewMeta` converts them.
+ */
 export const PREVIEW_DEFAULTS = {
   durationInFrames: 120,
-  fps: 30,
+  fps: 60,
   width: 960,
   height: 540,
 } as const;
@@ -179,6 +187,7 @@ export const PREVIEW_META: Record<string, PreviewMeta> = {
   "parallax-layers": { durationInFrames: 120 },
   "shake-emphasis": { durationInFrames: 120 },
   "glow-pulse": { durationInFrames: 120 },
+  "motion-blur": { durationInFrames: 120 },
   "motion-trail": { durationInFrames: 120 },
   "squash-stretch": { durationInFrames: 120 },
   "orbit-motion": { durationInFrames: 120 },
@@ -228,13 +237,13 @@ export const PREVIEW_META: Record<string, PreviewMeta> = {
   "commit-graph": { durationInFrames: 120 },
   "comparison-table": { durationInFrames: 120 },
   "pricing-card": { durationInFrames: 120 },
-  "faq-accordion": { durationInFrames: 120 },
+  "faq-accordion": { durationInFrames: 210 },
   "team-grid": { durationInFrames: 120 },
   "logo-wall": { durationInFrames: 120 },
-  "changelog-entry": { durationInFrames: 120 },
+  "changelog-entry": { durationInFrames: 150 },
   "roadmap-lanes": { durationInFrames: 120 },
   "org-chart-build": { durationInFrames: 120 },
-  "quiz-question": { durationInFrames: 120 },
+  "quiz-question": { durationInFrames: 150 },
   "weather-card": { durationInFrames: 120 },
   "calendar-month-fill": { durationInFrames: 120 },
   "arrow-annotate": { durationInFrames: 120 },
@@ -293,11 +302,24 @@ export const PREVIEW_META: Record<string, PreviewMeta> = {
   "sfx-cues": { durationInFrames: 120 },
 };
 
-export function previewMeta(slug: string): Required<PreviewMeta> {
+/** A frame count written at 30 fps, as frames at `fps`. */
+export function previewFrames(framesAt30: number, fps: number): number {
+  return Math.round((framesAt30 * fps) / AUTHORED_FPS);
+}
+
+/**
+ * Framing for a slug at `fps` (the preview rate by default), with the 30 fps
+ * table duration converted so the window lasts the same number of seconds.
+ */
+export function previewMeta(slug: string, fps?: number): Required<PreviewMeta> {
   const meta = PREVIEW_META[slug] ?? {};
+  const rate = fps ?? meta.fps ?? PREVIEW_DEFAULTS.fps;
   return {
-    durationInFrames: meta.durationInFrames ?? PREVIEW_DEFAULTS.durationInFrames,
-    fps: meta.fps ?? PREVIEW_DEFAULTS.fps,
+    durationInFrames: previewFrames(
+      meta.durationInFrames ?? PREVIEW_DEFAULTS.durationInFrames,
+      rate,
+    ),
+    fps: rate,
     width: meta.width ?? PREVIEW_DEFAULTS.width,
     height: meta.height ?? PREVIEW_DEFAULTS.height,
   };

@@ -1,5 +1,6 @@
 "use client";
 
+import { track30 } from "./clock-30";
 import { easyEase, type Animatable } from "../../registry/bases/default/lib/ae-motion";
 import {
   TextAnimator,
@@ -24,10 +25,10 @@ import { usePreviewStage } from "./preview-stage";
  *
  * The clip starts and ends on the set line.
  */
-const WAVE: Animatable = [easyEase(4, -0.45), easyEase(66, 1.05)];
-const TREMOR_BAND: Animatable = [easyEase(34, -0.4), easyEase(118, 1.05)];
-const LINE_BREATH: Animatable = [easyEase(64, 0), easyEase(96, 1), easyEase(140, 0)];
-const WORD_LEAN: Animatable = [easyEase(84, -0.55), easyEase(146, 1.05)];
+const WAVE: Animatable = track30([easyEase(4, -0.45), easyEase(66, 1.05)]);
+const TREMOR_BAND: Animatable = track30([easyEase(34, -0.4), easyEase(118, 1.05)]);
+const LINE_BREATH: Animatable = track30([easyEase(64, 0), easyEase(96, 1), easyEase(140, 0)]);
+const WORD_LEAN: Animatable = track30([easyEase(84, -0.55), easyEase(146, 1.05)]);
 
 const ANIMATORS: TextAnimatorLayer[] = [
   {

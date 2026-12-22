@@ -150,13 +150,17 @@ export type TransitionBlindsConfig = BlindsProps & {
 
 /** Blinds transition config for use with TransitionSeries.Transition */
 export function transitionBlinds({
-  durationInFrames = 24,
+  durationInFrames,
   variant = "editorial",
   ...presentationProps
 }: TransitionBlindsConfig = {}) {
   return {
     presentation: blinds(presentationProps),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 24,
+      variant,
+    }),
   };
 }
 

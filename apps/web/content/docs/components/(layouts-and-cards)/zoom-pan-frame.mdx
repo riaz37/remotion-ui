@@ -1,18 +1,19 @@
 ---
 title: Zoom Pan Frame
-description: A camera move on a still, driven by focal points rather than pixel offsets.
+description: Crop marks close in on the subject ahead of the camera, which follows them in.
 ---
 
 import { ZoomPanFramePreview } from '@/components/previews/zoom-pan-frame';
 
 <ComponentPage name="zoom-pan-frame" preview={ZoomPanFramePreview}>
 
-`from` and `to` are focal points: `{ x, y, scale }` with `x`/`y` in 0–1 across
-the frame, so the framing lands on the subject at whatever size the composition
-is, instead of guessing pixel offsets per aspect.
+The move runs between two focal points, so it lands on the subject at any
+composition size. Crop marks start at the frame's edges and close in on the
+subject ahead of the camera, which follows them in; once the move lands, the
+`label` unrolls under the marks. The move settles before the cut instead of
+stopping dead.
 
-The move spans the composition minus a short settle by default, which is what
-keeps it reading as camera work rather than a jump cut. `label` adds a chip that
-rises once the move lands.
+With `holdSeconds` the marks open back out and the label rolls up. Turn the
+marks off with `showMarks={false}` for a plain push.
 
 </ComponentPage>

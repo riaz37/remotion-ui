@@ -2,6 +2,7 @@ import { loadFont } from "@remotion/google-fonts/Inter";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
   AI_TYPING_START,
+  at30,
   Caret,
   fadeUpAt,
   introBounceIn,
@@ -203,20 +204,20 @@ export const ClaudeChat: React.FC<ClaudeChatProps> = ({
   const tw = useTypewriter(prompt, {
     cps: TYPING_CPS,
     speed,
-    startFrame: AI_TYPING_START,
+    startFrame: at30(AI_TYPING_START, fps),
   });
   const morph = morphProgressAt(frame, { fps, speed });
   const send = sendBeatAt(fs, {
     promptLength: prompt.length,
     fps,
     cps: TYPING_CPS,
-    startFrame: AI_TYPING_START,
+    startFrame: at30(AI_TYPING_START, fps),
   });
   // Once it is sent the composer is empty again and the prompt is in the thread.
   const showText = tw.count > 0 && !send.sent;
 
   const intro = introBounceIn(fs, fps);
-  const cardFade = fadeUpAt(fs, [6, 22]);
+  const cardFade = fadeUpAt(fs, [at30(6, fps), at30(22, fps)]);
 
   const cardWidth = 900;
   const cardLeft = (refW - cardWidth) / 2;

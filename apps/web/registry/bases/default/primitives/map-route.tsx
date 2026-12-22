@@ -20,6 +20,7 @@ import {
   sliceRouteByProgress,
 } from "@/remotion/lib/map-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { framesAtFps } from "@/remotion/lib/timing";
 
 export type MapRouteProps = {
   map: Map | null;
@@ -45,13 +46,13 @@ export const MapRoute: React.FC<MapRouteProps> = ({
   showHead = true,
 }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+  const { durationInFrames, fps } = useVideoConfig();
   const { delayRender, continueRender } = useDelayRender();
 
   const progress =
     progressProp ??
     clampProgress(
-      interpolate(frame, [8, durationInFrames - 12], [0, 1], {
+      interpolate(frame, [framesAtFps(8, fps), durationInFrames - framesAtFps(12, fps)], [0, 1], {
         extrapolateLeft: "clamp",
         extrapolateRight: "clamp",
         easing: EASING.enter,

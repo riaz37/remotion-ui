@@ -1,27 +1,22 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { EASING_CUT_IN, EASING_CUT_OUT, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type ToastTone = "info" | "success" | "warn" | "error";
 
 export type Toast = {
   title: string;
-  /** Second line. Omit for a single-line toast — the stack measures both. */
+  /** Second line. Omit for a single-line toast. */
   body?: string;
-  /** Trailing timestamp or source, right-aligned on the title row. */
+  /** Trailing timestamp or source on the title row. */
   meta?: string;
   tone?: ToastTone;
   /** Second this toast arrives. Omit to fall back to the even stagger. */
@@ -40,10 +35,14 @@ export type NotificationStackProps = {
   staggerSeconds?: number;
   /** Default seconds a toast stays up. */
   lifeSeconds?: number;
-  /** Draining line along the toast's bottom edge. Turn off for a static stack. */
+  /** The toast's colour drains away over its life. Turn off for solid toasts. */
   showProgress?: boolean;
+  /** Colour of `warn` toasts. */
   accentColor?: string;
+  /** Colour left behind as a toast drains: ink or paper. */
   theme?: "dark" | "light";
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
@@ -55,91 +54,137 @@ const DEFAULT_TOASTS: Toast[] = [
   { title: "Upload failed", body: "b-roll-rooftop.mov · retrying", tone: "error", meta: "2m" },
 ];
 
-/** Beat plan in seconds. Arrival times come from the props; these are the
- * per-toast durations that shape each arrival and dismissal. */
-const T = {
-  enterFor: 0.34,
-  leaveFor: 0.3,
-} as const;
+const ENTER_FOR = 0.42;
+const LEAVE_FOR = 0.3;
+/** The gap closes after the toast has gone sideways. */
+const CLOSE_FOR = 0.28;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+export const toneColor = (tone: ToastTone, accentColor: string): string =>
+  tone === "success" ? POSTER.teal : tone === "error" ? POSTER.red : tone === "warn" ? accentColor : POSTER.paper;
 
-/** Tone colours are fixed except `warn`, which takes the scene accent so a
- * rebranded stack still has one colour that belongs to the brand. */
-const toneColor = (tone: ToastTone, accentColor: string): string =>
-  tone === "success"
-    ? "#7FD1A0"
-    : tone === "error"
-      ? "#F97362"
-      : tone === "warn"
-        ? accentColor
-        : "#7DD3E8";
+/** When a toast arrives and when it starts to leave, in scene seconds. */
+export function toastTimes(toasts: Toast[], startAtSeconds: number, staggerSeconds: number, lifeSeconds: number) {
+  return toasts.map((toast, i) => {
+    const at = toast.atSeconds ?? startAtSeconds + staggerSeconds * i;
+    return { at, leaveAt: at + ENTER_FOR + Math.max(0, toast.holdFor ?? lifeSeconds) };
+  });
+}
 
-const ToneGlyph: React.FC<{ tone: ToastTone; size: number; color: string }> = ({
-  tone,
-  size,
-  color,
+type BodyProps = Required<Omit<NotificationStackProps, "theme">> & { drained: string };
+
+const StackBody: React.FC<BodyProps> = ({
+  toasts,
+  align,
+  startAtSeconds,
+  staggerSeconds,
+  lifeSeconds,
+  showProgress,
+  accentColor,
+  drained,
+  fontFamily,
+  speed,
 }) => {
-  if (tone === "success") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <path
-          d="M5.5 12.5l4.3 4.3L18.5 7.6"
-          stroke={color}
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
-  }
-  if (tone === "error") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <path
-          d="M7.4 7.4l9.2 9.2M16.6 7.4l-9.2 9.2"
-          stroke={color}
-          strokeWidth={2.4}
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  }
-  if (tone === "warn") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <path
-          d="M12 4.6L21 19.4H3L12 4.6Z"
-          stroke={color}
-          strokeWidth={2}
-          strokeLinejoin="round"
-        />
-        <path d="M12 10.2v4.1" stroke={color} strokeWidth={2} strokeLinecap="round" />
-        <circle cx="12" cy="16.7" r="1.05" fill={color} />
-      </svg>
-    );
-  }
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const portrait = H > W;
+  const display = (text: string) => textEm(text, fontFamily);
+  const label = (text: string) => textEm(text, fontFamily, 600, -0.02);
+
+  const margin = short * 0.05;
+  const width = portrait ? W - margin * 2 : Math.min(W - margin * 2, Math.max(W * 0.38, short * 0.75));
+  const pad = short * 0.028;
+  const gap = short * 0.018;
+  const right = align.endsWith("right");
+  const bottom = align.startsWith("bottom");
+  const times = toastTimes(toasts, startAtSeconds, staggerSeconds, lifeSeconds);
+
+  const laid = toasts.map((toast) => {
+    const metaSize = toast.meta ? short * 0.045 : 0;
+    const metaW = toast.meta ? label(toast.meta) * metaSize + pad : 0;
+    const glyph = short * 0.05;
+    const title = fitBlock({
+      text: toast.title,
+      maxWidth: width - pad * 2 - glyph * 1.4 - metaW,
+      maxHeight: short * 0.19,
+      maxSize: short * 0.058,
+      maxLines: 3,
+      width: display,
+    });
+    const body = toast.body
+      ? fitBlock({ text: toast.body, maxWidth: width - pad * 2 - glyph * 1.4, maxHeight: short * 0.16, maxSize: short * 0.045, maxLines: 3, lineHeight: 1.2, width: label })
+      : undefined;
+    const h = pad * 2 + title.lines.length * title.size * 1.05 + (body ? body.lines.length * body.size * 1.2 + pad * 0.3 : 0);
+    return { title, body, metaSize, glyph, h };
+  });
+
+  const state = times.map(({ at, leaveAt }) => {
+    const arrive = enterProgress(t, at, ENTER_FOR, EASING_CUT_IN);
+    const away = enterProgress(t, leaveAt, LEAVE_FOR, EASING_CUT_OUT);
+    const room = enterProgress(t, at, ENTER_FOR * 0.7, EASING_SETTLE) * (1 - enterProgress(t, leaveAt + LEAVE_FOR * 0.6, CLOSE_FOR, EASING_SETTLE));
+    const life = Math.min(1, Math.max(0, (t - at - ENTER_FOR) / Math.max(0.01, leaveAt - at - ENTER_FOR)));
+    return { arrive, away, room, life, live: t >= at && away < 1 };
+  });
+
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="12" r="8.4" stroke={color} strokeWidth={2} />
-      <path d="M12 11v5.4" stroke={color} strokeWidth={2} strokeLinecap="round" />
-      <circle cx="12" cy="7.9" r="1.15" fill={color} />
-    </svg>
+    <AbsoluteFill style={{ fontFamily, pointerEvents: "none", overflow: "hidden", whiteSpace: "nowrap" }}>
+      {toasts.map((toast, i) => {
+        const s = state[i];
+        if (!s.live) return null;
+        const { title, body, metaSize, glyph, h } = laid[i];
+        // Newest sits at the corner; older ones are pushed along by the room the newer ones take.
+        const offset = toasts.reduce((sum, _, j) => (j !== i && times[j].at > times[i].at ? sum + state[j].room * (laid[j].h + gap) : sum), 0);
+        const tone = toneColor(toast.tone ?? "info", accentColor);
+        const out = (1 - s.arrive + s.away) * (width + margin);
+        const x = right ? W - margin - width + out : margin - out;
+        const y = bottom ? H - margin - h - offset : margin + offset;
+        const colored = showProgress ? 1 - s.life : 1;
+        const layer = (ground: string) => (
+          <div style={{ position: "absolute", inset: 0, background: ground, color: inkOn(ground), padding: pad, boxSizing: "border-box", display: "flex", gap: glyph * 0.4 }}>
+            <svg width={glyph} height={glyph} viewBox="0 0 24 24" style={{ flexShrink: 0, marginTop: title.size * 0.05 }}>
+              <circle cx={12} cy={12} r={11} fill={inkOn(ground)} />
+              <rect x={10.5} y={toast.tone === "error" || toast.tone === "warn" ? 5.5 : 9.5} width={3} height={toast.tone === "error" || toast.tone === "warn" ? 8 : 9} fill={ground} />
+              <rect x={10.5} y={toast.tone === "error" || toast.tone === "warn" ? 15.5 : 5.5} width={3} height={3} fill={ground} />
+            </svg>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                <div style={{ fontSize: title.size, fontWeight: 800, lineHeight: 1.05, letterSpacing: `${POSTER_TRACKING * 0.7}em` }}>
+                  {title.lines.map((line) => (
+                    <div key={line}>{line}</div>
+                  ))}
+                </div>
+                {toast.meta ? <span style={{ fontSize: metaSize, fontWeight: 600 }}>{toast.meta}</span> : null}
+              </div>
+              {body ? (
+                <div style={{ marginTop: pad * 0.3, fontSize: body.size, fontWeight: 600, lineHeight: 1.2, letterSpacing: "-0.02em" }}>
+                  {body.lines.map((line) => (
+                    <div key={line}>{line}</div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        );
+        return (
+          <div key={i} style={{ position: "absolute", left: x, top: y, width, height: h }}>
+            {layer(drained)}
+            {/* The colour is the timer: it drains toward the anchored edge. */}
+            <div style={{ position: "absolute", inset: 0, clipPath: right ? `inset(0 0 0 ${(1 - colored) * 100}%)` : `inset(0 ${(1 - colored) * 100}% 0 0)` }}>
+              {layer(tone)}
+            </div>
+          </div>
+        );
+      })}
+    </AbsoluteFill>
   );
 };
 
 /**
- * Toasts arriving, stacking, and clearing themselves. Each one carries its own
- * life, so the stack is never a fixed list — it fills as arrivals outpace
- * dismissals and drains again when they stop.
- *
- * The collapse is the point: when a toast leaves, the ones below it travel up
- * into the gap rather than jumping, because each slot offset is the sum of the
- * live heights above it and a dismissing toast's occupancy falls smoothly to
- * zero.
+ * Toasts as slabs of their tone's colour. Each one slides in from the
+ * anchored edge and pushes the others along; its colour then drains away as
+ * the toast's own timer, and when it is gone the toast slides back out and the
+ * gap closes. Transparent, so lay it over the app it belongs to.
  */
 export const NotificationStack: React.FC<NotificationStackProps> = ({
   toasts = DEFAULT_TOASTS,
@@ -148,215 +193,15 @@ export const NotificationStack: React.FC<NotificationStackProps> = ({
   staggerSeconds = 0.62,
   lifeSeconds = 2.3,
   showProgress = true,
-  accentColor = "#E8B86D",
+  accentColor = POSTER.gold,
   theme = "dark",
+  fontFamily = POSTER_FONT,
   speed = 1,
-}) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  // D1. Authored against a 1280x720 reference, u resolves to 0.75 on the 960
-  // docs stage, so a 15-unit label landed at 11px — 3.6px once the contact
-  // sheet reduces the stage 3.1x. The reference is the whole design's scale, so
-  // shrinking it grows the layout into the margin it was leaving empty and
-  // lifts every tier of type with it, instead of hand-tuning font sizes against
-  // a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-
-  const isRight = align.endsWith("right");
-  const isBottom = align.startsWith("bottom");
-
-  const gap = 11 * u;
-  const toastW = Math.min(
-    width - safe.paddingLeft - safe.paddingRight,
-    370 * u,
-  );
-
-  // Heights are computed rather than measured: a one-line toast is shorter
-  // than a two-line one, and the stack offsets have to know that up front.
-  const plan = toasts.map((toast, index) => {
-    const spawn = toast.atSeconds ?? startAtSeconds + staggerSeconds * index;
-    const life = toast.holdFor ?? lifeSeconds;
-    const enter = ease(spawn, spawn + T.enterFor);
-    const leave = ease(spawn + life, spawn + life + T.leaveFor, EASING.exit);
-    return {
-      spawn,
-      life,
-      enter,
-      leave,
-      // Occupancy drives the slot maths; opacity drives the pixels. Keeping
-      // them separate is what makes the collapse continuous.
-      occupancy: enter * (1 - leave),
-      boxH: toast.body ? 82 * u : 60 * u,
-    };
-  });
-
-  return (
-    <AbsoluteFill style={{ pointerEvents: "none", fontFamily }}>
-      <div
-        style={{
-          position: "absolute",
-          left: isRight ? undefined : safe.paddingLeft,
-          right: isRight ? safe.paddingRight : undefined,
-          top: isBottom ? undefined : safe.paddingTop,
-          bottom: isBottom ? safe.paddingBottom : undefined,
-          width: toastW,
-        }}
-      >
-        {toasts.map((toast, index) => {
-          const beat = plan[index];
-          const tone = toast.tone ?? "info";
-          const color = toneColor(tone, accentColor);
-
-          // Travel is the sum of the live heights above this toast, so a
-          // dismissal above pulls this one along instead of snapping it.
-          const offset = plan
-            .slice(0, index)
-            .reduce((sum, other) => sum + other.occupancy * (other.boxH + gap), 0);
-
-          const life = beat.life;
-          const remaining = showProgress
-            ? 1 -
-              interpolate(frame, [at(beat.spawn), at(beat.spawn + life)], [0, 1], clamp)
-            : 1;
-
-          const slide = spring({
-            frame: frame - at(beat.spawn),
-            fps,
-            config: { damping: 19, stiffness: 150, mass: 0.7 },
-          });
-          const away = isRight ? 1 : -1;
-
-          return (
-            <div
-              key={`${toast.title}-${index}`}
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: isBottom ? undefined : 0,
-                bottom: isBottom ? 0 : undefined,
-                transform: `translateY(${
-                  (isBottom ? -offset : offset)
-                }px) translateX(${
-                  ((1 - slide) * 44 * u + beat.leave * 64 * u) * away
-                }px)`,
-                opacity: beat.enter * (1 - beat.leave),
-              }}
-            >
-              <div
-                style={{
-                  height: beat.boxH,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12 * u,
-                  padding: `0 ${15 * u}px`,
-                  borderRadius: 14 * u,
-                  background: `${palette.window}F2`,
-                  border: `1px solid ${palette.border}`,
-                  boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${
-                    16 * u
-                  }px ${40 * u}px ${palette.shadow}`,
-                  overflow: "hidden",
-                  position: "relative",
-                }}
-              >
-                <div
-                  style={{
-                    flexShrink: 0,
-                    width: 32 * u,
-                    height: 32 * u,
-                    borderRadius: 10 * u,
-                    background: `${color}1F`,
-                    border: `1px solid ${color}59`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <ToneGlyph tone={tone} size={19 * u} color={color} />
-                </div>
-
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "baseline",
-                      gap: 10 * u,
-                    }}
-                  >
-                    <span
-                      style={{
-                        color: palette.fg,
-                        fontSize: 18 * u,
-                        fontWeight: 600,
-                        whiteSpace: "nowrap",
-                        textOverflow: "ellipsis",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {toast.title}
-                    </span>
-                    {toast.meta ? (
-                      <span
-                        style={{
-                          marginLeft: "auto",
-                          flexShrink: 0,
-                          color: palette.faint,
-                          fontSize: 14.5 * u,
-                          fontWeight: 500,
-                        }}
-                      >
-                        {toast.meta}
-                      </span>
-                    ) : null}
-                  </div>
-                  {toast.body ? (
-                    <div
-                      style={{
-                        marginTop: 3 * u,
-                        color: palette.dim,
-                        fontSize: 15 * u,
-                        fontWeight: 500,
-                        whiteSpace: "nowrap",
-                        textOverflow: "ellipsis",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {toast.body}
-                    </div>
-                  ) : null}
-                </div>
-
-                {showProgress ? (
-                  // The drain is what makes a settled stack still read as live:
-                  // every frame moves even when no toast is entering or leaving.
-                  <div
-                    style={{
-                      position: "absolute",
-                      left: 0,
-                      bottom: 0,
-                      height: 2.5 * u,
-                      width: `${remaining * 100}%`,
-                      background: color,
-                      opacity: 0.75,
-                    }}
-                  />
-                ) : null}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </AbsoluteFill>
-  );
-};
+}) => (
+  <PosterFrame background="transparent" fontFamily={fontFamily} speed={speed} blur={[]}>
+    <StackBody
+      {...{ toasts, align, startAtSeconds, staggerSeconds, lifeSeconds, showProgress, accentColor, fontFamily, speed }}
+      drained={theme === "light" ? POSTER.paper : POSTER.ink}
+    />
+  </PosterFrame>
+);

@@ -2,6 +2,7 @@ import { loadFont } from "@remotion/google-fonts/JetBrainsMono";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
   AI_TYPING_START_TUI,
+  at30,
   Caret,
   fadeUpAt,
   introBounceIn,
@@ -97,14 +98,14 @@ export const ClaudeCode: React.FC<ClaudeCodeProps> = ({
   const tw = useTypewriter(prompt, {
     cps: TYPING_CPS,
     speed,
-    startFrame: AI_TYPING_START_TUI,
+    startFrame: at30(AI_TYPING_START_TUI, fps),
   });
   const showText = tw.count > 0;
 
   const intro = introBounceIn(frame * speed, fps);
-  const leftFade = fadeUpAt(frame * speed, [6, 22]);
-  const rightFade = fadeUpAt(frame * speed, [12, 30]);
-  const promptFade = fadeUpAt(frame * speed, [18, 36]);
+  const leftFade = fadeUpAt(frame * speed, [at30(6, fps), at30(22, fps)]);
+  const rightFade = fadeUpAt(frame * speed, [at30(12, fps), at30(30, fps)]);
+  const promptFade = fadeUpAt(frame * speed, [at30(18, fps), at30(36, fps)]);
 
   return (
     <AbsoluteFill style={{ background: t.page, fontFamily }}>

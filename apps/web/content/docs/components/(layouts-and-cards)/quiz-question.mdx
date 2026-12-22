@@ -1,29 +1,26 @@
 ---
 title: Quiz Question
-description: A question that resolves. Options arrive, one is picked, then the right answer lights while the rest step back.
+description: Answers tile the frame and compete for it, until the right one has it all.
 ---
 
 import { QuizQuestionPreview } from '@/components/previews/quiz-question';
 
 <ComponentPage name="quiz-question" preview={QuizQuestionPreview}>
 
-Options arrive one at a time, the scene picks one, and only then does the right
-answer light up. Keeping the pick and the reveal as separate beats is the whole
-design: the eye needs to have settled on a choice before it can register being
-told it was wrong, and quiz scenes that resolve in a single frame are unreadable
-at social speeds.
+The question has the frame to itself, then makes room for the answers. The pick
+swells at its neighbours' expense. The reveal marks it right or wrong, and after a
+beat the right answer pushes every other one out.
 
-Three states are drawn (picked, right, wrong), and correct always wins where
-they overlap, so `pickedIndex === correctIndex` gives you a scene where the pick
-is right. Pass `pickedIndex={-1}` for a reveal with no pick at all.
+The pick and the reveal are separate, so a viewer has time to settle on an answer
+first. Set `pickedIndex` to `correctIndex` for a right pick, or to `-1` for none.
 
-On the reveal, every option that is neither picked nor correct steps back rather
-than changing colour. The resolution then reads as focus narrowing, which is
-what a viewer is actually doing, instead of as three new colours arriving at
-once.
+An even number of answers makes two columns in landscape. An odd number, and
+portrait, stacks them. Four short answers is the readable maximum at 1080p. For
+audience voting with no right answer use `poll-overlay`.
 
-Four options is the readable maximum at 1080p, and shorter than about six words
-each. This is the shape with a right answer; for audience voting with no correct
-option, use `poll-overlay`.
+Set your brand with `accentColor`, `correctColor`, `wrongColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

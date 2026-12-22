@@ -6,6 +6,7 @@ import {
   scaleValue,
 } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type ScatterPoint = {
   x: number;
@@ -68,13 +69,16 @@ export const ScatterPlotPop: React.FC<ScatterPlotPopProps> = ({
   labelColor = "rgba(250,250,250,0.52)",
   xLabel,
   yLabel,
-  durationInFrames = 16,
-  staggerInFrames = 2.5,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 16);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 2.5);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

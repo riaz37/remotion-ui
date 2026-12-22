@@ -4,7 +4,7 @@ import {
   resolveSpringConfig,
   type MotionSpring,
 } from "./motion-primitive";
-import { EASING_ENTER, EASING_EXIT } from "./timing";
+import { EASING_ENTER, EASING_EXIT, useDefaultFrames } from "./timing";
 
 /**
  * The splitting layer every text effect composes against.
@@ -242,7 +242,7 @@ export type SplitTimingOptions = {
   frame?: number;
 };
 
-/** Stagger defaults per mode: a character needs far less spacing than a line. */
+/** Stagger defaults per mode, at 30 fps: a character needs far less spacing than a line. */
 export const SPLIT_STAGGER_DEFAULTS: Record<SplitMode, number> = {
   chars: 2,
   words: 4,
@@ -337,8 +337,11 @@ export function useSplitText({
   // Every optional field is defaulted before it is read. Spreading an options
   // object straight into `spring()` lets an explicit `undefined` overwrite a
   // default and the whole animation silently resolves to NaN.
-  const stagger = staggerInFrames ?? SPLIT_STAGGER_DEFAULTS[mode];
-  const duration = Math.max(1, Math.round(durationInFrames ?? SPLIT_DURATION_DEFAULTS[mode]));
+  const stagger = useDefaultFrames(staggerInFrames, SPLIT_STAGGER_DEFAULTS[mode]);
+  const duration = Math.max(
+    1,
+    Math.round(useDefaultFrames(durationInFrames, SPLIT_DURATION_DEFAULTS[mode])),
+  );
   const delay = Math.max(0, Math.round(delayInFrames));
   const exitFrames =
     exitInFrames === undefined

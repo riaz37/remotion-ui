@@ -44,10 +44,10 @@ export const BentoPan: React.FC<BentoPanProps> = ({
   backgroundColor = "#080810",
   tiles = DEFAULT_TILES,
 }) => {
-  const frame = useCurrentFrame();
   const { fps, width, height, durationInFrames } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
 
-  const windowFrames = Number.isFinite(durationInFrames) ? durationInFrames : 180;
+  const windowFrames = Number.isFinite(durationInFrames) ? (durationInFrames * 30) / fps : 180;
   /** The pan runs out with a quarter of the window left for the exit beat. */
   const panEnd = Math.max(30, Math.round(windowFrames * 0.72));
   /**
@@ -67,7 +67,7 @@ export const BentoPan: React.FC<BentoPanProps> = ({
   // A slow breathing rotation keeps the hold visually alive between the pan
   // settling and the exit beat kicking in. 100-frame period, so the 15/50/90
   // samples land on three different phases.
-  const breathe = Math.sin((frame / fps) * Math.PI * 0.6) * 0.5;
+  const breathe = Math.sin((frame / 30) * Math.PI * 0.6) * 0.5;
 
   const exit = interpolate(frame, [exitStart, windowFrames], [0, 1], clamp);
   const exitScale = interpolate(exit, [0, 1], [1, 1.08], {
@@ -104,7 +104,7 @@ export const BentoPan: React.FC<BentoPanProps> = ({
         {tiles.map((tile, i) => {
           const enter = spring({
             frame: frame - i * 2,
-            fps,
+            fps: 30,
             config: { damping: 20, stiffness: 100, mass: 0.85 },
             durationInFrames: 24,
           });

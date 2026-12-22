@@ -1,50 +1,16 @@
 "use client";
 
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Img } from "remotion";
 import { NewsTickerBar } from "../../registry/bases/default/scenes/news-ticker-bar";
-import { PreviewFrame } from "./preview-frame";
-
-/** Stand-in for the broadcast feed above the bar. */
-const BroadcastBackdrop: React.FC = () => (
-  <AbsoluteFill
-    style={{
-      background:
-        "radial-gradient(ellipse at 46% 30%, rgba(249,115,98,0.14), transparent 42%), linear-gradient(180deg, #0d0e14 0%, #16171f 56%, #06070b 100%)",
-    }}
-  >
-    <div
-      style={{
-        position: "absolute",
-        left: "9%",
-        top: "16%",
-        width: "42%",
-        height: 16,
-        borderRadius: 999,
-        background: "rgba(255,255,255,0.5)",
-      }}
-    />
-    <div
-      style={{
-        position: "absolute",
-        left: "9%",
-        top: "27%",
-        width: "26%",
-        height: 12,
-        borderRadius: 999,
-        background: "rgba(255,255,255,0.18)",
-      }}
-    />
-  </AbsoluteFill>
-);
+import { DEMO_PHOTO_SRC } from "@/lib/demo-assets";
 
 /**
- * The crawl never stops, so every audit sample lands on a different headline
- * position and no exit is needed. Frames 18 / 60 / 108 differ by roughly a
- * hundred pixels of travel each.
+ * Over a picture, since the bar is transparent around itself. `holdSeconds`
+ * puts the 90% sample (frame 108 of 120 = 3.6s) inside the exit sweep.
  */
 export const NewsTickerBarPreview: React.FC = () => (
-  <PreviewFrame lane="blocks" padding={0}>
-    <BroadcastBackdrop />
+  <AbsoluteFill>
+    <Img src={DEMO_PHOTO_SRC} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
     <NewsTickerBar
       flag="Breaking"
       headlines={[
@@ -54,6 +20,7 @@ export const NewsTickerBarPreview: React.FC = () => (
       ]}
       strapline="Live from the RemotionUI newsroom"
       timestamp="21:04"
+      holdSeconds={3.27}
     />
-  </PreviewFrame>
+  </AbsoluteFill>
 );

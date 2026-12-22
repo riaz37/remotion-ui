@@ -1,12 +1,17 @@
 ---
 title: Device Mockup Zoom
-description: Cinematic laptop, phone, or browser mockup with staged UI and slow camera pullback.
+description: The scene opens on the screen, then the camera pulls back to the flat device and the title.
 ---
 
-import { DeviceMockupZoomPreview } from "@/components/previews/device-mockup-zoom";
+import { DeviceMockupZoomPreview } from '@/components/previews/device-mockup-zoom';
 
 <ComponentPage name="device-mockup-zoom" preview={DeviceMockupZoomPreview}>
 
-Device mockup scene with a physical laptop shell by default, plus phone and browser variants. Pass `src` or `children` to replace the default staged app screen; add `title` and `subtitle` only when the shot needs a caption.
+The scene opens with the screen filling the frame. At `pullAtSeconds` the
+camera pulls back to set it into a flat laptop, browser or phone, and the title
+wipes in beside it (above it in portrait). Pass `children` for your own screen,
+`src` for an image, or neither for the sample dashboard.
+
+With `holdSeconds` the camera pushes back into the screen.
 
 </ComponentPage>

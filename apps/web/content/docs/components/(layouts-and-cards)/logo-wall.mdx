@@ -1,29 +1,20 @@
 ---
 title: Logo Wall
-description: A client wall that comes up to colour. Tiles land grey, then warm to their brand colours on a diagonal sweep.
+description: A split-flap board. Each name clatters into place, then its tile floods with the brand colour.
 ---
 
 import { LogoWallPreview } from '@/components/previews/logo-wall';
 
 <ComponentPage name="logo-wall" preview={LogoWallPreview}>
 
-Tiles arrive quickly in reading order so the wall is whole within a second, and
-then the colour sweeps across it diagonally. Splitting the two is the whole
-trick: if the arrival is the slow part, the scene spends its first beats looking
-half-built, and the greyscale-to-colour idea never gets a stage to happen on.
+Every name flips through a few letters before it lands, in a wave that crosses
+the wall on the diagonal. Once a name has landed its tile takes the logo's `color`.
+`holdSeconds` flips every letter back to blank.
 
-The sweep is driven by `row + column` rather than by index, so it crosses the
-wall as a wave at any grid width instead of running down it like a list.
+Each letter is a cell on the board, so the longest name sets the size of all of
+them. Two tiles per row is the default in landscape and one in portrait. More
+columns or longer names make every letter smaller.
 
-Grey is produced by one `saturate()` on the tile, not by a second set of grey
-colours. The wordmark and the mark both carry their brand colour the whole time
-and the filter takes it away, so the monochrome stage is a true desaturation of
-the finished tile: swap in your own colours and the grey stage follows for
-free. Brightness moves with saturation, because a desaturated tile at full
-brightness looks muddy rather than monochrome.
-
-Wordmarks are text, so there are no image assets to bundle or fail to load in a
-headless render. Pass `glyph` when a brand's mark is not just its first
-letter.
+Set your brand with `color` on each logo, `backgroundColor` and `fontFamily`.
 
 </ComponentPage>

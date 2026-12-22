@@ -10,6 +10,7 @@ import {
 } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
 import { getPathDrawStyles } from "@/remotion/lib/path-utils";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type SparklineSeries = {
   label: string;
@@ -74,13 +75,16 @@ export const SparklineRow: React.FC<SparklineRowProps> = ({
   inkColor = "#fafafa",
   labelColor = "rgba(250,250,250,0.55)",
   showArea = true,
-  durationInFrames = 34,
-  staggerInFrames = 12,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 34);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 12);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
   // Two stacks on one composition would otherwise share gradient ids and the

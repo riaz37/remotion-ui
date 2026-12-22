@@ -42,7 +42,8 @@
         "@remotion/transitions"
       ],
       "registryDependencies": [
-        "springs"
+        "springs",
+        "timing"
       ],
       "files": [
         {
@@ -90,6 +91,60 @@
       "files": [
         {
           "path": "registry/bases/default/lib/text-emphasis.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "scene-finish",
+      "type": "registry:lib",
+      "description": "Letter rise with underline and marker emphasis, slow push on holds, and an exit that leaves at speed, shared by the headline scenes",
+      "dependencies": [
+        "remotion"
+      ],
+      "registryDependencies": [
+        "timing",
+        "text-emphasis"
+      ],
+      "files": [
+        {
+          "path": "registry/bases/default/lib/scene-finish.tsx",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "font-ready",
+      "type": "registry:lib",
+      "description": "useFontReady: holds the render until a web font face is loaded, so measureText and fitText measure the face that is drawn",
+      "dependencies": [
+        "remotion"
+      ],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "registry/bases/default/lib/font-ready.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "poster",
+      "type": "registry:lib",
+      "description": "Flat full-bleed palette, contrast-aware ink, measured type fitting, and a frame that waits for the display face and blurs fast moves",
+      "dependencies": [
+        "remotion",
+        "@remotion/google-fonts",
+        "@remotion/layout-utils"
+      ],
+      "registryDependencies": [
+        "font-ready",
+        "motion-blur",
+        "timing"
+      ],
+      "files": [
+        {
+          "path": "registry/bases/default/lib/poster.tsx",
           "type": "registry:lib"
         }
       ]
@@ -383,6 +438,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "layout",
         "motion-tokens",
         "text-emphasis"
@@ -459,6 +515,7 @@
         "@remotion/transitions"
       ],
       "registryDependencies": [
+        "spatial-push",
         "transition-timing"
       ],
       "files": [
@@ -471,15 +528,14 @@
     {
       "name": "lower-third",
       "type": "registry:block",
-      "description": "Name plate that plays its whole life: wipes out from the frame edge, settles, holds, then retreats the way it came",
+      "description": "Paper ribbon pulled out of the frame edge: the role folds down from it, the badge folds up, and it all goes back",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -491,15 +547,14 @@
     {
       "name": "title-card",
       "type": "registry:block",
-      "description": "Opening card where each headline line rises out of its own mask and one sweep of light crosses it as it stands",
+      "description": "Headline cut in two: the halves of every line fly in from opposite sides, then shut into whole letters",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -511,15 +566,14 @@
     {
       "name": "feature-list",
       "type": "registry:block",
-      "description": "List being ticked off: each row arrives in turn, its rule draws across, and its check strokes in behind it",
+      "description": "Full-bleed sheets stack up: the newest has the frame, the next one ticks it off and presses it to a strip",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -531,15 +585,15 @@
     {
       "name": "stat-card",
       "type": "registry:block",
-      "description": "A number landing: the ring fills while the counter rolls, then the label and the change against the last period settle",
+      "description": "The frame is the meter: colour fills it to the previous level, then moves by exactly the change",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "chart-utils",
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -551,16 +605,15 @@
     {
       "name": "quote-card",
       "type": "registry:block",
-      "description": "Pull quote read aloud: the mark draws, the quote rises line by line, a marker sweeps the phrase, the attribution lands last",
+      "description": "Two quote marks slam together, push apart to opposite corners, and leave the quote between them",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens",
-        "text-emphasis"
+        "poster",
+        "text-emphasis",
+        "timing"
       ],
       "files": [
         {
@@ -572,15 +625,14 @@
     {
       "name": "end-card",
       "type": "registry:block",
-      "description": "Outro built in the order a viewer acts on it: title, button assembling under its label, address typing, channels, one pulse",
+      "description": "The call to action opens at full size, then the frame shrinks into the button and uncovers the rest of the card",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -634,7 +686,8 @@
         "feature-list",
         "stat-card",
         "end-card",
-        "motion-tokens"
+        "motion-tokens",
+        "timing"
       ],
       "composition": {
         "id": "Showcase",
@@ -788,6 +841,7 @@
         "@remotion/paths"
       ],
       "registryDependencies": [
+        "timing",
         "path-utils",
         "motion-tokens"
       ],
@@ -1064,6 +1118,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -1081,6 +1136,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "springs"
       ],
       "files": [
@@ -1110,15 +1166,15 @@
     {
       "name": "device-mockup-zoom",
       "type": "registry:block",
-      "description": "Cinematic laptop, phone, or browser mockup with staged UI and slow camera pullback",
+      "description": "A product screen, then the device it lives on: the camera pulls back from the screen to a flat laptop, browser or phone.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "layout",
-        "motion-tokens",
-        "springs"
+        "poster",
+        "timing",
+        "motion-tokens"
       ],
       "files": [
         {
@@ -1130,18 +1186,16 @@
     {
       "name": "caption-scene",
       "type": "registry:block",
-      "description": "Lower-third TikTok-style captions synced to audio",
+      "description": "Captions as big display words with a slab of colour that jumps from word to word with the voice.",
       "dependencies": [
         "remotion",
         "@remotion/captions",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "caption-highlight",
-        "caption-utils",
-        "layout",
-        "karaoke-captions",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "caption-utils"
       ],
       "files": [
         {
@@ -1153,17 +1207,16 @@
     {
       "name": "audiogram-scene",
       "type": "registry:block",
-      "description": "Podcast audiogram layout with spectrum bars",
+      "description": "An audiogram as a poster: the voice stands on the bottom edge as a skyline of solid columns, with the title set large on top of it.",
       "dependencies": [
         "remotion",
         "@remotion/media-utils",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "audiogram-bars",
-        "fade-in",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "audio-viz-utils"
       ],
       "files": [
         {
@@ -1175,16 +1228,15 @@
     {
       "name": "logo-reveal",
       "type": "registry:block",
-      "description": "Logo mark draw-on with wordmark and tagline beats",
+      "description": "The camera rides the pen as the mark is drawn, pulls back, and the name slides out from behind it",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "path-draw",
-        "layout",
-        "motion-tokens",
-        "springs"
+        "path-utils",
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -1196,7 +1248,7 @@
     {
       "name": "map-flight",
       "type": "registry:block",
-      "description": "Animated map flyover with route reveal and markers",
+      "description": "Flight between two points on a real map: the camera climbs, follows the route as it draws, and lands; departure and arrival unroll as slabs.",
       "dependencies": [
         "remotion",
         "maplibre-gl",
@@ -1207,8 +1259,9 @@
         "map-route",
         "map-markers",
         "map-utils",
-        "layout",
-        "motion-tokens"
+        "motion-tokens",
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -1220,16 +1273,14 @@
     {
       "name": "auto-fit-title",
       "type": "registry:block",
-      "description": "Headline sized to the frame it is given, then assembled word by word so any length lands the same way",
+      "description": "Headline that refits itself to the frame every time a word is added, and leaves by outgrowing it",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens",
-        "text-fit-utils"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -1255,7 +1306,8 @@
         "caption-scene",
         "end-card",
         "motion-tokens",
-        "sample-media"
+        "sample-media",
+        "timing"
       ],
       "composition": {
         "id": "SocialClip",
@@ -1378,6 +1430,7 @@
         "@remotion/paths"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "path-utils",
         "motion-tokens"
@@ -1398,6 +1451,7 @@
         "@remotion/paths"
       ],
       "registryDependencies": [
+        "timing",
         "path-utils",
         "motion-tokens",
         "springs"
@@ -1412,17 +1466,16 @@
     {
       "name": "media-frame",
       "type": "registry:block",
-      "description": "One piece of media presented: the frame opens like a shutter under a slow push, then the title masks up and the caption settles",
+      "description": "One piece of media between two leaves of colour: a title card that parts along its centre line, carrying the title up and the caption down.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts",
         "@remotion/media"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "media-utils",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "media-utils"
       ],
       "files": [
         {
@@ -1434,20 +1487,16 @@
     {
       "name": "media-sequence",
       "type": "registry:block",
-      "description": "Edited run of shots pushed on one after another, with a chapter strip that fills through the item playing",
+      "description": "Edited run of full-bleed shots: a slab of colour crosses the frame between two of them and each shot's label unrolls where the slab left.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts",
-        "@remotion/transitions"
+        "@remotion/media"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "media-utils",
-        "motion-tokens",
-        "media-frame",
-        "transition-fade",
-        "transition-slide"
+        "poster",
+        "timing",
+        "media-utils"
       ],
       "files": [
         {
@@ -1459,17 +1508,16 @@
     {
       "name": "split-screen",
       "type": "registry:block",
-      "description": "Before/after that is actually made: panels meet at the divider, labels land, and the divider can travel across to leave one side whole",
+      "description": "Before and after cracked open from one bar: the divider strikes, both panels open outward from it, and it can wipe the first picture away.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts",
         "@remotion/media"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "media-utils",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "media-utils"
       ],
       "files": [
         {
@@ -1481,17 +1529,16 @@
     {
       "name": "b-roll-stack",
       "type": "registry:block",
-      "description": "Deck of supporting shots dealt one at a time: each rides to the front with its label while the last slides back into the stack",
+      "description": "Supporting shots thrown onto a pile like prints: each flies in spinning, lands at its own tilt and drops its label from its border.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts",
         "@remotion/media"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "media-utils",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "media-utils"
       ],
       "files": [
         {
@@ -1503,16 +1550,14 @@
     {
       "name": "caption-bumper",
       "type": "registry:block",
-      "description": "Between-beats card that punches its line in word by word, draws a rule under it, and wipes out when its hold is over",
+      "description": "Type under pressure: each line arrives as tall as the frame and squashes the ones before it, then they share the card",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens",
-        "text-fit-utils"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -1524,15 +1569,15 @@
     {
       "name": "animated-bar-chart",
       "type": "registry:block",
-      "description": "Ranked bar chart scene with a value axis",
+      "description": "Full-frame bar chart: the leader breaks the scale, the others drop, and the title lands in the space they free",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
         "chart-utils",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -1544,17 +1589,15 @@
     {
       "name": "metric-ticker",
       "type": "registry:block",
-      "description": "KPI cards that count themselves in",
+      "description": "A skyline of recent history runs across the frame while each number counts up over its own stretch",
       "dependencies": [
         "remotion",
-        "@remotion/paths",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "line-chart-draw",
         "chart-utils",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -1566,15 +1609,14 @@
     {
       "name": "timeline-steps",
       "type": "registry:block",
-      "description": "Process walked step by step: the rail draws ahead of a travelling head that lands on each step, works it through a closing ring, then checks it off",
+      "description": "Steps ride the rim of a wheel bigger than the frame, come up one notch at a time, then fan out to be read together",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -1586,15 +1628,15 @@
     {
       "name": "callout-spotlight",
       "type": "registry:block",
-      "description": "Spotlight that is aimed: the mask closes from the whole frame onto the target, a ring pings it, then a connector draws out to the callout",
+      "description": "A region of a capture lifted out and tagged: the frame is knocked back, the region rises with an outline, and a tag unfolds from its edge.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "layout"
       ],
       "files": [
         {
@@ -1606,17 +1648,16 @@
     {
       "name": "zoom-pan-frame",
       "type": "registry:block",
-      "description": "Camera move on a still driven by focal points, settling before the cut, with an optional label chip",
+      "description": "Camera move on a still driven by focal points: crop marks close in on the subject ahead of the camera, then a label unrolls under them.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts",
         "@remotion/media"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "media-utils",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "media-utils"
       ],
       "files": [
         {
@@ -1628,15 +1669,15 @@
     {
       "name": "code-reveal",
       "type": "registry:block",
-      "description": "Editor window that writes a syntax-highlighted file character by character, then focuses the lines that matter",
+      "description": "A listing written large across the frame, then bands sweeping under the highlighted lines while the rest recedes.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "ai-composer-utils",
-        "code-syntax",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "code-syntax"
       ],
       "files": [
         {
@@ -1648,16 +1689,15 @@
     {
       "name": "hook-card",
       "type": "registry:block",
-      "description": "Short-form opener where the hook rises line by line out of its mask and an underline draws under the promise",
+      "description": "Short-form opener: lines push the headline open, a marker hits the promise, then grows into the whole background",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens",
-        "text-emphasis"
+        "poster",
+        "text-emphasis",
+        "timing"
       ],
       "files": [
         {
@@ -1669,17 +1709,16 @@
     {
       "name": "talking-head-layout",
       "type": "registry:block",
-      "description": "Talking-head clip frame that opens on the speaker, slides a name plate out from behind it, and plays the spoken lines in a reserved caption zone with the waveform reacting",
+      "description": "Speaking clip as a poster: the speaker's panel slides in, the name slides out from behind it, and the spoken lines play word by word under it.",
       "dependencies": [
         "remotion",
-        "@remotion/media",
-        "@remotion/google-fonts"
+        "@remotion/google-fonts",
+        "@remotion/media"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
+        "poster",
+        "timing",
         "media-utils",
-        "motion-tokens",
         "waveform-line"
       ],
       "files": [
@@ -1692,16 +1731,14 @@
     {
       "name": "comment-callout",
       "type": "registry:block",
-      "description": "Viewer comment answered on screen: it lands from the feed, the ask is marked up, the creator hearts it, and the reply is typed and sent",
+      "description": "A viewer comment answered: set large, a marker sweeps under the ask, the heart fills, and the reply slides in as a slab and is typed out.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "ai-composer-utils",
-        "code-syntax",
-        "motion-tokens",
-        "text-emphasis"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -1727,7 +1764,8 @@
         "end-card",
         "transition-fade",
         "motion-tokens",
-        "sample-media"
+        "sample-media",
+        "timing"
       ],
       "files": [
         {
@@ -1754,7 +1792,8 @@
         "end-card",
         "transition-fade",
         "chart-utils",
-        "motion-tokens"
+        "motion-tokens",
+        "timing"
       ],
       "composition": {
         "id": "DataStory",
@@ -1790,7 +1829,8 @@
         "end-card",
         "transition-fade",
         "motion-tokens",
-        "sample-media"
+        "sample-media",
+        "timing"
       ],
       "composition": {
         "id": "CreatorReel",
@@ -1828,7 +1868,8 @@
         "transition-fade",
         "fade-in",
         "layout",
-        "motion-tokens"
+        "motion-tokens",
+        "timing"
       ],
       "composition": {
         "id": "PodcastClip",
@@ -1908,6 +1949,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "layout",
         "springs"
       ],
@@ -1926,6 +1968,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "layout",
         "motion-tokens"
       ],
@@ -1962,6 +2005,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "layout"
       ],
       "files": [
@@ -1979,6 +2023,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "layout"
       ],
       "files": [
@@ -2032,6 +2077,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "layout",
         "motion-tokens"
       ],
@@ -2045,14 +2091,15 @@
     {
       "name": "terminal-simulator",
       "type": "registry:block",
-      "description": "Terminal window that types a command, streams spinner-to-check build steps with timings, then returns the prompt",
+      "description": "A command run large: typed at the prompt, steps spinning to their glyphs, and the summary landing on a slab of colour.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "ai-composer-utils",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "code-syntax"
       ],
       "files": [
         {
@@ -2064,15 +2111,15 @@
     {
       "name": "code-accordion",
       "type": "registry:block",
-      "description": "Stepped walkthrough where each section opens, writes its code, is checked off, and closes behind the next",
+      "description": "Steps as rows that open one at a time: the open row fills with colour and its code is written beneath it.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "ai-composer-utils",
-        "code-syntax",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "code-syntax"
       ],
       "files": [
         {
@@ -2084,15 +2131,15 @@
     {
       "name": "code-diff-wipe",
       "type": "registry:block",
-      "description": "Diff patch landing line by line: an apply front travels the file, removals collapse, additions open and write in",
+      "description": "A patch landing on a file set large: a front travels down, removed lines strike and collapse, added lines open and write in.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "ai-composer-utils",
-        "code-syntax",
-        "motion-tokens"
+        "poster",
+        "timing",
+        "code-syntax"
       ],
       "files": [
         {
@@ -2104,16 +2151,14 @@
     {
       "name": "data-flow-pipes",
       "type": "registry:block",
-      "description": "Pipeline running end to end: stages come up in order, pipes draw between them, and a stream of payloads hops through, lighting each stage and ticking its tally",
+      "description": "A pipeline running as a relay: payloads travel hop by hop, and each stage flashes and ticks its tally as one lands.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens",
-        "path-utils"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -2125,16 +2170,14 @@
     {
       "name": "drag-drop-flow",
       "type": "registry:block",
-      "description": "Cursor drags a file out of a media library into a drop zone that arms, catches it, and uploads it to completion",
+      "description": "A file dragged from a list into a drop zone that fills with colour from the floor up as the upload runs.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens",
-        "path-utils"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -2146,15 +2189,14 @@
     {
       "name": "chat-to-preview",
       "type": "registry:block",
-      "description": "Prompt-to-render loop: the ask types into the composer and sends into the thread, the answer streams back, and the preview assembles from wireframe to rendered scene",
+      "description": "A prompt turned into a page: the request is sent, the answer streams while the preview builds, then the preview floods with colour.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -2176,7 +2218,8 @@
         "multi-device-lineup",
         "transition-fade",
         "layout",
-        "motion-tokens"
+        "motion-tokens",
+        "timing"
       ],
       "composition": {
         "id": "HeroDeviceAssemble",
@@ -2261,7 +2304,8 @@
         "title-card",
         "chat-to-preview",
         "transition-fade",
-        "motion-tokens"
+        "motion-tokens",
+        "timing"
       ],
       "composition": {
         "id": "BrowserFlow",
@@ -2323,7 +2367,8 @@
         "claude-chat",
         "v0",
         "claude-code",
-        "opencode"
+        "opencode",
+        "timing"
       ],
       "composition": {
         "id": "AiComposerShowcase",
@@ -2382,7 +2427,8 @@
         "device-mockup-zoom",
         "transition-fade",
         "motion-tokens",
-        "layout"
+        "layout",
+        "timing"
       ],
       "composition": {
         "id": "DeployReveal",
@@ -2413,7 +2459,8 @@
         "animated-bar-chart",
         "chart-utils",
         "motion-tokens",
-        "directional-wipe"
+        "directional-wipe",
+        "timing"
       ],
       "composition": {
         "id": "DashboardPopulate",
@@ -2470,7 +2517,8 @@
         "title-card",
         "code-reveal",
         "motion-tokens",
-        "transition-fade"
+        "transition-fade",
+        "timing"
       ],
       "composition": {
         "id": "LandingCodeShowcase",
@@ -2908,6 +2956,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "split-text-chars",
         "text-split"
       ],
@@ -2944,6 +2993,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "split-text-chars",
         "text-split"
       ],
@@ -2981,6 +3031,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "split-text-chars",
         "text-split"
       ],
@@ -2999,6 +3050,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "split-text-chars",
         "text-split",
         "layout"
@@ -3018,6 +3070,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "split-text-chars",
         "text-split"
       ],
@@ -3113,7 +3166,9 @@
       "dependencies": [
         "remotion"
       ],
-      "registryDependencies": [],
+      "registryDependencies": [
+        "timing"
+      ],
       "files": [
         {
           "path": "registry/bases/default/primitives/animated-noise-grain.tsx",
@@ -3163,6 +3218,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-wrapper"
       ],
       "files": [
@@ -3179,10 +3235,27 @@
       "dependencies": [
         "remotion"
       ],
-      "registryDependencies": [],
+      "registryDependencies": [
+        "timing"
+      ],
       "files": [
         {
           "path": "registry/bases/default/primitives/glow-pulse.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "motion-blur",
+      "type": "registry:ui",
+      "description": "Real motion blur for full-frame shots: averages several moments inside the shutter, only on the frames you mark as fast",
+      "dependencies": [
+        "remotion"
+      ],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "registry/bases/default/primitives/motion-blur.tsx",
           "type": "registry:ui"
         }
       ]
@@ -3194,7 +3267,9 @@
       "dependencies": [
         "remotion"
       ],
-      "registryDependencies": [],
+      "registryDependencies": [
+        "timing"
+      ],
       "files": [
         {
           "path": "registry/bases/default/primitives/motion-trail.tsx",
@@ -3210,6 +3285,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-wrapper"
       ],
       "files": [
@@ -3226,7 +3302,9 @@
       "dependencies": [
         "remotion"
       ],
-      "registryDependencies": [],
+      "registryDependencies": [
+        "timing"
+      ],
       "files": [
         {
           "path": "registry/bases/default/primitives/orbit-motion.tsx",
@@ -3242,6 +3320,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -3258,7 +3337,9 @@
       "dependencies": [
         "remotion"
       ],
-      "registryDependencies": [],
+      "registryDependencies": [
+        "timing"
+      ],
       "files": [
         {
           "path": "registry/bases/default/primitives/scanline-crt.tsx",
@@ -3274,6 +3355,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3292,6 +3374,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3310,6 +3393,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3328,6 +3412,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3346,6 +3431,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3364,6 +3450,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -3381,6 +3468,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens",
         "path-utils"
@@ -3400,6 +3488,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -3417,6 +3506,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3435,6 +3525,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3453,6 +3544,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -3470,6 +3562,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3488,6 +3581,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3506,6 +3600,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3524,6 +3619,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "chart-utils",
         "motion-tokens"
       ],
@@ -3542,6 +3638,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -3560,6 +3657,7 @@
         "@remotion/captions"
       ],
       "registryDependencies": [
+        "timing",
         "caption-utils",
         "layout",
         "motion-tokens"
@@ -3579,6 +3677,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -3596,6 +3695,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "caption-utils",
         "motion-tokens"
       ],
@@ -3614,6 +3714,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "caption-utils",
         "motion-tokens"
       ],
@@ -3632,6 +3733,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "caption-utils",
         "motion-tokens"
       ],
@@ -3729,15 +3831,14 @@
     {
       "name": "poll-overlay",
       "type": "registry:block",
-      "description": "Question with bars filling to results",
+      "description": "Options fight for room over footage: each block pushes the others as votes come in, until its height is its share",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3749,14 +3850,14 @@
     {
       "name": "reaction-burst",
       "type": "registry:block",
-      "description": "Narrowed: hearts/likes rising continuously",
+      "description": "A steady stream of reactions up one edge, each riding a colour disc that launches, sways and shrinks away.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3768,14 +3869,14 @@
     {
       "name": "countdown-timer",
       "type": "registry:block",
-      "description": "Numeric or ring countdown to zero",
+      "description": "The frame is the clock face: once a second a hand goes round all of it and leaves the next number on the next colour",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3787,15 +3888,14 @@
     {
       "name": "sports-scorebug",
       "type": "registry:block",
-      "description": "Broadcast score furniture with clock",
+      "description": "Solid-block score bug: teams unfold out of the clock, and a score floods the whole bug in the scoring team's colour",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3807,14 +3907,14 @@
     {
       "name": "news-ticker-bar",
       "type": "registry:block",
-      "description": "Broadcast lower ticker with headlines",
+      "description": "Broadcast bar: the flag colour sweeps across to open it, then pulls back and uncovers a crawl already moving.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3826,15 +3926,14 @@
     {
       "name": "form-fill-sequence",
       "type": "registry:block",
-      "description": "Fields typing and validating in order",
+      "description": "A form filled in front of the viewer: values typed at their own pace, each field's line filling into a slab when complete.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3846,15 +3945,14 @@
     {
       "name": "notification-stack",
       "type": "registry:block",
-      "description": "Toasts stacking and dismissing",
+      "description": "Toasts as slabs of colour that slide in, push the stack along and drain to ink as their own timer.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3866,15 +3964,14 @@
     {
       "name": "tab-switch-panel",
       "type": "registry:block",
-      "description": "Tab bar with cross-fading panels",
+      "description": "Tabs that switch: a slab slides along the tab row and the new panel pushes the old one out in the same direction.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3886,15 +3983,14 @@
     {
       "name": "search-results-populate",
       "type": "registry:block",
-      "description": "Query typed, results streaming in and ranking",
+      "description": "A search that answers: the query typed large, results streaming in, then the list re-ranking by score in one move.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3906,15 +4002,14 @@
     {
       "name": "file-tree-reveal",
       "type": "registry:block",
-      "description": "Directory tree expanding node by node",
+      "description": "A project tree growing row by row out of its folders' indents, then a slab sweeping under the selected file.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3926,15 +4021,14 @@
     {
       "name": "kanban-move",
       "type": "registry:block",
-      "description": "Cards moving across columns",
+      "description": "Kanban board where a card changes colour exactly as it crosses into the next column.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3946,15 +4040,14 @@
     {
       "name": "commit-graph",
       "type": "registry:block",
-      "description": "Branch/merge graph drawing itself",
+      "description": "History written as it happens: the pen draws each edge, the commit stamps onto its lane, and its message slides out.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3966,15 +4059,14 @@
     {
       "name": "comparison-table",
       "type": "registry:block",
-      "description": "Multi-column feature matrix",
+      "description": "Columns are solid strips and every \"no\" is punched clean out of them, row by row",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -3986,15 +4078,15 @@
     {
       "name": "pricing-card",
       "type": "registry:block",
-      "description": "Tier card with price roll and features",
+      "description": "The price rolls up while a receipt is pulled out of the frame edge, one jerk per feature, then tears off",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "chart-utils",
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -4006,15 +4098,14 @@
     {
       "name": "faq-accordion",
       "type": "registry:block",
-      "description": "Narrowed: Q/A text rows expanding",
+      "description": "Flip chart: each question takes a page, shrinks to make room for its answer, then the page turns up to the next",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -4026,15 +4117,14 @@
     {
       "name": "team-grid",
       "type": "registry:block",
-      "description": "Avatar grid with role labels on stagger",
+      "description": "A deal of full-bleed cards: each turns up showing giant initials, then turns over again to name and role",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -4046,15 +4136,14 @@
     {
       "name": "logo-wall",
       "type": "registry:block",
-      "description": "Client logo grid, grayscale to color",
+      "description": "Split-flap board: each name clatters through a few letters into place, in a wave across the wall, then its tile floods with the brand colour",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -4066,15 +4155,14 @@
     {
       "name": "changelog-entry",
       "type": "registry:block",
-      "description": "Version header with categorized change rows",
+      "description": "Release note with an odometer version, where each line acts out its verb: added, fixed, changed or removed",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -4086,15 +4174,14 @@
     {
       "name": "roadmap-lanes",
       "type": "registry:block",
-      "description": "Swimlanes of shipped/building/planned",
+      "description": "Progress read in the words: shipped work is solid, work in progress fills its letters to how far along it is, planned work is an outline",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -4106,15 +4193,14 @@
     {
       "name": "org-chart-build",
       "type": "registry:block",
-      "description": "Hierarchy assembling top-down",
+      "description": "Org chart as the whole frame: each level drops out from under the one above, every block as wide as its team.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -4126,15 +4212,14 @@
     {
       "name": "quiz-question",
       "type": "registry:block",
-      "description": "Question, options, correct-answer reveal",
+      "description": "Answers tile the frame and compete for it: the pick swells, then the right answer pushes the others out",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -4146,15 +4231,14 @@
     {
       "name": "weather-card",
       "type": "registry:block",
-      "description": "Conditions with animated iconography",
+      "description": "The frame is the temperature: its colour warms with the number as it counts, and the forecast rises as columns in each day's colour",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -4166,15 +4250,14 @@
     {
       "name": "calendar-month-fill",
       "type": "registry:block",
-      "description": "Month grid populating with events",
+      "description": "A month read through: a sweep spends the days, event days flood with colour and each name takes the header.",
       "dependencies": [
         "remotion",
         "@remotion/google-fonts"
       ],
       "registryDependencies": [
-        "code-syntax",
-        "layout",
-        "motion-tokens"
+        "poster",
+        "timing"
       ],
       "files": [
         {
@@ -4191,6 +4274,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -4208,6 +4292,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -4225,6 +4310,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens",
         "path-morph"
       ],
@@ -4243,6 +4329,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "path-morph"
       ],
       "files": [
@@ -4260,6 +4347,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens",
         "path-utils"
       ],
@@ -4278,6 +4366,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -4295,6 +4384,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens",
         "path-morph"
       ],
@@ -4331,6 +4421,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [
@@ -4348,6 +4439,7 @@
         "remotion"
       ],
       "registryDependencies": [
+        "timing",
         "motion-tokens"
       ],
       "files": [

@@ -1,5 +1,6 @@
 import { Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type RgbGlitchTextProps = {
   text: string;
@@ -72,8 +73,10 @@ export const RgbGlitchText: React.FC<RgbGlitchTextProps> = ({
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const fontSize = fontSizeProp ?? scaleFont(92, width);
-  const start = glitchStartFrame ?? delayInFrames + 10;
-  const duration = Math.max(6, glitchDurationInFrames ?? durationInFrames ?? 30);
+  const glitchFrames = useDefaultFrames(undefined, 30);
+  const glitchDelay = useDefaultFrames(undefined, 10);
+  const start = glitchStartFrame ?? delayInFrames + glitchDelay;
+  const duration = Math.max(6, glitchDurationInFrames ?? durationInFrames ?? glitchFrames);
   const localFrame = frame - start;
   const safeIntensity = clamp(intensity, 0, 2);
   const normalizedSliceCount = clamp(Math.round(sliceCount), 3, 9);

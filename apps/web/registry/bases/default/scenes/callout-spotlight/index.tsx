@@ -1,13 +1,16 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
-import { Img, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { clampRectToSafeArea, getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from "remotion";
+import { clampRectToSafeArea } from "@/remotion/lib/layout";
+import {
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type SpotlightTarget = {
   x: number;
@@ -19,56 +22,150 @@ export type SpotlightTarget = {
 export type CalloutSpotlightProps = {
   title: string;
   subtitle?: string;
-  /** Small label above the title. */
+  /** Short line above the title. */
   kicker?: string;
-  /** Region to spotlight, in source pixels. */
+  /** Region to lift, in source pixels. */
   target: SpotlightTarget;
-  /** Screenshot or capture under the spotlight. */
+  /** Screenshot or capture the region is lifted out of. */
   backgroundSrc?: string;
   /** Size the target was measured against. Defaults to the composition. */
   sourceWidth?: number;
   sourceHeight?: number;
-  /** How far the rest of the frame is knocked back, 0–1. */
+  /** How far the rest of the frame is knocked back, 0 to 1. */
   dim?: number;
+  /** Colour the rest of the frame is knocked back to. Defaults to ink or paper from `theme`. */
   backgroundColor?: string;
+  /** Colour of the outline and the tag. */
   accentColor?: string;
   theme?: "dark" | "light";
-  /**
-   * Seconds after which the scene leaves. Omit to hold — correct inside a
-   * `TransitionSeries`, where the transition covers the tail, and wrong on
-   * its own, where the scene stands still for the rest of the clip.
-   */
+  /** Seconds before the tag folds away and the region drops back. Omit to hold. */
   holdSeconds?: number;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
 
-/** Beat plan in seconds. */
-const T = {
-  background: 0,
-  /** The mask closes in from the whole frame onto the target. */
-  iris: 0.3,
-  irisFor: 0.7,
-  ping: 1.0,
-  pingFor: 0.9,
-  connector: 1.05,
-  card: 1.2,
-  kicker: 1.3,
-  title: 1.4,
-  subtitle: 1.6,
-  exitFor: 0.4,
-} as const;
+const T = { dim: 0.1, lift: 0.3, tag: 0.75 } as const;
+const EXIT_FOR = 0.4;
+const LIFT = 0.06;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+type Rect = { x: number; y: number; width: number; height: number };
+export type TagSide = "right" | "left" | "below" | "above";
+
+/** The side of the target with the most room for a tag of `minW` by `minH`. */
+export function tagSide(rect: Rect, W: number, H: number, minW: number, minH: number): TagSide {
+  const room: [TagSide, number][] = [
+    ["right", (W - rect.x - rect.width) / minW],
+    ["left", rect.x / minW],
+    ["below", (H - rect.y - rect.height) / minH],
+    ["above", rect.y / minH],
+  ];
+  return room.reduce((best, next) => (next[1] > best[1] ? next : best))[0];
+}
+
+/** The target mapped into the composition through the same cover fit the capture gets. */
+export function mapTarget(target: SpotlightTarget, W: number, H: number, sw = W, sh = H): Rect {
+  const scale = Math.max(W / sw, H / sh);
+  const ox = (W - sw * scale) / 2;
+  const oy = (H - sh * scale) / 2;
+  return clampRectToSafeArea({ x: ox + target.x * scale, y: oy + target.y * scale, width: target.width * scale, height: target.height * scale }, W, H);
+}
+
+type BodyProps = Required<Pick<CalloutSpotlightProps, "title" | "target" | "dim" | "fontFamily" | "speed">> &
+  Pick<CalloutSpotlightProps, "subtitle" | "kicker" | "backgroundSrc" | "sourceWidth" | "sourceHeight" | "holdSeconds"> & { field: string; accent: string };
+
+const SpotBody: React.FC<BodyProps> = ({ title, subtitle, kicker, target, backgroundSrc, sourceWidth, sourceHeight, dim, holdSeconds, field, accent, fontFamily, speed }) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const display = (s: string) => textEm(s, fontFamily);
+  const label = (s: string) => textEm(s, fontFamily, 600, -0.02);
+  const rect = mapTarget(target, W, H, sourceWidth, sourceHeight);
+  const leave = (delay: number) => leaveProgress(t, holdSeconds, delay, EXIT_FOR);
+
+  const knock = enterProgress(t, T.dim, 0.5, EASING_SETTLE) * (1 - leave(0.15));
+  const lift = enterProgress(t, T.lift, 0.5, EASING_SETTLE) * (1 - leave(0.1));
+  const unfold = enterProgress(t, T.tag, 0.5, EASING_SETTLE) * (1 - leave(0));
+  const breathe = drift(frame, fps, 0.01);
+
+  const margin = short * 0.05;
+  const gap = short * 0.035;
+  const side = tagSide(rect, W, H, short * 0.6, short * 0.3);
+  const across = side === "right" || side === "left";
+  const tagMaxW = across ? (side === "right" ? W - rect.x - rect.width : rect.x) - gap - margin : W - margin * 2;
+  const tagMaxH = across ? H - margin * 2 : (side === "below" ? H - rect.y - rect.height : rect.y) - gap - margin;
+  const inner = short * 0.03;
+  const textW = Math.max(short * 0.2, tagMaxW - inner * 2);
+  const head = fitBlock({ text: title, maxWidth: textW, maxHeight: tagMaxH * 0.6, maxSize: short * 0.085, maxLines: 4, width: display });
+  const kick = kicker ? fitBlock({ text: kicker, maxWidth: textW, maxHeight: short * 0.06, maxSize: short * 0.046, maxLines: 1, width: label }) : undefined;
+  const sub = subtitle ? fitBlock({ text: subtitle, maxWidth: textW, maxHeight: Math.max(short * 0.06, tagMaxH * 0.3), maxSize: short * 0.05, maxLines: 3, lineHeight: 1.2, width: label }) : undefined;
+  const tagH = inner * 2 + (kick ? kick.size * 1.35 : 0) + head.lines.length * head.size * 1.02 + (sub ? sub.lines.length * sub.size * 1.2 + inner * 0.4 : 0);
+  const clampY = (y: number) => Math.min(H - margin - tagH, Math.max(margin, y));
+  const tagX = side === "right" ? rect.x + rect.width + gap : side === "left" ? undefined : Math.max(margin, Math.min(rect.x, W - margin - textW - inner * 2));
+  const tagY = across ? clampY(rect.y + rect.height / 2 - tagH / 2) : side === "below" ? rect.y + rect.height + gap : undefined;
+  const fold = { right: `inset(0 ${(1 - unfold) * 100}% 0 0)`, left: `inset(0 0 0 ${(1 - unfold) * 100}%)`, below: `inset(0 0 ${(1 - unfold) * 100}% 0)`, above: `inset(${(1 - unfold) * 100}% 0 0 0)` }[side];
+  const slide = (1 - unfold) * short * 0.06 * (side === "right" ? -1 : side === "left" ? 1 : 0);
+
+  const grow = 1 + LIFT * lift;
+  const lifted = { x: rect.x - (rect.width * (grow - 1)) / 2, y: rect.y - (rect.height * (grow - 1)) / 2, w: rect.width * grow, h: rect.height * grow };
+  const stroke = Math.max(3, short * 0.008);
+  const perimeter = 2 * (lifted.w + lifted.h);
+  const screenshot = (s: number) => (backgroundSrc ? <Img src={backgroundSrc} style={{ width: "100%", height: "100%", objectFit: "cover", scale: `${s}` }} /> : null);
+
+  return (
+    <AbsoluteFill style={{ fontFamily, whiteSpace: "nowrap" }}>
+      {screenshot(breathe)}
+      {/* The rest of the frame is knocked back toward the field colour. */}
+      <AbsoluteFill style={{ background: field, opacity: knock * dim }} />
+      {backgroundSrc ? (
+        // The region, lifted: the same picture, clipped to the target and scaled from its centre.
+        <AbsoluteFill style={{ clipPath: `inset(${lifted.y}px ${W - lifted.x - lifted.w}px ${H - lifted.y - lifted.h}px ${lifted.x}px)` }}>
+          <AbsoluteFill style={{ scale: `${grow}`, transformOrigin: `${rect.x + rect.width / 2}px ${rect.y + rect.height / 2}px` }}>{screenshot(breathe)}</AbsoluteFill>
+        </AbsoluteFill>
+      ) : null}
+      <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
+        <rect x={lifted.x} y={lifted.y} width={lifted.w} height={lifted.h} fill="none" stroke={accent} strokeWidth={stroke} strokeDasharray={perimeter} strokeDashoffset={perimeter * (1 - lift)} />
+      </svg>
+      <div
+        style={{
+          position: "absolute",
+          left: tagX,
+          right: side === "left" ? W - rect.x + gap : undefined,
+          top: tagY,
+          bottom: side === "above" ? H - rect.y + gap : undefined,
+          padding: inner,
+          background: accent,
+          color: inkOn(accent),
+          clipPath: fold,
+        }}
+      >
+        <div style={{ translate: `${slide}px 0` }}>
+          {kick ? <div style={{ fontSize: kick.size, fontWeight: 600, lineHeight: 1.35, letterSpacing: "-0.02em" }}>{kick.lines[0]}</div> : null}
+          <div style={{ fontSize: head.size, fontWeight: 800, lineHeight: 1.02, letterSpacing: `${POSTER_TRACKING}em` }}>
+            {head.lines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </div>
+          {sub ? (
+            <div style={{ marginTop: inner * 0.4, fontSize: sub.size, fontWeight: 600, lineHeight: 1.2, letterSpacing: "-0.02em" }}>
+              {sub.lines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
 
 /**
- * A spotlight that is aimed rather than drawn: the frame dims and the mask
- * closes in from the whole picture onto the target, a ring pings the region
- * once it lands, and only then does a connector draw out to the callout — so
- * the eye is taken to the thing before it is told about it.
+ * A region of a capture, lifted out and tagged. The rest of the frame is
+ * knocked back, the region rises slightly out of it while an outline draws
+ * round it, and a tag of colour unfolds from its edge on the side with the
+ * most room. With `holdSeconds` the tag folds back and the region drops.
  */
 export const CalloutSpotlight: React.FC<CalloutSpotlightProps> = ({
   title,
@@ -80,243 +177,16 @@ export const CalloutSpotlight: React.FC<CalloutSpotlightProps> = ({
   sourceHeight,
   dim = 0.72,
   backgroundColor,
-  accentColor = "#E8B86D",
+  accentColor = POSTER.gold,
   theme = "dark",
   holdSeconds,
+  fontFamily = POSTER_FONT,
   speed = 1,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(
-          frame,
-          [at(holdSeconds), at(holdSeconds + T.exitFor)],
-          [0, 1],
-          { easing: EASING.exit, ...clamp },
-        );
-
-  const portrait = height > width;
-  const u = portrait
-    ? Math.min(width / 620, height / 1120)
-    : Math.min(width / 1280, height / 720);
-
-  // The target is authored against whatever the capture was measured at, so it
-  // is mapped into the composition before anything else uses it — through the
-  // same `object-fit: cover` transform the background image gets, otherwise the
-  // spotlight lands next to the thing it is meant to be aiming at whenever the
-  // capture and the composition disagree on aspect.
-  const sw = sourceWidth ?? width;
-  const sh = sourceHeight ?? height;
-  const scale = Math.max(width / sw, height / sh);
-  const offsetX = (width - sw * scale) / 2;
-  const offsetY = (height - sh * scale) / 2;
-  const rect = clampRectToSafeArea(
-    {
-      x: offsetX + target.x * scale,
-      y: offsetY + target.y * scale,
-      width: target.width * scale,
-      height: target.height * scale,
-    },
-    width,
-    height,
-  );
-
-  const backgroundIn = ease(T.background, T.background + 0.6, EASING.editorial);
-  const iris = ease(T.iris, T.iris + T.irisFor, EASING.editorial);
-  const ping = ease(T.ping, T.ping + T.pingFor, EASING.editorial);
-  const connector = ease(T.connector, T.connector + 0.45, EASING.editorial);
-  const card = spring({
-    frame: frame - at(T.card),
-    fps,
-    config: { damping: 16, stiffness: 150, mass: 0.7 },
-  });
-  const kickerIn = kicker ? ease(T.kicker, T.kicker + 0.4) : 0;
-  const titleIn = ease(T.title, T.title + 0.45);
-  const subtitleIn = subtitle ? ease(T.subtitle, T.subtitle + 0.45) : 0;
-
-  // The hole starts as the whole frame and closes onto the target.
-  const hole = {
-    x: interpolate(iris, [0, 1], [0, rect.x]),
-    y: interpolate(iris, [0, 1], [0, rect.y]),
-    width: interpolate(iris, [0, 1], [width, rect.width]),
-    height: interpolate(iris, [0, 1], [height, rect.height]),
-  };
-
-  // The callout sits under the target when there is room, otherwise above it.
-  // When it sits above, it is anchored by its foot rather than its head, so no
-  // guess at the card's height is needed anywhere.
-  const cardW = Math.min(width - safe.paddingLeft - safe.paddingRight, 470 * u);
-  const gap = 46 * u;
-  const cardBelow =
-    height - (rect.y + rect.height) > safe.paddingBottom + 210 * u;
-  const cardX = Math.min(
-    Math.max(rect.x + rect.width / 2 - cardW / 2, safe.paddingLeft),
-    width - safe.paddingRight - cardW,
-  );
-  /** The connector spans the gap next to the target, whatever the card's size. */
-  const connectorTop = cardBelow ? rect.y + rect.height : rect.y - gap;
-  const connectorX = Math.min(
-    Math.max(rect.x + rect.width / 2, cardX + 34 * u),
-    cardX + cardW - 34 * u,
-  );
-
+  const field = backgroundColor ?? (theme === "light" ? POSTER.paper : POSTER.ink);
   return (
-    <div
-      style={{
-        width,
-        height,
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        position: "relative",
-        overflow: "hidden",
-      }}
-    >
-      {backgroundSrc ? (
-        <Img
-          src={backgroundSrc}
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            scale: `${interpolate(backgroundIn, [0, 1], [1.04, 1])}`,
-          }}
-        />
-      ) : null}
-
-      {/* Everything outside the hole is knocked back by one huge shadow */}
-      <div
-        style={{
-          position: "absolute",
-          left: hole.x,
-          top: hole.y,
-          width: hole.width,
-          height: hole.height,
-          borderRadius: 14 * u * iris,
-          boxShadow: `0 0 0 ${Math.max(width, height)}px rgba(4,5,9,${
-            dim * iris * (1 - exit)
-          })`,
-          border: `${2 * u}px solid ${accentColor}${
-            iris > 0.6 && exit < 0.5 ? "CC" : "00"
-          }`,
-        }}
-      />
-
-      {/* Ping — one ring off the target once the mask has landed */}
-      <div
-        style={{
-          position: "absolute",
-          left: rect.x,
-          top: rect.y,
-          width: rect.width,
-          height: rect.height,
-          borderRadius: 14 * u,
-          border: `${2 * u}px solid ${accentColor}`,
-          opacity: ping > 0 && ping < 1 ? (1 - ping) * 0.85 : 0,
-          scale: `${interpolate(ping, [0, 1], [1, 1.12])}`,
-        }}
-      />
-
-      {/* Connector from the callout to the region it is about */}
-      <div
-        style={{
-          position: "absolute",
-          left: connectorX - 1 * u,
-          top: connectorTop,
-          width: 2 * u,
-          height: gap,
-          background: accentColor,
-          transformOrigin: cardBelow ? "top center" : "bottom center",
-          scale: `1 ${connector}`,
-          opacity: 0.85 * (1 - exit),
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          left: connectorX - 5 * u,
-          top: (cardBelow ? rect.y + rect.height : rect.y) - 5 * u,
-          width: 10 * u,
-          height: 10 * u,
-          borderRadius: "50%",
-          background: accentColor,
-          opacity: connector * (1 - exit),
-        }}
-      />
-
-      <div
-        style={{
-          position: "absolute",
-          left: cardX,
-          ...(cardBelow
-            ? { top: rect.y + rect.height + gap }
-            : { bottom: height - (rect.y - gap) }),
-          width: cardW,
-          borderRadius: 18 * u,
-          background: `${palette.window}F2`,
-          border: `1px solid ${palette.border}`,
-          boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${
-            22 * u
-          }px ${56 * u}px ${palette.shadow}`,
-          padding: `${20 * u}px ${24 * u}px`,
-          opacity: Math.min(card, 1) * (1 - exit),
-          translate: `0 ${
-            ((1 - Math.min(card, 1)) * (cardBelow ? 18 : -18) +
-              exit * (cardBelow ? 18 : -18)) *
-            u
-          }px`,
-        }}
-      >
-        {kicker ? (
-          <div
-            style={{
-              color: accentColor,
-              fontSize: 18 * u,
-              fontWeight: 600,
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
-              opacity: kickerIn,
-            }}
-          >
-            {kicker}
-          </div>
-        ) : null}
-        <div style={{ overflow: "hidden", marginTop: kicker ? 8 * u : 0 }}>
-          <div
-            style={{
-              color: palette.fg,
-              fontSize: 34 * u,
-              fontWeight: 700,
-              lineHeight: 1.14,
-              letterSpacing: "-0.02em",
-              translate: `0 ${(1 - titleIn) * 100}%`,
-            }}
-          >
-            {title}
-          </div>
-        </div>
-        {subtitle ? (
-          <div
-            style={{
-              marginTop: 8 * u,
-              color: palette.dim,
-              fontSize: 22 * u,
-              lineHeight: 1.35,
-              opacity: subtitleIn,
-            }}
-          >
-            {subtitle}
-          </div>
-        ) : null}
-      </div>
-    </div>
+    <PosterFrame background={field} fontFamily={fontFamily} speed={speed} blur={[]}>
+      <SpotBody {...{ title, subtitle, kicker, target, backgroundSrc, sourceWidth, sourceHeight, dim, holdSeconds, fontFamily, speed }} field={field} accent={accentColor} />
+    </PosterFrame>
   );
 };

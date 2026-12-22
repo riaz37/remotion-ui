@@ -1,17 +1,24 @@
 ---
 title: Quote Card
-description: A pull quote read aloud. Mark, lines, marker sweep, attribution.
+description: Two quote marks push apart, and the quote is what was between them.
 ---
 
 import { QuoteCardPreview } from '@/components/previews/quote-card';
 
 <ComponentPage name="quote-card" preview={QuoteCardPreview}>
 
-The quote mark draws, the quote rises line by line out of its own masks, a
-marker sweeps the `emphasis` phrase word by word, and the attribution arrives
-last with its initials disc.
+The marks slam together in the middle of the frame, then run to opposite corners
+and uncover the quote. The words named by `emphasis` take the accent colour one by
+one, and the attribution follows. With `holdSeconds` set, the marks close on the
+quote again.
 
-`emphasis` is matched over the whole quote and sliced per line, so a phrase that
-spans a line break still reads as one stroke.
+`emphasis` is matched over the whole quote, so a phrase may span a line break. Set
+`charsPerLine` to choose the line length yourself, and `initials` to add a disc
+beside the attribution.
+
+Set your brand with `accentColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

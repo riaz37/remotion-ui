@@ -3,6 +3,7 @@
 import { ArrowAnnotate } from "../../registry/bases/default/primitives/arrow-annotate";
 import { PreviewFrame } from "./preview-frame";
 import { PREVIEW_RADIUS, usePreviewStage } from "./preview-stage";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const WIDTH = 620;
 const HEIGHT = 380;
@@ -19,6 +20,7 @@ const TARGET = { x: 0.7, y: 0.74 };
  * docs-internal/preview-audit-rubric.md.
  */
 export const ArrowAnnotatePreview: React.FC = () => {
+  const f30 = useFramesAt30();
   const tokens = usePreviewStage();
 
   return (
@@ -32,8 +34,8 @@ export const ArrowAnnotatePreview: React.FC = () => {
           height={HEIGHT}
           strokeWidth={5}
           headSize={26}
-          durationInFrames={48}
-          exitAtInFrames={97}
+          durationInFrames={f30(48)}
+          exitAtInFrames={f30(97)}
         />
         <div
           style={{

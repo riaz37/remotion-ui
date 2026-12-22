@@ -2,7 +2,6 @@
 
 import { transitionCircleReveal } from "../../registry/bases/default/primitives/transition-circle-reveal";
 import {
-  TRANSITION_FRAMES,
   TransitionSeriesPreview,
 } from "./transition-previews";
 
@@ -14,8 +13,8 @@ import {
  */
 export const TransitionCircleRevealPreview: React.FC = () => (
   <TransitionSeriesPreview
-    transition={transitionCircleReveal({
-      durationInFrames: TRANSITION_FRAMES,
+    transition={(durationInFrames) => transitionCircleReveal({
+      durationInFrames,
       originX: 0.34, originY: 0.42,
     })}
     label={{

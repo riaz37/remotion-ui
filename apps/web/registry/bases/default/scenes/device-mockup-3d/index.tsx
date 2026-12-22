@@ -389,9 +389,10 @@ const IN_OUT = Easing.inOut(Easing.sin);
  * the shot by the midpoint.
  */
 const useShot = () => {
-  const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
-  const last = Math.max(2, durationInFrames - 1);
+  // Paced at 30 fps: `frame` and `last` count 30ths of a second at any rate.
+  const { durationInFrames, fps } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
+  const last = Math.max(2, ((durationInFrames - 1) * 30) / fps);
   const turnStart = Math.min(40, Math.floor(last * 0.3));
   const drift = interpolate(frame, [0, last], [0, 1], clamp);
   const turn = interpolate(frame, [turnStart, last], [0, 1], { ...clamp, easing: IN_OUT });
@@ -419,8 +420,8 @@ const useShot = () => {
 export const DeviceMockup3D: React.FC<DeviceMockup3DProps> = ({
   src = DEFAULT_SCREEN_SRC,
   screenAspect,
-  backgroundColor = "#0a0c11",
-  glowColor = "#1c212c",
+  backgroundColor = "#0B0B0A",
+  glowColor = "#1C1B18",
   floorColor = "#434a57",
   bodyColor = "#9ba1ab",
   rimColor = "#7aa2ff",

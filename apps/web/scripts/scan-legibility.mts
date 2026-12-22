@@ -84,14 +84,18 @@ function resolveUnit(source: string): number | null {
   );
 }
 
-export function scanLegibility(): { resolved: number; under: SmallType[] } {
+export function scanLegibility(): { resolved: number; unresolved: string[]; under: SmallType[] } {
   let resolved = 0;
+  const unresolved: string[] = [];
   const under: SmallType[] = [];
 
   for (const file of listFiles(SCAN_DIR)) {
     const source = readFileSync(path.join(appRoot, file), "utf8");
     const unit = resolveUnit(source);
-    if (unit === null) continue;
+    if (unit === null) {
+      if (/fontSize:\s*[\d.]+\s*\*\s*u\b/.test(source)) unresolved.push(file);
+      continue;
+    }
 
     for (const match of source.matchAll(/fontSize:\s*([\d.]+)\s*\*\s*u/g)) {
       resolved += 1;
@@ -108,7 +112,7 @@ export function scanLegibility(): { resolved: number; under: SmallType[] } {
     }
   }
 
-  return { resolved, under };
+  return { resolved, unresolved, under };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {

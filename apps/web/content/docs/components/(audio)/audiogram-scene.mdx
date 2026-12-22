@@ -1,12 +1,17 @@
 ---
 title: Audiogram Scene
-description: Podcast audiogram layout with spectrum bars.
+description: The voice as a skyline of solid columns on the bottom edge, with the title set large above it.
 ---
 
 import { AudiogramScenePreview } from '@/components/previews/audiogram-scene';
 
 <ComponentPage name="audiogram-scene" preview={AudiogramScenePreview}>
 
-Podcast-style layout combining title and live audio visualization.
+The voice stands on the bottom edge as a skyline of solid columns, edge to edge,
+driven by the audio's frequency bands. The title is set large on top of it and
+wipes in from the left; the logo sits in the top corner.
+
+The scene draws the audio but does not play it: add an `<Audio>` alongside.
+With `holdSeconds` the skyline sinks into the floor and the title wipes off.
 
 </ComponentPage>

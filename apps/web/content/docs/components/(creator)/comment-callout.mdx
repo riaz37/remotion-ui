@@ -1,12 +1,18 @@
 ---
 title: Comment Callout
-description: A viewer comment answered on screen, marked up, hearted, and replied to.
+description: "A viewer comment set large: a marker sweeps under the ask, the heart fills, and the reply is typed back."
 ---
 
 import { CommentCalloutPreview } from '@/components/previews/comment-callout';
 
 <ComponentPage name="comment-callout" preview={CommentCalloutPreview}>
 
-The comment lands from the feed, the marker sweeps the phrase named by `highlight`, the creator hearts it, and the composer opens and types out `reply` before it sends. Leave `reply` empty to end the scene on the comment itself, and drop `highlight` to skip the markup beat.
+The comment wipes in set large with its author row. A marker of `accentColor`
+sweeps under the words of `highlight`, line by line; the heart fills and the
+count ticks up; then the `reply` slides in underneath as a slab of `replyColor`
+and is typed out. Omit `reply` to end on the comment.
+
+With `holdSeconds` it all wipes off to the right. In portrait the comment takes
+more lines rather than smaller type.
 
 </ComponentPage>

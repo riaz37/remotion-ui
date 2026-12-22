@@ -7,7 +7,7 @@ import { getComponentDocPath } from "@/lib/component-doc-path";
 import { getComponentReference } from "@/lib/component-reference";
 import { hasCompositionPlayground } from "@/lib/composition-playground";
 import { laneAccent } from "@/lib/lane-visuals";
-import { previewMeta } from "@/lib/preview-config";
+import { previewFrames, previewMeta } from "@/lib/preview-config";
 import { source } from "@/lib/source";
 import { CompositionPlaygroundSection } from "./composition-playground-section";
 import { InstallCommand } from "./install-command";
@@ -25,6 +25,7 @@ const categoryLabels = {
 type ComponentPageProps = {
   name: string;
   preview?: ComponentType<Record<string, unknown>>;
+  /** In 30 fps frames, like `PREVIEW_META`. */
   durationInFrames?: number;
   previewWidth?: number;
   previewHeight?: number;
@@ -52,7 +53,12 @@ export function ComponentPage({
     <SceneMonitorPreview
       name={name}
       component={preview}
-      durationInFrames={durationInFrames ?? meta.durationInFrames}
+      durationInFrames={
+        durationInFrames === undefined
+          ? meta.durationInFrames
+          : previewFrames(durationInFrames, meta.fps)
+      }
+      fps={meta.fps}
       previewWidth={previewWidth ?? meta.width}
       previewHeight={previewHeight ?? meta.height}
       previewLoop={previewLoop}

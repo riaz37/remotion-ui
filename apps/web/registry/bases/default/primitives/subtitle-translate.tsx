@@ -1,6 +1,7 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import type { SubtitleCue } from "@/remotion/lib/caption-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type TranslatedCue = SubtitleCue & {
   /** The second language for this cue. */
@@ -61,10 +62,12 @@ export const SubtitleTranslate: React.FC<SubtitleTranslateProps> = ({
   labelColor = "#e8b86d",
   backgroundColor = "rgba(10,10,14,0.72)",
   maxWidth = 0.78,
-  enterInFrames = 10,
-  secondaryOffsetInFrames = 4,
+  enterInFrames: enterInFramesProp,
+  secondaryOffsetInFrames: secondaryOffsetInFramesProp,
   frame: frameOverride,
 }) => {
+  const enterInFrames = useDefaultFrames(enterInFramesProp, 10);
+  const secondaryOffsetInFrames = useDefaultFrames(secondaryOffsetInFramesProp, 4);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
   const { fps } = useVideoConfig();

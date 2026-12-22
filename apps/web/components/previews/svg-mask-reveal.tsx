@@ -4,6 +4,7 @@ import { AbsoluteFill } from "remotion";
 import { SvgMaskReveal } from "../../registry/bases/default/primitives/svg-mask-reveal";
 import { PREVIEW_UI_FONT } from "./preview-frame";
 import { ScenePreviewPlate } from "./scene-preview-plate";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /** Stand-in for whatever the mask is opening onto. */
 const Revealed: React.FC = () => (
@@ -29,17 +30,20 @@ const Revealed: React.FC = () => (
  * catch it part way across and frame 108 lands just after it clears the corner.
  * See docs-internal/preview-audit-rubric.md.
  */
-export const SvgMaskRevealPreview: React.FC = () => (
-  <ScenePreviewPlate direct>
-    <SvgMaskReveal
-      shape="squircle"
-      origin={{ x: 0.32, y: 0.36 }}
-      delayInFrames={6}
-      durationInFrames={90}
-      rotation={40}
-      backgroundColor="#07070B"
-    >
-      <Revealed />
-    </SvgMaskReveal>
-  </ScenePreviewPlate>
-);
+export const SvgMaskRevealPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <ScenePreviewPlate direct>
+      <SvgMaskReveal
+        shape="squircle"
+        origin={{ x: 0.32, y: 0.36 }}
+        delayInFrames={f30(6)}
+        durationInFrames={f30(90)}
+        rotation={40}
+        backgroundColor="#07070B"
+      >
+        <Revealed />
+      </SvgMaskReveal>
+    </ScenePreviewPlate>
+  );
+};

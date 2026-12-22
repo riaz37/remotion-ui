@@ -1,12 +1,18 @@
 ---
 title: Code Reveal
-description: Editor window that writes a syntax-highlighted file, then focuses the lines that matter.
+description: A listing written large, then bands sweep under the lines that matter.
 ---
 
 import { CodeRevealPreview } from '@/components/previews/code-reveal';
 
 <ComponentPage name="code-reveal" preview={CodeRevealPreview}>
 
-An editor writes the file in front of the viewer: characters land under a live caret, syntax colours as it goes, and once the listing is complete, the highlighted lines take focus while the rest recedes.
+The listing is set as large as the frame allows; a long line wraps instead of
+shrinking every other line. The write head runs through the file at
+`charsPerSecond` with the caret on its tip, and once it is complete a band of
+`accentColor` sweeps under each of `highlightedLines` while the rest recedes.
+
+Syntax colours follow the page behind them, so a custom `backgroundColor` keeps
+its contrast. With `holdSeconds` the listing wipes off.
 
 </ComponentPage>

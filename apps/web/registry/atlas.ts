@@ -326,6 +326,7 @@ export const REGISTRY_ATLAS: Record<string, AtlasMeta> = {
   "parallax-layers": { lane: "atoms", drive: "time", tier: "core" },
   "shake-emphasis": { lane: "atoms", drive: "time", tier: "core" },
   "glow-pulse": { lane: "atoms", drive: "time", tier: "core" },
+  "motion-blur": { lane: "atoms", drive: "time", tier: "advanced" },
   "motion-trail": { lane: "atoms", drive: "time", tier: "advanced" },
   "squash-stretch": { lane: "atoms", drive: "time", tier: "core" },
   "orbit-motion": { lane: "atoms", drive: "time", tier: "core" },

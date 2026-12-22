@@ -1,21 +1,25 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+import type { CSSProperties } from "react";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import { countTo } from "@/remotion/lib/chart-utils";
+import {
+  fitBlock,
+  groundOf,
+  inkOn,
+  leaveProgress,
+  mixColor,
+  POSTER,
+  POSTER_FONT,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_CUT_OUT, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type StatCardProps = {
   /** The number the counter lands on. */
   value?: number;
   /**
-   * What the number is out of. With it, the ring is a meter filling to
-   * `value / max`; without it the ring draws a full sweep, so a count like
-   * "3 dependencies" is not rendered as 3% of something.
+   * What the number is out of. The frame fills to `value / max`. Without it a
+   * percentage fills to its own share, and any other number fills the frame.
    */
   max?: number;
   /** Unit after the number, e.g. "%" or "k". */
@@ -25,19 +29,24 @@ export type StatCardProps = {
   /** Decimal places while counting and at rest. */
   decimals?: number;
   label?: string;
-  /** Line under the label — the source, the window, the cohort. */
+  /** Line under the label: the source, the window, the cohort. */
   caption?: string;
-  /** Change against the previous period, e.g. 12 for "+12%". */
+  /**
+   * Change against the previous period, e.g. 12 for "+12%". The frame fills to
+   * the previous level first, then moves by this much.
+   */
   delta?: number;
-  /** Unit on the delta chip. */
+  /** Unit on the change. With "%" it is relative, with anything else absolute. */
   deltaSuffix?: string;
   backgroundColor?: string;
+  /** The part of the frame that is filled. */
   accentColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   theme?: "dark" | "light";
   /**
-   * Seconds after which the scene leaves. Omit to hold — correct inside a
-   * `TransitionSeries`, where the transition covers the tail, and wrong on
-   * its own, where the scene stands still for the rest of the clip.
+   * Seconds before the background sweeps the card away. Omit to hold, which is
+   * right inside a `TransitionSeries`, where the transition covers the tail.
    */
   holdSeconds?: number;
   /** Animation speed multiplier. */
@@ -46,264 +55,244 @@ export type StatCardProps = {
 
 /** Beat plan in seconds. */
 const T = {
-  ring: 0.1,
-  ringFor: 1.5,
-  count: 0.16,
-  /** Long enough that the roll is caught mid-count by a sampled still, not
-   *  only at its final value. */
-  countFor: 2.2,
-  label: 0.6,
-  caption: 0.78,
-  /** Delta lands after the number has settled, and settles before the exit. */
-  delta: 2.7,
-  exitFor: 0.4,
+  fill: 0.04,
+  fillFor: 1.15,
+  label: 0.4,
+  /** Stands at the previous level, then moves to the new one. */
+  surge: 1.5,
+  surgeFor: 0.5,
+  exitFor: 0.45,
 } as const;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+/** Level of the previous period, from the change since. */
+export function previousValue(value: number, delta: number | undefined, deltaSuffix: string): number {
+  if (!delta) return value;
+  if (deltaSuffix !== "%") return value - delta;
+  return delta <= -100 ? value : value / (1 + delta / 100);
+}
 
-/**
- * A number landing rather than a ring and a digit fading in together: the ring
- * fills to the share the value represents while the counter rolls up under it,
- * the label settles, and the change against the last period lands last — once
- * the number it is qualifying has stopped moving.
- */
-export const StatCard: React.FC<StatCardProps> = ({
-  value = 98,
+/** What a full frame stands for. */
+export function fullScale(value: number, previous: number, max: number | undefined, suffix: string): number {
+  if (max !== undefined && max > 0) return max;
+  if (suffix.trim() === "%" && Math.abs(value) <= 100) return 100;
+  return Math.max(Math.abs(value), Math.abs(previous), 1e-9);
+}
+
+type BodyProps = Required<
+  Pick<StatCardProps, "value" | "suffix" | "prefix" | "decimals" | "deltaSuffix" | "accentColor" | "fontFamily" | "speed">
+> &
+  Pick<StatCardProps, "max" | "label" | "caption" | "delta" | "holdSeconds"> & {
+    field: string;
+    ground: string;
+  };
+
+const StatBody: React.FC<BodyProps> = ({
+  value,
   max,
-  suffix = "%",
+  suffix,
   prefix,
-  decimals = 0,
-  label = "Satisfaction",
+  decimals,
+  label,
   caption,
   delta,
-  deltaSuffix = "%",
-  backgroundColor,
-  accentColor = "#2DD4BF",
-  theme = "dark",
+  deltaSuffix,
+  accentColor,
+  field,
+  ground,
+  fontFamily,
   holdSeconds,
-  speed = 1,
+  speed,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const short = Math.min(W, H);
+  const along = portrait ? H : W;
+  const ink = inkOn(ground);
 
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(
-          frame,
-          [at(holdSeconds), at(holdSeconds + T.exitFor)],
-          [0, 1],
-          { easing: EASING.exit, ...clamp },
-        );
+  const previous = previousValue(value, delta, deltaSuffix);
+  const full = fullScale(value, previous, max, suffix);
+  const fill = enterProgress(t, T.fill, T.fillFor, EASING_SETTLE);
+  const surge = previous === value ? 1 : enterProgress(t, T.surge, T.surgeFor, EASING_SETTLE);
+  const windUp = previous === value ? 0 : enterProgress(t, T.surge - 0.2, 0.2, EASING_CUT_OUT) * (1 - surge);
+  const round = (amount: number) =>
+    decimals > 0 ? Number(amount.toFixed(decimals)) : countTo(Math.round(amount), 1);
+  const now = surge > 0 ? previous + (value - previous) * surge : previous * fill;
+  const share = (amount: number) => Math.min(1, Math.max(0, Math.abs(amount) / full));
+  const level = share(now) * along - windUp * along * 0.012 * Math.sign(value - previous);
+  const before = share(previous) * along;
 
-  const stage = {
-    w: width - safe.paddingLeft - safe.paddingRight,
-    h: height - safe.paddingTop - safe.paddingBottom,
-  };
-  const portrait = height > width;
-  const u = portrait
-    ? Math.min(stage.w / 620, stage.h / 1120)
-    : Math.min(stage.w / 1120, stage.h / 620);
-
-  const share = max && max > 0 ? Math.min(Math.max(value / max, 0), 1) : 1;
-  // Ease-out (not the symmetric `editorial` curve) so the ring and the count
-  // both make real progress in their first few frames. A host composition
-  // that crossfades this scene in (as `showcase` does, over 12 frames) spends
-  // that whole transition rendering this scene simultaneously with the
-  // outgoing one — with a slow-starting ease, the count is still close to 0
-  // by the time the transition resolves and the card is alone on screen, so
-  // it reads as a dead counter rather than one mid-animation.
-  const ring = ease(T.ring, T.ring + T.ringFor, EASING.enter) * share;
-  const counted = ease(T.count, T.count + T.countFor, EASING.enter) * value;
-  const labelIn = ease(T.label, T.label + 0.45);
-  const captionIn = caption ? ease(T.caption, T.caption + 0.45) : 0;
-  const deltaIn =
-    delta === undefined
-      ? 0
-      : spring({
-          frame: frame - at(T.delta),
-          fps,
-          config: { damping: 13, stiffness: 190, mass: 0.6 },
-        });
-  /** One pulse as the ring closes, so the landing is felt. */
-  const land = interpolate(
-    frame,
-    [at(T.ring + T.ringFor), at(T.ring + T.ringFor + 0.45)],
-    [1, 0],
-    clamp,
+  const text = (amount: number) => `${prefix}${round(amount).toFixed(decimals)}${suffix}`;
+  const widest = Math.max(
+    ...[value, previous].map((amount) => textEm(text(amount).replace(/\d/g, "0"), fontFamily, 800, -0.055)),
   );
+  const number = Math.min((W * 0.92) / widest, H * (portrait ? 0.34 : 0.6));
+  const fit = (copy: string, size: number, height: number) =>
+    fitBlock({
+      text: copy,
+      maxWidth: W * 0.88,
+      maxHeight: height,
+      maxSize: size,
+      lineHeight: 1.15,
+      width: (line) => textEm(line, fontFamily, 600, -0.025),
+    });
+  const name = fit(label ?? "", short * 0.085, H * 0.16);
+  const note = fit(caption ?? "", short * 0.052, H * 0.1);
+  const shown = (at: number) => enterProgress(t, at, 0.5, EASING_SETTLE);
+  const row = (block: typeof name, at: number): CSSProperties => ({
+    fontSize: block.size,
+    fontWeight: 600,
+    lineHeight: 1.15,
+    letterSpacing: "-0.025em",
+    clipPath: `inset(0 ${(1 - shown(at)) * 50}%)`,
+  });
 
-  const size = Math.min(stage.w * 0.62, stage.h * 0.62, 380 * u);
-  const stroke = 9 * u;
-  const radius = size / 2 - stroke;
-  const circumference = 2 * Math.PI * radius;
+  const change =
+    delta === undefined ? "" : `${delta > 0 ? "+" : delta < 0 ? "\u2212" : ""}${Math.abs(delta)}${deltaSuffix}`;
+  const changeSize = short * 0.085;
+  const changeRoom = textEm(change, fontFamily) * changeSize + short * 0.06;
+  const changeInside = portrait ? level > changeSize * 1.6 : level > changeRoom;
+  const changeIn = delta === undefined ? 0 : enterProgress(t, T.surge + 0.08, 0.3);
 
-  return (
-    <div
+  const type = (color: string) => (
+    <AbsoluteFill
       style={{
-        width,
-        height,
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        position: "relative",
-        overflow: "hidden",
-        display: "grid",
-        placeItems: "center",
+        color,
+        alignItems: "center",
+        justifyContent: "center",
+        textAlign: "center",
+        whiteSpace: "nowrap",
+        scale: drift(frame, fps / speed, 0.008),
       }}
     >
       <div
         style={{
-          position: "absolute",
-          inset: 0,
-          background: `radial-gradient(ellipse 55% 50% at 50% 45%, ${accentColor}1A, transparent 72%)`,
-        }}
-      />
-
-      <div
-        style={{
-          position: "relative",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 18 * u,
-          opacity: 1 - exit,
-          translate: `0 ${exit * -26 * u}px`,
+          fontSize: number,
+          fontWeight: 800,
+          lineHeight: 0.92,
+          letterSpacing: "-0.055em",
+          fontVariantNumeric: "tabular-nums",
         }}
       >
-        <div style={{ position: "relative", width: size, height: size }}>
-          <svg
-            width={size}
-            height={size}
-            style={{ rotate: "-90deg" }}
-          >
-            <circle
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              fill="none"
-              stroke={palette.band}
-              strokeWidth={stroke}
-            />
-            <circle
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              fill="none"
-              stroke={accentColor}
-              strokeWidth={stroke}
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={circumference * (1 - ring)}
-              style={{
-                filter: `drop-shadow(0 0 ${(10 + land * 16) * u}px ${accentColor})`,
-              }}
-            />
-          </svg>
-
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: palette.fg,
-              fontSize: 92 * u,
-              fontWeight: 700,
-              letterSpacing: "-0.03em",
-              fontVariantNumeric: "tabular-nums",
-              scale: interpolate(land, [0, 1], [1, 1.03], {
-                output: "perceptual-scale",
-                ...clamp,
-              }),
-            }}
-          >
-            {prefix ? (
-              <span style={{ fontSize: 54 * u, alignSelf: "flex-start", marginTop: 20 * u }}>
-                {prefix}
-              </span>
-            ) : null}
-            {counted.toFixed(decimals)}
-            {suffix ? (
-              <span style={{ fontSize: 54 * u, color: accentColor }}>
-                {suffix}
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        {label ? (
-          <div
-            style={{
-              color: palette.fg,
-              fontSize: 34 * u,
-              fontWeight: 600,
-              letterSpacing: "-0.01em",
-              opacity: labelIn,
-              translate: `0 ${(1 - labelIn) * 12 * u}px`,
-            }}
-          >
-            {label}
-          </div>
-        ) : null}
-
-        {caption ? (
-          <div
-            style={{
-              marginTop: -8 * u,
-              color: palette.faint,
-              fontSize: 21 * u,
-              opacity: captionIn,
-            }}
-          >
-            {caption}
-          </div>
-        ) : null}
-
-        {delta !== undefined ? (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8 * u,
-              padding: `${8 * u}px ${15 * u}px`,
-              borderRadius: 999,
-              background: `${accentColor}18`,
-              border: `1px solid ${accentColor}55`,
-              color: accentColor,
-              fontSize: 22 * u,
-              fontWeight: 600,
-              fontVariantNumeric: "tabular-nums",
-              opacity: Math.min(deltaIn, 1),
-              scale: interpolate(Math.min(deltaIn, 1), [0, 1], [0.86, 1], {
-                output: "perceptual-scale",
-              }),
-            }}
-          >
-            <svg width={16 * u} height={16 * u} viewBox="0 0 16 16" fill="none">
-              <path
-                d={delta < 0 ? "M8 3v10m0 0 4-4m-4 4-4-4" : "M8 13V3m0 0 4 4M8 3 4 7"}
-                stroke={accentColor}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            {delta > 0 ? "+" : ""}
-            {delta}
-            {deltaSuffix}
-          </div>
-        ) : null}
+        {text(now)}
       </div>
-    </div>
+      {label ? (
+        <div style={{ ...row(name, T.label), marginTop: H * 0.02 }}>
+          {name.lines.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+      ) : null}
+      {caption ? (
+        <div style={{ ...row(note, T.label + 0.12), marginTop: H * 0.012 }}>
+          {note.lines.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+      ) : null}
+    </AbsoluteFill>
+  );
+
+  /** A slice of the frame between two levels. */
+  const slice = (from: number, to: number): CSSProperties =>
+    portrait
+      ? { position: "absolute", left: 0, width: W, bottom: from, height: Math.max(0, to - from) }
+      : { position: "absolute", top: 0, height: H, left: from, width: Math.max(0, to - from) };
+  const gained = surge > 0 && previous !== value;
+  const wipe = leaveProgress(t, holdSeconds, 0, T.exitFor);
+
+  return (
+    <AbsoluteFill style={{ background: field, fontFamily, overflow: "hidden" }}>
+      {gained && value < previous ? (
+        <div style={{ ...slice(level, before), background: mixColor(ground, accentColor, 0.35) }} />
+      ) : null}
+      {type(ink)}
+      <AbsoluteFill
+        style={{
+          background: accentColor,
+          clipPath: portrait
+            ? `inset(${H - level}px 0 0 0)`
+            : `inset(0 ${W - level}px 0 0)`,
+        }}
+      >
+        {gained && value > previous ? (
+          <div style={{ ...slice(before, level), background: mixColor(accentColor, POSTER.ink, 0.2) }} />
+        ) : null}
+        {type(inkOn(accentColor))}
+      </AbsoluteFill>
+
+      {changeIn > 0 ? (
+        <div
+          style={{
+            position: "absolute",
+            color: changeInside ? inkOn(accentColor) : ink,
+            fontSize: changeSize,
+            fontWeight: 800,
+            lineHeight: 1.1,
+            letterSpacing: "-0.045em",
+            whiteSpace: "nowrap",
+            opacity: changeIn,
+            ...(portrait
+              ? {
+                  right: W * 0.05,
+                  top: changeInside ? H - level + short * 0.025 : undefined,
+                  bottom: changeInside ? undefined : level + short * 0.025,
+                }
+              : {
+                  top: H * 0.045,
+                  right: changeInside ? W - level + short * 0.03 : undefined,
+                  left: changeInside ? undefined : level + short * 0.03,
+                }),
+          }}
+        >
+          {change}
+        </div>
+      ) : null}
+
+      {wipe > 0 ? <div style={{ ...slice(0, wipe * along), background: field }} /> : null}
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * The frame is the meter. Colour fills it to the share the number stands for,
+ * with the figure counting on top. Given a change, it stops at the previous
+ * level first and then moves by exactly that much. Portrait fills upwards.
+ */
+export const StatCard: React.FC<StatCardProps> = ({
+  value = 98,
+  suffix = "%",
+  prefix = "",
+  decimals = 0,
+  label = "Satisfaction",
+  deltaSuffix = "%",
+  backgroundColor,
+  accentColor = POSTER.teal,
+  fontFamily = POSTER_FONT,
+  theme = "light",
+  holdSeconds,
+  speed = 1,
+  ...rest
+}) => {
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+
+  return (
+    <PosterFrame
+      background={field}
+      fontFamily={fontFamily}
+      speed={speed}
+      blur={[
+        [0, 0.9],
+        [T.surge - 0.2, T.surge + T.surgeFor],
+        ...(holdSeconds === undefined ? [] : [[holdSeconds, holdSeconds + 0.6] as const]),
+      ]}
+    >
+      <StatBody
+        {...rest}
+        {...{ value, suffix, prefix, decimals, label, deltaSuffix, accentColor, field, fontFamily, holdSeconds, speed }}
+        ground={groundOf(field, theme)}
+      />
+    </PosterFrame>
   );
 };

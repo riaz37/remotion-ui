@@ -3,6 +3,7 @@
 import { CursorPath } from "../../registry/bases/default/primitives/cursor-path";
 import { DEMO_PALETTE } from "@/lib/demo-assets";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /** Waypoints in the 960x540 preview composition, kept inside the safe area. */
 const ROUTE = [
@@ -12,14 +13,17 @@ const ROUTE = [
   { x: 830, y: 120 },
 ];
 
-export const CursorPathPreview: React.FC = () => (
-  <PreviewFrame lane="vectors" padding={0}>
-    <CursorPath
-      points={ROUTE}
-      color={DEMO_PALETTE.phosphor}
-      durationInFrames={100}
-      size={40}
-      clickAt={[1, 3]}
-    />
-  </PreviewFrame>
-);
+export const CursorPathPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="vectors" padding={0}>
+      <CursorPath
+        points={ROUTE}
+        color={DEMO_PALETTE.phosphor}
+        durationInFrames={f30(100)}
+        size={40}
+        clickAt={[1, 3]}
+      />
+    </PreviewFrame>
+  );
+};

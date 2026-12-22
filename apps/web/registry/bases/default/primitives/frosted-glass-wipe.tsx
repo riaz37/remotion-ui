@@ -145,7 +145,7 @@ export type TransitionFrostedGlassWipeConfig = {
 
 /** Frosted glass wipe transition config for use with TransitionSeries.Transition */
 export function transitionFrostedGlassWipe({
-  durationInFrames = 24,
+  durationInFrames,
   blur = 20,
   panelWidth = 0.14,
   direction = "from-left",
@@ -154,7 +154,11 @@ export function transitionFrostedGlassWipe({
 }: TransitionFrostedGlassWipeConfig = {}) {
   return {
     presentation: frostedGlassWipe({ blur, panelWidth, direction, frostColor }),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 24,
+      variant,
+    }),
   };
 }
 

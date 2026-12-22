@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useCurrentFrame } from "remotion";
 import { morphSequence, prepareMorphSequence } from "@/remotion/lib/path-morph";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type BlobMorphProps = {
   size?: number;
@@ -102,13 +103,14 @@ export const BlobMorph: React.FC<BlobMorphProps> = ({
   fill = "#E8B86D",
   stroke,
   strokeWidth = 3,
-  periodInFrames = 150,
+  periodInFrames: periodInFramesProp,
   states = 4,
   points = 10,
   amplitude = 0.22,
   seed = 1,
   rotation = 12,
 }) => {
+  const periodInFrames = useDefaultFrames(periodInFramesProp, 150);
   const frame = useCurrentFrame();
 
   const pairs = useMemo(

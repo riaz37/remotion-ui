@@ -1,5 +1,6 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type EmojiBeat = {
   emoji: string;
@@ -61,13 +62,15 @@ export const CaptionEmojiBeat: React.FC<CaptionEmojiBeatProps> = ({
   fontSize = 64,
   fontWeight = 800,
   size = 84,
-  landInFrames = 7,
-  holdInFrames = 26,
+  landInFrames: landInFramesProp,
+  holdInFrames: holdInFramesProp,
   overshoot = 1.35,
   wobbleInDegrees = 9,
   textAtInFrames = 0,
   frame: frameOverride,
 }) => {
+  const landInFrames = useDefaultFrames(landInFramesProp, 7);
+  const holdInFrames = useDefaultFrames(holdInFramesProp, 26);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

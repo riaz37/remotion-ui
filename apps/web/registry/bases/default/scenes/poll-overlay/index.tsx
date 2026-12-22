@@ -1,19 +1,16 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  mixColor,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type PollOption = {
   label: string;
@@ -23,19 +20,20 @@ export type PollOption = {
 
 export type PollOverlayProps = {
   question: string;
+  /** Two to five options. */
   options: PollOption[];
-  /** Small tag above the question — POLL, AUDIENCE, EP 12. */
+  /** Small line above the question, e.g. "Audience poll". */
   badge?: string;
-  /** Which edge the card sits against. */
+  /** Which edge the poll stands against. Portrait always uses the bottom. */
   align?: "left" | "right" | "center";
-  /**
-   * Seconds the result holds before the card retreats. Omit to leave it up for
-   * the rest of the scene.
-   */
+  /** Seconds before the blocks go back out of the frame. Omit to hold. */
   holdSeconds?: number;
-  /** Total-vote line under the options. Omit to hide it. */
+  /** Line under the options, e.g. the vote count. Omit to hide it. */
   totalLabel?: string;
+  /** Colour the leading option takes once the votes are in. */
   accentColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   theme?: "dark" | "light";
   /** Animation speed multiplier. */
   speed?: number;
@@ -43,278 +41,238 @@ export type PollOverlayProps = {
 
 /** Beat plan in seconds. */
 const T = {
-  /** Card wipes open. */
-  card: 0,
-  cardFor: 0.5,
-  badge: 0.16,
-  question: 0.24,
-  /** First option row arrives; the rest follow on `rowStagger`. */
-  rows: 0.5,
-  rowStagger: 0.09,
-  /** Bars start travelling once the rows have all landed. */
-  fill: 0.92,
-  fillStagger: 0.11,
-  fillFor: 0.78,
-  /** The leading option takes the accent after every bar has settled. */
-  winFor: 0.42,
-  exitFor: 0.42,
+  block: 0,
+  blockStagger: 0.07,
+  blockFor: 0.5,
+  /** Votes start coming in. */
+  fill: 0.85,
+  fillStagger: 0.22,
+  fillFor: 0.8,
+  winFor: 0.4,
+  exitFor: 0.36,
 } as const;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+/** Share of the stack every option keeps however few votes it has, so its name still reads. */
+const FLOOR = 0.13;
 
-/**
- * An audience poll that plays the whole beat: the card opens, the options
- * arrive, the bars travel out to their real shares while the percentages count
- * up under them, and the leading answer takes the accent once everything has
- * settled. Unlike `quiz-question` there is no correct answer — the winner is
- * whichever option the votes gave it.
- */
-export const PollOverlay: React.FC<PollOverlayProps> = ({
+/** Shares of the vote, from even to final as each option's tally comes in. */
+export function pollShares(votes: number[], counted: number[]): number[] {
+  const total = votes.reduce((a, b) => a + b, 0);
+  const even = 1 / Math.max(1, votes.length);
+  const now = votes.map((vote, i) => even + ((total > 0 ? vote / total : even) - even) * counted[i]);
+  const sum = now.reduce((a, b) => a + b, 0) || 1;
+  return now.map((share) => share / sum);
+}
+
+type BodyProps = Required<Pick<PollOverlayProps, "question" | "align" | "accentColor" | "fontFamily" | "speed">> &
+  Pick<PollOverlayProps, "badge" | "holdSeconds" | "totalLabel"> & { rows: PollOption[]; paper: string };
+
+const PollBody: React.FC<BodyProps> = ({
   question,
-  options,
+  rows,
   badge,
-  align = "left",
-  holdSeconds,
+  align,
   totalLabel,
-  accentColor = "#E8B86D",
-  theme = "dark",
-  speed = 1,
+  accentColor,
+  paper,
+  fontFamily,
+  holdSeconds,
+  speed,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const short = Math.min(W, H);
+  const count = rows.length;
+  const ink = inkOn(paper);
+  const display = (text: string) => textEm(text, fontFamily);
+  const label = (text: string) => textEm(text, fontFamily, 600, -0.025);
 
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
+  const width = portrait ? W : W * 0.46;
+  const height = portrait ? H * 0.56 : H;
+  const left = portrait || align === "left" ? 0 : align === "right" ? W - width : (W - width) / 2;
+  const pad = short * 0.05;
+  const inner = width - pad * 2;
+  const small = short * 0.047;
 
-  const portrait = height > width;
-  // D1. Authored against a 1280x720 reference, u resolves to 0.75 on the 960
-  // docs stage, so a 15-unit label landed at 11px — 3.6px once the contact
-  // sheet reduces the stage 3.1x. The reference is the whole design's scale, so
-  // shrinking it grows the layout into the margin it was leaving empty and
-  // lifts every tier of type with it, instead of hand-tuning font sizes against
-  // a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-
-  const total = options.reduce((sum, option) => sum + option.votes, 0);
-  // A poll with no votes in yet still has to lay out — fall back to even
-  // shares rather than dividing by zero into NaN widths.
-  const share = (votes: number) => (total > 0 ? votes / total : 1 / options.length);
-  const leaderIndex = options.reduce(
-    (best, option, index) => (option.votes > options[best].votes ? index : best),
-    0,
-  );
-
-  const card = spring({
-    frame: frame - at(T.card),
-    fps,
-    config: { damping: 18, stiffness: 130, mass: 0.8 },
+  const headed = fitBlock({
+    text: question,
+    maxWidth: inner,
+    maxHeight: height * (badge ? 0.2 : 0.25),
+    maxSize: short * 0.13,
+    maxLines: 4,
+    lineHeight: 1,
+    width: display,
   });
-  const open = ease(T.card, T.card + T.cardFor, EASING.editorial);
-  const badgeIn = badge ? ease(T.badge, T.badge + 0.36) : 0;
-  const questionIn = ease(T.question, T.question + 0.44);
+  const head = headed.lines.length * headed.size + (badge ? small * 1.5 : 0) + pad * 1.7;
+  const foot = totalLabel ? small * 2.1 : 0;
+  const stack = height - head - foot;
 
-  const lastFill = T.fill + T.fillStagger * (options.length - 1) + T.fillFor;
-  const win = ease(lastFill, lastFill + T.winFor, EASING.editorial);
-  const totalIn = totalLabel ? ease(lastFill - 0.2, lastFill + 0.24) : 0;
+  const votes = rows.map((row) => Math.max(0, row.votes));
+  const leader = votes.reduce((best, vote, i) => (vote > votes[best] ? i : best), 0);
+  const counted = rows.map((_, i) =>
+    enterProgress(t, T.fill + i * T.fillStagger, T.fillFor, EASING_SETTLE),
+  );
+  const done = T.fill + (count - 1) * T.fillStagger + T.fillFor;
+  const win = enterProgress(t, done - 0.35, T.winFor, EASING_SETTLE);
+  const tallOf = (share: number) => stack * (FLOOR + (1 - FLOOR * count) * share);
+  const shares = pollShares(votes, counted);
+  const final = pollShares(votes, rows.map(() => 1));
+  const heights = shares.map(tallOf);
 
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
+  // Names share one size. The number takes what its block and the name leave it.
+  const names = rows.map((row, i) =>
+    fitBlock({
+      text: row.label,
+      maxWidth: inner * 0.62,
+      maxHeight: Math.min(tallOf(final[i]), tallOf(1 / count)) * 0.8,
+      maxSize: short * 0.068,
+      lineHeight: 1,
+      width: display,
+    }),
+  );
+  const nameSize = Math.min(...names.map((name) => name.size));
+  const percentRoom = names.map(
+    (name, i) =>
+      (inner - Math.max(...name.lines.map(display)) * nameSize - pad * 0.6) /
+      display(final[i] >= 0.995 ? "100%" : "00%"),
+  );
+  // One ratio of type to block for every option, so a bigger number is always a bigger share.
+  const ratio = Math.min(0.8, ...percentRoom.map((room, i) => room / tallOf(final[i])));
+  const percentSize = (i: number) => Math.min(heights[i] * ratio, percentRoom[i]);
 
-  const cardW = Math.min(width - safe.paddingLeft - safe.paddingRight, 620 * u);
-  const justify =
-    align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start";
+  // Every block comes out of the edge the poll stands against, and goes back into it.
+  const sideways = !portrait && align !== "center";
+  const blocks = count + 1;
+  const offset = (order: number) => {
+    const out =
+      1 -
+      enterProgress(t, T.block + order * T.blockStagger, T.blockFor, EASING_SETTLE) +
+      leaveProgress(t, holdSeconds, (blocks - order) * 0.04, T.exitFor);
+    if (out <= 0) return undefined;
+    return sideways
+      ? `${out * (align === "right" ? 1 : -1) * width * 1.02}px 0`
+      : `0 ${out * height * 1.02}px`;
+  };
 
   return (
-    <AbsoluteFill style={{ pointerEvents: "none", fontFamily }}>
-      <div
-        style={{
-          position: "absolute",
-          left: safe.paddingLeft,
-          right: safe.paddingRight,
-          top: "50%",
-          transform: "translateY(-50%)",
-          display: "flex",
-          justifyContent: justify,
-        }}
-      >
+    <AbsoluteFill style={{ fontFamily, color: ink, whiteSpace: "nowrap", pointerEvents: "none", overflow: "hidden" }}>
+      <div style={{ position: "absolute", left, width, bottom: 0, height, display: "flex", flexDirection: "column" }}>
         <div
           style={{
-            width: cardW,
-            borderRadius: 20 * u,
-            background: `${palette.window}F2`,
-            border: `1px solid ${palette.border}`,
-            boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${24 * u}px ${
-              60 * u
-            }px ${palette.shadow}`,
-            padding: `${24 * u}px ${26 * u}px ${totalLabel ? 20 * u : 24 * u}px`,
-            // The card wipes open from its own top edge, then drops away.
-            clipPath: `inset(0 0 ${(1 - open) * 100}% 0 round ${20 * u}px)`,
-            opacity: 1 - exit,
-            translate: `0 ${(1 - card) * 26 * u + exit * 34 * u}px`,
-            overflow: "hidden",
+            height: head,
+            flexShrink: 0,
+            boxSizing: "border-box",
+            padding: `${pad * 0.85}px ${pad}px 0`,
+            background: paper,
+            translate: offset(0),
           }}
         >
           {badge ? (
-            <div
-              style={{
-                display: "inline-block",
-                marginBottom: 12 * u,
-                padding: `${6 * u}px ${12 * u}px`,
-                borderRadius: 999,
-                background: `${accentColor}1E`,
-                border: `1px solid ${accentColor}66`,
-                color: accentColor,
-                fontSize: 15 * u,
-                fontWeight: 600,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                opacity: badgeIn,
-                scale: `${interpolate(badgeIn, [0, 1], [0.86, 1])}`,
-              }}
-            >
+            <div style={{ height: small * 1.5, fontSize: small, fontWeight: 600, lineHeight: 1.1, letterSpacing: "-0.025em" }}>
               {badge}
             </div>
           ) : null}
+          <div style={{ fontSize: headed.size, fontWeight: 800, lineHeight: 1, letterSpacing: `${POSTER_TRACKING}em` }}>
+            {headed.lines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </div>
+        </div>
 
-          {/* Question rises out of its own mask */}
-          <div style={{ overflow: "hidden", paddingBottom: "0.06em" }}>
+        {rows.map((row, i) => {
+          const tone = mixColor(paper, ink, 0.1 + 0.09 * i);
+          const face = (background: string) => (
             <div
               style={{
-                color: palette.fg,
-                fontSize: 30 * u,
-                fontWeight: 700,
-                lineHeight: 1.2,
-                letterSpacing: "-0.02em",
-                translate: `0 ${(1 - questionIn) * 100}%`,
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: `0 ${pad}px`,
+                background,
+                color: inkOn(background),
+                fontSize: nameSize,
+                fontWeight: 800,
+                lineHeight: 1,
+                letterSpacing: `${POSTER_TRACKING}em`,
               }}
             >
-              {question}
+              <div>
+                {names[i].lines.map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </div>
+              <div
+                style={{
+                  fontSize: percentSize(i),
+                  fontVariantNumeric: "tabular-nums",
+                  clipPath: `inset(${(1 - enterProgress(t, T.fill, 0.4)) * 100}% -5% -10%)`,
+                }}
+              >
+                {Math.round(shares[i] * 100)}%
+              </div>
             </div>
-          </div>
+          );
+          return (
+            <div
+              key={`${row.label}-${i}`}
+              style={{ position: "relative", height: heights[i], flexShrink: 0, overflow: "hidden", translate: offset(i + 1), boxShadow: `0 1px 0 ${tone}` }}
+            >
+              {face(tone)}
+              {i === leader && win > 0 && votes[leader] > 0 ? (
+                <div style={{ position: "absolute", inset: 0, clipPath: `inset(0 ${(1 - win) * 100}% 0 0)` }}>
+                  {face(accentColor)}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
 
+        {totalLabel ? (
           <div
             style={{
-              marginTop: 18 * u,
-              display: "flex",
-              flexDirection: "column",
-              gap: 11 * u,
+              height: foot,
+              flexShrink: 0,
+              padding: `0 ${pad}px`,
+              lineHeight: `${foot}px`,
+              background: paper,
+              fontSize: Math.min(small, inner / label(totalLabel)),
+              fontWeight: 600,
+              letterSpacing: "-0.025em",
+              translate: offset(blocks),
             }}
           >
-            {options.map((option, index) => {
-              const rowAt = T.rows + T.rowStagger * index;
-              const rowIn = ease(rowAt, rowAt + 0.42);
-              const fillAt = T.fill + T.fillStagger * index;
-              const fillIn = ease(fillAt, fillAt + T.fillFor, EASING.editorial);
-              const pct = share(option.votes) * fillIn;
-              const leads = index === leaderIndex;
-              const lit = leads ? win : 0;
-
-              return (
-                <div
-                  key={option.label}
-                  style={{
-                    position: "relative",
-                    height: 46 * u,
-                    borderRadius: 12 * u,
-                    background: palette.shadow,
-                    border: `1px solid ${
-                      leads
-                        ? `${accentColor}${lit > 0.5 ? "88" : "33"}`
-                        : palette.border
-                    }`,
-                    overflow: "hidden",
-                    opacity: rowIn,
-                    translate: `${(1 - rowIn) * -16 * u}px`,
-                  }}
-                >
-                  {/* Bar travels out to the option's real share */}
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      width: `${pct * 100}%`,
-                      background: leads
-                        ? `linear-gradient(90deg, ${accentColor}${
-                            lit > 0 ? "4D" : "2A"
-                          }, ${accentColor}${lit > 0 ? "26" : "14"})`
-                        : // Runners-up still have to read as filled bars — at
-                          // 8% alpha they disappeared into the track entirely.
-                          `linear-gradient(90deg, ${palette.fg}26, ${palette.fg}14)`,
-                      borderRight: `${2 * u}px solid ${
-                        leads ? accentColor : `${palette.fg}5C`
-                      }`,
-                    }}
-                  />
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      padding: `0 ${14 * u}px`,
-                    }}
-                  >
-                    <span
-                      style={{
-                        color: palette.fg,
-                        fontSize: 19 * u,
-                        fontWeight: leads && lit > 0.5 ? 600 : 500,
-                        whiteSpace: "nowrap",
-                        textOverflow: "ellipsis",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {option.label}
-                    </span>
-                    <span
-                      style={{
-                        color: leads && lit > 0 ? accentColor : palette.dim,
-                        fontSize: 19 * u,
-                        fontWeight: 600,
-                        fontVariantNumeric: "tabular-nums",
-                        flexShrink: 0,
-                        marginLeft: 12 * u,
-                      }}
-                    >
-                      {Math.round(pct * 100)}%
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+            {totalLabel}
           </div>
-
-          {totalLabel ? (
-            <div
-              style={{
-                marginTop: 14 * u,
-                color: palette.dim,
-                fontSize: 15 * u,
-                fontWeight: 500,
-                letterSpacing: "0.02em",
-                opacity: totalIn,
-              }}
-            >
-              {totalLabel}
-            </div>
-          ) : null}
-        </div>
+        ) : null}
       </div>
     </AbsoluteFill>
   );
 };
+
+/**
+ * The options fight for room. They start as equal blocks, and as the votes come
+ * in each one pushes the others up or down, so a block's height, and the size of
+ * the number in it, follow its share. Transparent: lay it over footage.
+ */
+export const PollOverlay: React.FC<PollOverlayProps> = ({
+  options,
+  align = "left",
+  accentColor = POSTER.teal,
+  fontFamily = POSTER_FONT,
+  theme = "dark",
+  speed = 1,
+  ...rest
+}) => (
+  <PosterFrame background="transparent" fontFamily={fontFamily} speed={speed} blur={[]}>
+    <PollBody
+      {...rest}
+      {...{ align, accentColor, fontFamily, speed }}
+      rows={options.slice(0, 5)}
+      paper={theme === "light" ? POSTER.paper : POSTER.ink}
+    />
+  </PosterFrame>
+);

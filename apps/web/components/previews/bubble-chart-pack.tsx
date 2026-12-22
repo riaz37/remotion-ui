@@ -2,6 +2,7 @@
 
 import { BubbleChartPack } from "../../registry/bases/default/primitives/bubble-chart-pack";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const BUBBLES = [
   { label: "Atoms", value: 42 },
@@ -17,16 +18,19 @@ const BUBBLES = [
  * sample and five at the second, with the contraction at 96 running under the
  * third.
  */
-export const BubbleChartPackPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <BubbleChartPack
-      bubbles={BUBBLES}
-      width={780}
-      height={380}
-      delayInFrames={6}
-      durationInFrames={26}
-      staggerInFrames={12}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const BubbleChartPackPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <BubbleChartPack
+        bubbles={BUBBLES}
+        width={780}
+        height={380}
+        delayInFrames={f30(6)}
+        durationInFrames={f30(26)}
+        staggerInFrames={f30(12)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

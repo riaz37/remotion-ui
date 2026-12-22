@@ -9,7 +9,7 @@ import { solveIkPose } from "../registry/bases/default/primitives/ik-rig";
  * These pin that claim, and the timing the docs player depends on.
  */
 const FPS = 30;
-const duration = previewMeta("ik-rig").durationInFrames;
+const duration = previewMeta("ik-rig", 30).durationInFrames;
 const poses = Array.from({ length: duration }, (_, f) => solveIkPose({ ...ARM, base: railBase, plan: IK_RIG_PLAN }, f, FPS));
 const turn = (a: number, b: number) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
 

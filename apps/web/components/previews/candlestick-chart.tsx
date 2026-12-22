@@ -2,6 +2,7 @@
 
 import { CandlestickChart } from "../../registry/bases/default/primitives/candlestick-chart";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /** Deterministic tape: a drift up, a pullback, then a recovery. */
 const CANDLES = Array.from({ length: 24 }, (_, index) => {
@@ -24,17 +25,20 @@ const CANDLES = Array.from({ length: 24 }, (_, index) => {
  * sample and two thirds at the second, and the left-to-right clear at 96
  * carries the third.
  */
-export const CandlestickChartPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <CandlestickChart
-      candles={CANDLES}
-      width={800}
-      height={370}
-      movingAverage={6}
-      delayInFrames={4}
-      durationInFrames={12}
-      staggerInFrames={3.4}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const CandlestickChartPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <CandlestickChart
+        candles={CANDLES}
+        width={800}
+        height={370}
+        movingAverage={6}
+        delayInFrames={f30(4)}
+        durationInFrames={f30(12)}
+        staggerInFrames={f30(3.4)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

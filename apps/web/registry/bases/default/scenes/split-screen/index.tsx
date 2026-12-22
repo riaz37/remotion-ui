@@ -1,23 +1,21 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
 import { Video } from "@remotion/media";
-import { Img, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
+import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { getMediaObjectFitStyle, isVideoSource, type MediaFit } from "@/remotion/lib/media-utils";
 import {
-  getMediaObjectFitStyle,
-  isVideoSource,
-  type MediaFit,
-} from "@/remotion/lib/media-utils";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type SplitScreenPanel = {
   src: string;
-  /** Chip on the panel — "Before", "After", a version, a variant. */
+  /** Slab on the panel: "Before", "After", a version, a variant. */
   label?: string;
   fit?: MediaFit;
 };
@@ -28,65 +26,142 @@ export type SplitScreenProps = {
   /** Headline above the comparison. */
   title?: string;
   /**
-   * Seconds after which the divider travels to the left edge, wiping the left
-   * panel away to leave the right one whole. Omit to hold the even split.
+   * Second the divider sets off for the left edge (the top, in portrait),
+   * wiping the first panel away to leave the second whole. Omit to hold the split.
    */
   wipeAtSeconds?: number;
-  /** Where the divider rests before any wipe, 0–1 across the frame. */
+  /** Where the divider rests before any wipe, 0 to 1 across the frame. */
   split?: number;
+  /** Colour of the field and the title band. */
   backgroundColor?: string;
+  /** Colour of the divider and the second panel's label. */
   accentColor?: string;
   theme?: "dark" | "light";
-  /**
-   * Seconds after which the comparison leaves. Omit to hold — correct inside a
-   * `TransitionSeries`, where the transition covers the tail, and wrong on its
-   * own, where the scene stands still for the rest of the clip.
-   */
+  /** Seconds before both panels close back into the divider. Omit to hold. */
   holdSeconds?: number;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
 
-/** Beat plan in seconds. */
-const T = {
-  /** Panels arrive from opposite edges and meet at the divider. */
-  panels: 0,
-  panelsFor: 0.62,
-  title: 0.3,
-  labels: 0.52,
-  wipeFor: 1.1,
-  exitFor: 0.42,
-} as const;
+const BAR_FOR = 0.35;
+const OPEN_AT = 0.25;
+const OPEN_FOR = 0.7;
+const WIPE_FOR = 0.95;
+const EXIT_FOR = 0.45;
+const WIPE_EASE = Easing.bezier(0.65, 0, 0.35, 1);
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+/**
+ * Where the divider is, 0 to 1 along the split axis, and how far each panel
+ * has opened out from it (0 to 1).
+ */
+export function dividerState(t: number, split: number, wipeAt?: number, holdSeconds?: number) {
+  const wipe = wipeAt === undefined ? 0 : enterProgress(t, wipeAt, WIPE_FOR, WIPE_EASE);
+  const close = leaveProgress(t, holdSeconds, 0, EXIT_FOR);
+  return {
+    at: interpolate(wipe, [0, 1], [split, 0]),
+    bar: enterProgress(t, 0, BAR_FOR, EASING_SETTLE) * (1 - leaveProgress(t, holdSeconds, EXIT_FOR * 0.6, EXIT_FOR * 0.6)),
+    open: enterProgress(t, OPEN_AT, OPEN_FOR, EASING_SETTLE) * (1 - close),
+  };
+}
 
-const Panel: React.FC<{ panel: SplitScreenPanel }> = ({ panel }) => {
-  const style = getMediaObjectFitStyle(panel.fit ?? "cover");
-  return isVideoSource(panel.src) ? (
-    // `pauseWhenBuffering` holds the Player on a slow source instead of showing
-    // a stale frame under the divider. On `@remotion/media` it lives on the
-    // fallback props, since that is the path that can stall; add `premountFor`
-    // on the wrapping Sequence to have the streams ready before the scene runs.
-    <Video
-      src={panel.src}
-      muted
-      loop
-      fallbackOffthreadVideoProps={{ pauseWhenBuffering: true }}
-      style={style}
-    />
-  ) : (
-    <Img src={panel.src} style={style} />
+type BodyProps = Required<Pick<SplitScreenProps, "left" | "right" | "split" | "fontFamily" | "speed">> &
+  Pick<SplitScreenProps, "title" | "wipeAtSeconds" | "holdSeconds"> & { field: string; accent: string };
+
+const SplitBody: React.FC<BodyProps> = ({ left, right, title, split, wipeAtSeconds, holdSeconds, field, accent, fontFamily, speed }) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const portrait = H > W;
+  const ink = inkOn(field);
+  const pad = short * 0.06;
+
+  const head = title ? fitBlock({ text: title, maxWidth: W - pad * 2, maxHeight: short * 0.18, maxSize: short * 0.09, maxLines: 2, width: (s) => textEm(s, fontFamily) }) : undefined;
+  const headH = head ? head.lines.length * head.size * 1.02 + pad * 1.4 : 0;
+  // The stage is full-bleed below the title band.
+  const stage = { x: 0, y: headH, w: W, h: H - headH };
+  const along = portrait ? stage.h : stage.w;
+  const { at, bar, open } = dividerState(t, Math.min(0.85, Math.max(0.15, split)), wipeAtSeconds, holdSeconds);
+  const cut = at * along;
+  const barW = short * 0.022;
+  const push = drift(frame, fps, 0.016) * interpolate(open, [0, 1], [1.08, 1]);
+
+  // Each panel opens outward from the divider; its media is laid against the
+  // whole stage so the wipe reads as one picture replacing the other.
+  const firstClip = portrait
+    ? `inset(${cut - cut * open}px 0 ${along - cut}px 0)`
+    : `inset(0 ${along - cut}px 0 ${cut - cut * open}px)`;
+  const secondClip = portrait
+    ? `inset(${cut}px 0 ${(along - cut) * (1 - open)}px 0)`
+    : `inset(0 ${(along - cut) * (1 - open)}px 0 ${cut}px)`;
+
+  const panel = (p: SplitScreenPanel) => {
+    const style = { ...getMediaObjectFitStyle(p.fit ?? "cover"), scale: `${push}` };
+    return isVideoSource(p.src) ? <Video src={p.src} muted loop fallbackOffthreadVideoProps={{ pauseWhenBuffering: true }} style={style} /> : <Img src={p.src} style={style} />;
+  };
+
+  const room = (first: boolean) => Math.max(short * 0.2, (first ? cut : along - cut) - pad * 2 - barW);
+  const tag = (p: SplitScreenPanel, first: boolean, color: string) => {
+    if (!p.label) return null;
+    const maxWidth = portrait ? W - pad * 2 : room(first);
+    const fit = fitBlock({ text: p.label, maxWidth: maxWidth - short * 0.05, maxHeight: short * 0.15, maxSize: short * 0.07, maxLines: 2, width: (s) => textEm(s, fontFamily) });
+    const grow = enterProgress(t, OPEN_AT + OPEN_FOR * 0.55 + (first ? 0 : 0.08), 0.4, EASING_SETTLE) * (1 - leaveProgress(t, holdSeconds, -0.1, 0.3));
+    // Labels face each other across the divider.
+    const edge = barW / 2 + pad * 0.6;
+    const place: React.CSSProperties = portrait
+      ? first
+        ? { left: pad, top: stage.y + cut - edge, translate: "0 -100%" }
+        : { left: pad, top: stage.y + cut + edge }
+      : first
+        ? { left: cut - edge, bottom: pad, translate: "-100% 0" }
+        : { left: cut + edge, bottom: pad };
+    const origin = portrait ? (first ? "bottom" : "top") : first ? "right" : "left";
+    const clip = { right: `inset(0 0 0 ${(1 - grow) * 100}%)`, left: `inset(0 ${(1 - grow) * 100}% 0 0)`, top: `inset(0 0 ${(1 - grow) * 100}% 0)`, bottom: `inset(${(1 - grow) * 100}% 0 0 0)` }[origin];
+    return (
+      <div style={{ position: "absolute", ...place, padding: `${short * 0.018}px ${short * 0.025}px`, background: color, color: inkOn(color), fontSize: fit.size, fontWeight: 800, lineHeight: 1.02, letterSpacing: `${POSTER_TRACKING}em`, whiteSpace: "nowrap", clipPath: clip }}>
+        {fit.lines.map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <AbsoluteFill style={{ fontFamily }}>
+      {head ? (
+        <div style={{ position: "absolute", left: pad, right: pad, top: 0, height: headH, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", color: ink, fontSize: head.size, fontWeight: 800, lineHeight: 1.02, letterSpacing: `${POSTER_TRACKING}em`, whiteSpace: "nowrap", scale: `${drift(frame, fps, 0.008)}` }}>
+          {head.lines.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+      ) : null}
+      <div style={{ position: "absolute", left: stage.x, top: stage.y, width: stage.w, height: stage.h, overflow: "hidden" }}>
+        <AbsoluteFill style={{ clipPath: firstClip }}>{panel(left)}</AbsoluteFill>
+        <AbsoluteFill style={{ clipPath: secondClip }}>{panel(right)}</AbsoluteFill>
+        <div
+          style={{
+            position: "absolute",
+            background: accent,
+            ...(portrait
+              ? { left: 0, width: W, top: cut - barW / 2, height: barW, scale: `${bar} 1` }
+              : { top: 0, height: stage.h, left: cut - barW / 2, width: barW, scale: `1 ${bar}` }),
+          }}
+        />
+      </div>
+      {cut - barW > short * 0.2 ? tag(left, true, POSTER.paper) : null}
+      {tag(right, false, accent)}
+    </AbsoluteFill>
   );
 };
 
 /**
- * A comparison that is actually made: the two panels arrive from opposite edges
- * and meet at the divider, their labels land, and — if the scene has time for
- * it — the divider travels back to the left edge, wiping the first panel away
- * and leaving the second whole, which is the move a before/after is for.
+ * A before and after, cracked open from one bar. The divider strikes down
+ * first, both panels open outward from it, and their labels unroll facing each
+ * other across it. With `wipeAtSeconds` the divider then travels to the edge,
+ * wiping the first picture away to leave the second whole. Stacks top and
+ * bottom in portrait.
  */
 export const SplitScreen: React.FC<SplitScreenProps> = ({
   left,
@@ -95,220 +170,18 @@ export const SplitScreen: React.FC<SplitScreenProps> = ({
   wipeAtSeconds,
   split = 0.5,
   backgroundColor,
-  accentColor = "#E8B86D",
-  theme = "dark",
+  accentColor = POSTER.red,
+  theme = "light",
   holdSeconds,
+  fontFamily = POSTER_FONT,
   speed = 1,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  const u = portrait
-    ? Math.min(width / 620, height / 1120)
-    : Math.min(width / 1280, height / 720);
-
-  const panelsIn = ease(T.panels, T.panels + T.panelsFor, EASING.editorial);
-  const titleIn = title ? ease(T.title, T.title + 0.5) : 0;
-  const labelsIn = ease(T.labels, T.labels + 0.45);
-  const wipe =
-    wipeAtSeconds === undefined
-      ? 0
-      : ease(wipeAtSeconds, wipeAtSeconds + T.wipeFor, EASING.editorial);
-
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(
-          frame,
-          [at(holdSeconds), at(holdSeconds + T.exitFor)],
-          [0, 1],
-          { easing: EASING.exit, ...clamp },
-        );
-
-  /**
-   * Divider position across the frame, 0–1. It travels to the left edge, so the
-   * left panel is the one that shrinks and the right — which sits underneath —
-   * is the one left whole. Travelling right instead expanded the left panel
-   * over the right and ended the scene on the "before" under the "after" label.
-   */
-  const at01 = interpolate(wipe, [0, 1], [split, 0]);
-  const dividerPx = at01 * width;
-  /** The handle is a circle on the divider; keep it inside the frame at both ends. */
-  const handlePx = Math.min(Math.max(dividerPx, 22 * u), width - 22 * u);
-
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+  const blur: [number, number][] = [[OPEN_AT, OPEN_AT + OPEN_FOR * 0.5]];
+  if (wipeAtSeconds !== undefined) blur.push([wipeAtSeconds + WIPE_FOR * 0.2, wipeAtSeconds + WIPE_FOR * 0.8]);
   return (
-    <div
-      style={{
-        width,
-        height,
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        position: "relative",
-        overflow: "hidden",
-      }}
-    >
-      {/* Everything the scene draws leaves together. */}
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          opacity: 1 - exit,
-          scale: 1 - exit * 0.04,
-        }}
-      >
-        {/* Right panel underneath — the wipe uncovers it rather than moving it */}
-        <div style={{ position: "absolute", inset: 0 }}>
-          <div
-            style={{
-              width: "100%",
-              height: "100%",
-              translate: `${(1 - panelsIn) * 12}%`,
-            }}
-          >
-            <Panel panel={right} />
-          </div>
-        </div>
-
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            clipPath: `inset(0 ${(1 - at01) * 100}% 0 0)`,
-          }}
-        >
-          <div
-            style={{
-              width: "100%",
-              height: "100%",
-              translate: `${(1 - panelsIn) * -12}%`,
-            }}
-          >
-            <Panel panel={left} />
-          </div>
-        </div>
-
-        {/* Divider */}
-        <div
-          style={{
-            position: "absolute",
-            top: 0,
-            bottom: 0,
-            left: dividerPx - 1.5 * u,
-            width: 3 * u,
-            background: accentColor,
-            boxShadow: `0 0 ${20 * u}px ${accentColor}88`,
-            opacity: panelsIn,
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            top: "50%",
-            left: handlePx,
-            width: 44 * u,
-            height: 44 * u,
-            marginLeft: -22 * u,
-            marginTop: -22 * u,
-            borderRadius: "50%",
-            background: accentColor,
-            display: "grid",
-            placeItems: "center",
-            boxShadow: `0 ${8 * u}px ${24 * u}px rgba(0,0,0,0.45)`,
-            opacity: panelsIn,
-            scale: interpolate(panelsIn, [0, 1], [0.6, 1], {
-              output: "perceptual-scale",
-            }),
-          }}
-        >
-          <svg width={22 * u} height={22 * u} viewBox="0 0 24 24" fill="none">
-            <path
-              d="M10 7 5.5 12 10 17M14 7l4.5 5-4.5 5"
-              stroke={palette.page}
-              strokeWidth={2.2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-
-        {/* Scrim under the copy, so labels hold over any footage */}
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: `linear-gradient(180deg, ${palette.page}CC, transparent 34%, transparent 62%, ${palette.page}CC)`,
-            pointerEvents: "none",
-          }}
-        />
-
-        {title ? (
-          <div
-            style={{
-              position: "absolute",
-              left: safe.paddingLeft,
-              right: safe.paddingRight,
-              top: safe.paddingTop,
-              textAlign: "center",
-              color: "#F5F6F8",
-              fontSize: 42 * u,
-              fontWeight: 700,
-              letterSpacing: "-0.02em",
-              opacity: titleIn,
-              translate: `0 ${(1 - titleIn) * 12 * u}px`,
-            }}
-          >
-            {title}
-          </div>
-        ) : null}
-
-        {/* Labels ride at the top of the panels they name. At the bottom they sat
-            exactly where footage carries its own lower third, and the chip
-            covered the shot's headline. */}
-        <div
-          style={{
-            position: "absolute",
-            left: safe.paddingLeft,
-            right: safe.paddingRight,
-            top: safe.paddingTop + (title ? 62 * u : 0),
-            display: "flex",
-            justifyContent: "space-between",
-            opacity: labelsIn,
-          }}
-        >
-          {[left, right].map((panel, index) =>
-            panel.label ? (
-              <div
-                key={`${panel.label}-${index}`}
-                style={{
-                  padding: `${9 * u}px ${18 * u}px`,
-                  borderRadius: 999,
-                  background: "rgba(8,8,11,0.66)",
-                  border: `1px solid ${accentColor}66`,
-                  color: "#F5F6F8",
-                  fontSize: 22 * u,
-                  fontWeight: 600,
-                  // The left label leaves with the panel it names; the right one
-                  // survives, because the surviving panel is the one it names.
-                  opacity: index === 0 ? 1 - wipe : 1,
-                  translate: `0 ${(1 - labelsIn) * 12 * u}px`,
-                }}
-              >
-                {panel.label}
-              </div>
-            ) : (
-              <span key={`spacer-${index}`} />
-            ),
-          )}
-        </div>
-      </div>
-    </div>
+    <PosterFrame background={field} fontFamily={fontFamily} speed={speed} blur={blur}>
+      <SplitBody {...{ left, right, title, split, wipeAtSeconds, holdSeconds, field, fontFamily, speed }} accent={accentColor} />
+    </PosterFrame>
   );
 };

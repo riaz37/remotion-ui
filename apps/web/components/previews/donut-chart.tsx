@@ -2,6 +2,7 @@
 
 import { DonutChart } from "../../registry/bases/default/primitives/donut-chart";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const SEGMENTS = [
   { label: "Direct", value: 4820 },
@@ -16,16 +17,19 @@ const SEGMENTS = [
  * the middle one lands between the third and fourth, and the exit at 96 keeps
  * the tail moving.
  */
-export const DonutChartPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <DonutChart
-      segments={SEGMENTS}
-      size={340}
-      totalLabel="Sessions"
-      delayInFrames={6}
-      durationInFrames={34}
-      staggerInFrames={16}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const DonutChartPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <DonutChart
+        segments={SEGMENTS}
+        size={340}
+        totalLabel="Sessions"
+        delayInFrames={f30(6)}
+        durationInFrames={f30(34)}
+        staggerInFrames={f30(16)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

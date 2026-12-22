@@ -4,7 +4,7 @@ import { Player, type PlayerRef } from "@remotion/player";
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import type { AtlasLane } from "@/lib/atlas";
 import { laneAccentMuted } from "@/lib/lane-visuals";
-import { previewMeta } from "@/lib/preview-config";
+import { previewFrames, previewMeta } from "@/lib/preview-config";
 type AtlasMiniPreviewProps = {
   slug: string;
   lane: AtlasLane;
@@ -168,6 +168,7 @@ const PREVIEWS: Record<string, PreviewLoader> = {
   "parallax-layers": () => import("./previews/parallax-layers").then((m) => ({ default: m.ParallaxLayersPreview })),
   "shake-emphasis": () => import("./previews/shake-emphasis").then((m) => ({ default: m.ShakeEmphasisPreview })),
   "glow-pulse": () => import("./previews/glow-pulse").then((m) => ({ default: m.GlowPulsePreview })),
+  "motion-blur": () => import("./previews/motion-blur").then((m) => ({ default: m.MotionBlurPreview })),
   "motion-trail": () => import("./previews/motion-trail").then((m) => ({ default: m.MotionTrailPreview })),
   "squash-stretch": () => import("./previews/squash-stretch").then((m) => ({ default: m.SquashStretchPreview })),
   "orbit-motion": () => import("./previews/orbit-motion").then((m) => ({ default: m.OrbitMotionPreview })),
@@ -261,7 +262,7 @@ const PREVIEWS: Record<string, PreviewLoader> = {
  * without touching the composition's real duration (`previewMeta` stays the
  * single source everywhere else — the doc page, the still audit, etc.).
  */
-const TILE_MAX_DURATION = 180;
+const TILE_MAX_DURATION = 180; // 30 fps frames, like the table
 const TILE_DURATION_OVERRIDES: Record<string, number> = {
   "infinite-marquee": TILE_MAX_DURATION,
   "perspective-marquee": TILE_MAX_DURATION,
@@ -306,8 +307,10 @@ function LivePreview({
 }) {
   const playerRef = useRef<PlayerRef>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const { width, height, durationInFrames: fullDuration } = previewMeta(slug);
-  const duration = TILE_DURATION_OVERRIDES[slug] ?? fullDuration;
+  const { width, height, fps, durationInFrames: fullDuration } = previewMeta(slug);
+  const tileOverride = TILE_DURATION_OVERRIDES[slug];
+  const duration =
+    tileOverride === undefined ? fullDuration : previewFrames(tileOverride, fps);
   const aspectRatio =
     aspectRatioProp ?? (height > width ? "9 / 16" : "16 / 9");
 
@@ -398,7 +401,7 @@ function LivePreview({
           lazyComponent={loader}
           renderLoading={() => poster}
           durationInFrames={duration}
-          fps={30}
+          fps={fps}
           compositionWidth={width}
           compositionHeight={height}
           style={{ width: "100%", height: "100%", display: "block" }}

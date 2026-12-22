@@ -4,6 +4,7 @@ import { StrikethroughReplace } from "../../registry/bases/default/primitives/st
 import { DEMO_PALETTE } from "@/lib/demo-assets";
 import { PreviewFrame, PreviewKicker } from "./preview-frame";
 import { usePreviewStage } from "./preview-stage";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * Three corrections on one revision sheet, started 30 frames apart.
@@ -20,6 +21,7 @@ const ROWS = [
 ] as const;
 
 export const StrikethroughReplacePreview: React.FC = () => {
+  const f30 = useFramesAt30();
   const tokens = usePreviewStage();
 
   return (
@@ -39,12 +41,12 @@ export const StrikethroughReplacePreview: React.FC = () => {
         <StrikethroughReplace
           from="Motion you rent"
           to="Motion you own"
-          delayInFrames={10}
-          strikeDurationInFrames={18}
-          holdInFrames={5}
-          departDurationInFrames={14}
-          replaceDelayInFrames={12}
-          replaceDurationInFrames={22}
+          delayInFrames={f30(10)}
+          strikeDurationInFrames={f30(18)}
+          holdInFrames={f30(5)}
+          departDurationInFrames={f30(14)}
+          replaceDelayInFrames={f30(12)}
+          replaceDurationInFrames={f30(22)}
           fontSize={62}
           textAlign="left"
           color={tokens.ink}
@@ -73,12 +75,12 @@ export const StrikethroughReplacePreview: React.FC = () => {
               <StrikethroughReplace
                 from={row.from}
                 to={row.to}
-                delayInFrames={row.delay}
-                strikeDurationInFrames={18}
-                holdInFrames={5}
-                departDurationInFrames={14}
-                replaceDelayInFrames={12}
-                replaceDurationInFrames={22}
+                delayInFrames={f30(row.delay)}
+                strikeDurationInFrames={f30(18)}
+                holdInFrames={f30(5)}
+                departDurationInFrames={f30(14)}
+                replaceDelayInFrames={f30(12)}
+                replaceDurationInFrames={f30(22)}
                 fontSize={32}
                 textAlign="left"
                 color={tokens.ink}

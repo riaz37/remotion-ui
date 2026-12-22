@@ -29,8 +29,8 @@ export const ImageExpand: React.FC<ImageExpandProps> = ({
   eyebrow,
   accentColor = "#e8b86d",
 }) => {
-  const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
 
   // Enter: the frame expands from a small card to fill the canvas. It starts
   // at frame 20 on purpose — `EASING_ENTER` is fast out of the gate, so an
@@ -52,7 +52,7 @@ export const ImageExpand: React.FC<ImageExpandProps> = ({
   // Hold-with-life: once expanded, the glow breathes gently instead of
   // sitting frozen while we wait for the exit beat to begin.
   const breathe = interpolate(
-    Math.sin((frame / fps) * Math.PI * 1.1),
+    Math.sin((frame / 30) * Math.PI * 1.1),
     [-1, 1],
     [0.85, 1],
   );

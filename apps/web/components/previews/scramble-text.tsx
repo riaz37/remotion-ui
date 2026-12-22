@@ -2,6 +2,7 @@
 
 import { ScrambleText } from "../../registry/bases/default/primitives/scramble-text";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * The audit samples at 15% / 50% / 90% of the window (frames 18, 60 and 108 on
@@ -32,24 +33,27 @@ const stage = {
   textAlign: "center" as const,
 };
 
-export const ScrambleTextPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={stage}>
-      <ScrambleText
-        text="Resolve out of noise"
-        order="center"
-        charset="symbols"
-        tickInFrames={2}
-        delayInFrames={0}
-        staggerInFrames={3}
-        durationInFrames={12}
-        exitAtInFrames={102}
-        exitInFrames={20}
-        exitStaggerInFrames={3}
-        scrambleColor="#e8b86d"
-        scrambleOpacity={0.55}
-        fontSize={62}
-      />
-    </div>
-  </PreviewFrame>
-);
+export const ScrambleTextPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={stage}>
+        <ScrambleText
+          text="Resolve out of noise"
+          order="center"
+          charset="symbols"
+          tickInFrames={f30(2)}
+          delayInFrames={f30(0)}
+          staggerInFrames={f30(3)}
+          durationInFrames={f30(12)}
+          exitAtInFrames={f30(102)}
+          exitInFrames={f30(20)}
+          exitStaggerInFrames={f30(3)}
+          scrambleColor="#e8b86d"
+          scrambleOpacity={0.55}
+          fontSize={62}
+        />
+      </div>
+    </PreviewFrame>
+  );
+};

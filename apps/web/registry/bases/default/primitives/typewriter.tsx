@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { interpolate, random, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
-import { EASING_ENTER } from "@/remotion/lib/timing";
+import { EASING_ENTER, useDefaultFrames } from "@/remotion/lib/timing";
 
 export type CursorStyle = "bar" | "block" | "underscore";
 
@@ -283,12 +283,12 @@ const Cursor: React.FC<{
 export const Typewriter: React.FC<TypewriterProps> = ({
   text,
   charFrames,
-  durationInFrames = 60,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   pauseAfter,
   pauseSeconds = 0.6,
   showCursor = true,
-  cursorBlinkFrames = 30,
+  cursorBlinkFrames: cursorBlinkFramesProp,
   cursorColor,
   cursorWidth,
   cursorStyle = "bar",
@@ -303,11 +303,15 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   punctuationPauseSeconds = 0.25,
   loop = false,
   loopPauseSeconds = 1,
-  backspaceCharFrames = 1,
+  backspaceCharFrames: backspaceCharFramesProp,
   reserveSpace = true,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 60);
+  const cursorBlinkFrames = useDefaultFrames(cursorBlinkFramesProp, 30);
+  const backspaceCharFrames = useDefaultFrames(backspaceCharFramesProp, 1);
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
+  const idleFrames = useDefaultFrames(undefined, IDLE_FRAMES);
   const fontSize = fontSizeProp ?? scaleFont(84, width);
 
   const timeline = useMemo(() => {
@@ -353,7 +357,7 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   const deleting =
     loop && cycleFrame >= timeline.typeFrames + timeline.loopPauseFrames;
   const blinking =
-    !deleting && (visibleChars === 0 || cycleFrame - lastAppear > IDLE_FRAMES);
+    !deleting && (visibleChars === 0 || cycleFrame - lastAppear > idleFrames);
 
   const textStyle: React.CSSProperties = {
     fontSize,

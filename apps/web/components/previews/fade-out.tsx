@@ -3,6 +3,7 @@
 import { FadeOut } from "../../registry/bases/default/primitives/fade-out";
 import { DEMO_COPY } from "@/lib/demo-assets";
 import { PreviewFrame, ProductCard } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * No `delayInFrames`: the fade lands on the last frame of the window, and the
@@ -13,14 +14,17 @@ import { PreviewFrame, ProductCard } from "./preview-frame";
  * the whole window means the slow head of the curve is the hold, and no two
  * samples of the loop come back identical.
  */
-export const FadeOutPreview: React.FC = () => (
-  <PreviewFrame lane="atoms">
-    <FadeOut durationInFrames={96}>
-      <ProductCard
-        kicker={DEMO_COPY.endCard.ctaLabel}
-        title={DEMO_COPY.productLaunch.title}
-        detail="Holds, then leaves on the last frame"
-      />
-    </FadeOut>
-  </PreviewFrame>
-);
+export const FadeOutPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms">
+      <FadeOut durationInFrames={f30(96)}>
+        <ProductCard
+          kicker={DEMO_COPY.endCard.ctaLabel}
+          title={DEMO_COPY.productLaunch.title}
+          detail="Holds, then leaves on the last frame"
+        />
+      </FadeOut>
+    </PreviewFrame>
+  );
+};

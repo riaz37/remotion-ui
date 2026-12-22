@@ -1,5 +1,6 @@
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { springSmooth, springSnappy } from "@/remotion/lib/springs";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type SimulatedCursorPoint = {
   /** Percentage of the frame width — 0 is the left edge, 100 the right. */
@@ -53,6 +54,8 @@ export const SimulatedCursor: React.FC<SimulatedCursorProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  const clickDuration = useDefaultFrames(undefined, CLICK_DURATION);
+  const pressFrames = useDefaultFrames(undefined, PRESS_FRAMES);
 
   const first = points[0] ?? { x: 50, y: 50, frame: 0 };
   const last = points[points.length - 1] ?? first;
@@ -108,11 +111,11 @@ export const SimulatedCursor: React.FC<SimulatedCursorProps> = ({
           frame: frame - activeClick,
           fps,
           config: springSnappy,
-          durationInFrames: CLICK_DURATION,
+          durationInFrames: clickDuration,
         });
   const clicking = clickPulse > 0 && clickPulse < 1;
   const pressed =
-    activeClick !== undefined && frame - activeClick < PRESS_FRAMES;
+    activeClick !== undefined && frame - activeClick < pressFrames;
 
   const left = (position.x / 100) * width;
   const top = (position.y / 100) * height;
@@ -192,13 +195,12 @@ export const SimulatedCursor: React.FC<SimulatedCursorProps> = ({
             position: "absolute",
             left: size * 0.9,
             top: size * 0.9,
-            padding: "6px 12px",
-            borderRadius: 6,
+            // The label is read at video scale: it sizes from the frame, not in pixels.
+            padding: `${Math.min(width, height) * 0.008}px ${Math.min(width, height) * 0.016}px`,
             background: labelBackground,
-            border: "1px solid rgba(255,255,255,0.12)",
             color: labelColor,
-            fontSize: 18,
-            fontWeight: 500,
+            fontSize: Math.max(18, Math.min(width, height) * 0.045),
+            fontWeight: 700,
             whiteSpace: "nowrap",
             opacity: labelOpacity,
           }}

@@ -1,27 +1,17 @@
 ---
 title: Search Results Populate
-description: A query typing itself, results streaming back, and the list re-ranking to put the best match on top.
+description: Results arrive in the order they stream back, then re-rank by score in one move.
 ---
 
 import { SearchResultsPopulatePreview } from '@/components/previews/search-results-populate';
 
 <ComponentPage name="search-results-populate" preview={SearchResultsPopulatePreview}>
 
-The query types itself, an indeterminate bar runs while the index works, results
-stream in one by one, and then the list re-ranks so the best match rises to the
-top.
+The query is typed large (taking a second line before smaller type), a bar runs
+under it while the index works, and results arrive in the order they stream
+back, each with its score bar. Then the list re-ranks by score in one move, so
+a weak early arrival visibly falls, and `topLabel` is pinned to the winner.
 
-The order of `results` is arrival order (the order the index handed them back),
-and `score` decides where each one ends up. Give the highest score to something
-other than the first entry and you get the beat this component exists for: a
-fourth arrival climbing past three rows to first place. Pass them already sorted
-and the re-rank is a no-op.
-
-Rows are never re-sorted in the DOM. Each one interpolates from its arrival slot
-to its ranked slot, so React does not remount a row mid-flight and the travel
-stays continuous even when two rows swap.
-
-Typing is setup here, not the subject. When the fields themselves are the story
-(focus, validation, a submit button arming), use `form-fill-sequence`.
+With `holdSeconds` the list wipes off.
 
 </ComponentPage>

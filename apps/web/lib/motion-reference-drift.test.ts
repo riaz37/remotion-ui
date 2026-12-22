@@ -84,6 +84,17 @@ function sourceDefaults(file: string, componentName: string): Record<string, str
   const defaults: Record<string, string> = {};
   if (!source) return defaults;
   const visit = (node: ts.Node) => {
+    // `const x = useDefaultFrames(xProp, 22)` is a default resolved at 30 fps.
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer &&
+      ts.isCallExpression(node.initializer) &&
+      node.initializer.expression.getText(source) === "useDefaultFrames" &&
+      node.initializer.arguments[0].getText(source) === `${node.name.text}Prop`
+    ) {
+      defaults[node.name.text] = node.initializer.arguments[1].getText(source);
+    }
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&

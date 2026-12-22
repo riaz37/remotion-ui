@@ -2,7 +2,6 @@
 
 import { transitionWhipPan } from "../../registry/bases/default/primitives/transition-whip-pan";
 import {
-  TRANSITION_FRAMES,
   TransitionSeriesPreview,
 } from "./transition-previews";
 
@@ -14,8 +13,8 @@ import {
  */
 export const TransitionWhipPanPreview: React.FC = () => (
   <TransitionSeriesPreview
-    transition={transitionWhipPan({
-      durationInFrames: TRANSITION_FRAMES,
+    transition={(durationInFrames) => transitionWhipPan({
+      durationInFrames,
       direction: "from-left",
     })}
     label={{

@@ -1,385 +1,355 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding, scaleFont } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-import { markEmphasis, markerEdges } from "@/remotion/lib/text-emphasis";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["500", "600", "700", "800"],
-  subsets: ["latin"],
-});
-
-/** Characters a hook line is broken at when the caller gives no line breaks. */
-const LINE_TARGET_LANDSCAPE = 22;
-const LINE_TARGET_PORTRAIT = 15;
-
-/** Width of the space between words, bridged so an underline stays unbroken. */
-const WORD_SPACE = "0.26em";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  balanceLines,
+  fitBlock,
+  inkOn,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  readableOn,
+  textEm,
+} from "@/remotion/lib/poster";
+import { markEmphasis } from "@/remotion/lib/text-emphasis";
+import {
+  drift,
+  EASING_CUT_IN,
+  EASING_CUT_OUT,
+  EASING_SETTLE,
+  enterProgress,
+} from "@/remotion/lib/timing";
 
 export type HookCardProps = {
-  /**
-   * The hook line. Newlines are honoured as written; without them the hook is
-   * balanced across lines so no line is left with a single orphan word.
-   */
+  /** The hook line. Newlines are honoured as written. */
   headline: string;
-  /** Small live label that counts in above the hook. */
+  /** Small line above the hook. */
   kicker?: string;
-  /** Supporting line that settles once the hook has landed. */
+  /** Supporting line that arrives once the promise has taken the frame. */
   subtitle?: string;
   /**
-   * Substring of `headline` carrying the promise — it takes the accent colour
-   * and an underline that draws under it. Matched case-insensitively.
+   * Part of `headline` carrying the promise. A marker hits it, then grows into
+   * the whole background. Matched case-insensitively, in whole words.
    */
   emphasis?: string;
   align?: "left" | "center";
+  /** The marker, and the background it turns into. */
   accentColor?: string;
-  /** Overrides the page background. */
+  /** Overrides the opening background. */
   backgroundColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   theme?: "dark" | "light";
   /**
-   * Seconds to hold the finished hook before it leaves. Left out, the card
-   * holds to the last frame — which is what a scene inside a
-   * `TransitionSeries` wants, since the transition covers the tail.
+   * Second the promise takes over. By default the full line stays up long
+   * enough to read, so a longer hook takes over later.
+   */
+  takeoverAtSeconds?: number;
+  /**
+   * Seconds to hold before the lines shut again. Left out, the card holds to
+   * the last frame, which is what a scene inside a `TransitionSeries` wants.
    */
   holdSeconds?: number;
   /** Animation speed multiplier. */
   speed?: number;
 };
 
-/** Length of the exit, once `holdSeconds` has run out. */
-const EXIT_FOR = 0.42;
+/** Beat plan in seconds. */
+const T = {
+  open: 0.04,
+  openFor: 0.34,
+  marker: 0.95,
+  markerFor: 0.26,
+  windUp: 0.25,
+  takeFor: 0.5,
+  exitFor: 0.4,
+} as const;
 
-/**
- * Breaks a hook into balanced lines at roughly `target` characters, never
- * leaving a line holding a single word. Deterministic, so the reveal masks
- * line up without measuring the DOM.
- */
-function balanceLines(text: string, target: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let current = "";
+/** Line height per kind: display lines lock together, the kicker stands clear. */
+const LINE = { kicker: 1.2, plain: 0.9, promise: 0.9 } as const;
+/** Characters per line worth trying. The break that sets the type largest wins. */
+const PER_LINE = { landscape: [22, 30, 38], portrait: [9, 13, 17] };
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
 
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (current && candidate.length > target) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = candidate;
-    }
-  }
-  if (current) lines.push(current);
+type Line = { text: string; kind: "kicker" | "plain" | "promise" };
 
-  // Pull a word down rather than stranding the last line on its own.
-  if (lines.length > 1) {
-    const last = lines[lines.length - 1];
-    if (!last.includes(" ")) {
-      const previous = lines[lines.length - 2].split(" ");
-      if (previous.length > 1) {
-        lines[lines.length - 1] = `${previous.pop()} ${last}`;
-        lines[lines.length - 2] = previous.join(" ");
-      }
-    }
-  }
-
-  return lines;
+/** Reading speed decides when the full line may go. */
+function takeoverTime(headline: string, end: number, override?: number): number {
+  if (override !== undefined) return override;
+  const words = headline.split(/\s+/).filter(Boolean).length;
+  return Math.max(1.3, Math.min(Math.max(1.75, 0.6 + words * 0.23), end - 1.4));
 }
 
+function breakLines(
+  headline: string,
+  emphasis: string | undefined,
+  perLine: number,
+  width: (text: string) => number,
+): Line[] {
+  const written = headline.includes("\n");
+  return headline.split("\n").flatMap((row) => {
+    const groups = markEmphasis(row.trim(), emphasis).reduce<{ text: string; marked: boolean }[]>(
+      (all, word) => {
+        const last = all[all.length - 1];
+        return last && last.marked === word.marked
+          ? [...all.slice(0, -1), { ...last, text: `${last.text} ${word.text}` }]
+          : [...all, { text: word.text, marked: word.marked }];
+      },
+      [],
+    );
+    return groups.flatMap(({ text, marked }) =>
+      balanceLines(text, written ? 1 : Math.ceil(text.length / perLine), width).map(
+        (line): Line => ({ text: line, kind: marked ? "promise" : "plain" }),
+      ),
+    );
+  });
+}
+
+type BodyProps = Pick<HookCardProps, "headline" | "kicker" | "subtitle" | "emphasis" | "holdSeconds"> & {
+  align: "left" | "center";
+  accent: string;
+  page: string;
+  fontFamily: string;
+  takeAt: number;
+  speed: number;
+};
+
+const HookBody: React.FC<BodyProps> = ({
+  headline,
+  kicker,
+  subtitle,
+  emphasis,
+  align,
+  accent,
+  page,
+  fontFamily,
+  takeAt,
+  holdSeconds,
+  speed,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const full = W * 0.93;
+  const em = (text: string, kind: Line["kind"]) =>
+    textEm(text, fontFamily, kind === "kicker" ? 600 : 800);
+
+  // Both layouts are made of the same lines, so one can grow into the other.
+  const smallest = (candidate: Line[]) => {
+    const fitted = candidate.map((line) => full / Math.max(0.01, em(line.text, line.kind)));
+    const height = fitted.reduce((sum, size) => sum + size * LINE.plain, 0);
+    return Math.min(...fitted) * Math.min(1, (H * 0.94) / Math.max(1, height));
+  };
+  const body = PER_LINE[portrait ? "portrait" : "landscape"]
+    .map((perLine) => breakLines(headline, emphasis, perLine, (text) => em(text, "plain")))
+    .reduce((best, next) => (smallest(next) > smallest(best) * 1.05 ? next : best));
+  const lines: Line[] = kicker ? [{ text: kicker, kind: "kicker" }, ...body] : body;
+  const hasPromise = body.some((line) => line.kind === "promise");
+  const kickerSize = kicker
+    ? Math.min(H * 0.07, W * 0.065, full / em(kicker, "kicker"))
+    : 0;
+
+  // First layout: every line as wide as the frame.
+  const wide = lines.map((line) =>
+    line.kind === "kicker" ? kickerSize : full / Math.max(0.01, em(line.text, line.kind)),
+  );
+  const wideHeight = wide.reduce((sum, size, i) => sum + (lines[i].kind === "kicker" ? 0 : size * LINE.plain), 0);
+  const shrink = Math.min(1, (H * 0.94 - kickerSize * LINE.kicker) / Math.max(1, wideHeight));
+  const first = wide.map((size, i) => (lines[i].kind === "kicker" ? size : size * shrink));
+
+  // Second layout: the promise takes the frame and the rest steps back.
+  const sub = fitBlock({
+    text: subtitle ?? "",
+    maxWidth: W * 0.86,
+    maxHeight: H * 0.14,
+    maxSize: W * (portrait ? 0.066 : 0.042),
+    lineHeight: 1.2,
+    width: (text) => textEm(text, fontFamily, 600, -0.025),
+  });
+  const subGap = subtitle ? H * 0.035 : 0;
+  const subHeight = subtitle ? sub.lines.length * sub.size * 1.2 + subGap : 0;
+  const isBig = (line: Line) => line.kind === (hasPromise ? "promise" : "plain");
+  const bigHeight = lines.reduce((sum, line, i) => sum + (isBig(line) ? wide[i] * LINE.promise : 0), 0);
+  const rest = lines.filter((line) => !isBig(line));
+  const restLines = rest.reduce((sum, line) => sum + LINE[line.kind], 0);
+  // The rest of the sentence keeps a readable size; the promise gives way.
+  const bigRoom = H * 0.92 - subHeight - restLines * H * (portrait ? 0.045 : 0.085);
+  const bigScale = Math.min(
+    1,
+    (hasPromise ? Math.min(H * 0.56, bigRoom) : bigRoom) / Math.max(1, bigHeight),
+  );
+  const promiseSizes = wide.filter((_, i) => isBig(lines[i])).map((size) => size * bigScale);
+  const restSize = rest.length
+    ? Math.min(
+        H * 0.12,
+        W * 0.11,
+        // Always clearly smaller than the promise.
+        ...(hasPromise ? promiseSizes.map((size) => size * 0.72) : []),
+        full / Math.max(...rest.map((line) => em(line.text, line.kind))),
+        (H * 0.92 - subHeight - bigHeight * bigScale) / restLines,
+      )
+    : 0;
+  const second = lines.map((line, i) =>
+    isBig(line)
+      ? wide[i] * bigScale
+      : line.kind === "kicker"
+        ? Math.min(kickerSize, restSize)
+        : restSize,
+  );
+
+  const leave = (i: number) =>
+    holdSeconds === undefined
+      ? 0
+      : enterProgress(t, holdSeconds + (lines.length - 1 - i) * 0.03, T.exitFor, EASING_CUT_OUT);
+  const gap = Math.min(0.22, 0.5 / Math.max(1, lines.length - 1));
+  const open = lines.map(
+    (_, i) => enterProgress(t, T.open + i * gap, T.openFor, EASING_CUT_IN) * (1 - leave(i)),
+  );
+  const swept = enterProgress(t, T.marker, T.markerFor, EASING_CUT_IN);
+  const take =
+    t < takeAt
+      ? 0.12 * enterProgress(t, takeAt - T.windUp, T.windUp, EASING_CUT_OUT)
+      : mix(0.12, 1, enterProgress(t, takeAt, T.takeFor, EASING_SETTLE));
+  const subIn =
+    enterProgress(t, takeAt + 0.27, 0.5, EASING_SETTLE) *
+    (holdSeconds === undefined ? 1 : 1 - enterProgress(t, holdSeconds, 0.25, EASING_CUT_OUT));
+
+  const sizes = lines.map((_, i) => mix(first[i], second[i], take));
+  const heights = sizes.map((size, i) => size * LINE[lines[i].kind] * open[i]);
+  const total = heights.reduce((a, b) => a + b, 0);
+  const top = (H - total - subHeight * take) / 2;
+  const tops = heights.map((_, i) => top + heights.slice(0, i).reduce((a, b) => a + b, 0));
+
+  const promise = lines.map((line, i) => ({ line, i })).filter(({ line }) => line.kind === "promise");
+  const firstWidth = Math.max(0, ...promise.map(({ line, i }) => em(line.text, "promise") * sizes[i]));
+  const margin = (W - full) / 2;
+  const pad = W * 0.012;
+  const box = hasPromise
+    ? {
+        left: mix((align === "left" ? margin : (W - firstWidth) / 2) - pad, 0, take),
+        top: mix(tops[promise[0].i], 0, take),
+        width: mix(firstWidth + pad * 2, W, take),
+        height: mix(promise.reduce((sum, { i }) => sum + heights[i], 0), H, take),
+      }
+    : null;
+
+  const onAccent = inkOn(accent);
+  const hold = drift(frame - ((takeAt + 0.45) * fps) / speed, fps / speed, 0.014);
+
+  /** The same type, coloured for whichever background it is over. */
+  const type = (color: string, promiseColor: string) => (
+    <AbsoluteFill style={{ color, scale: hold }}>
+      {lines.map((line, i) => (
+        <div
+          key={i}
+          style={{
+            position: "absolute",
+            top: tops[i],
+            left: align === "left" ? margin : 0,
+            width: align === "left" ? full : W,
+            textAlign: align,
+            color: line.kind === "promise" ? promiseColor : undefined,
+            height: sizes[i] * LINE[line.kind],
+            lineHeight: `${sizes[i] * LINE[line.kind]}px`,
+            fontSize: sizes[i],
+            fontWeight: line.kind === "kicker" ? 600 : 800,
+            letterSpacing: `${POSTER_TRACKING}em`,
+            whiteSpace: "nowrap",
+            transformOrigin: "top",
+            transform: `scaleY(${open[i]})`,
+          }}
+        >
+          {line.text}
+        </div>
+      ))}
+      {subtitle ? (
+        <div
+          style={{
+            position: "absolute",
+            top: top + total + subGap,
+            left: align === "left" ? margin : 0,
+            width: align === "left" ? full : W,
+            textAlign: align,
+            fontSize: sub.size,
+            fontWeight: 600,
+            lineHeight: 1.2,
+            letterSpacing: "-0.025em",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+          }}
+        >
+          {sub.lines.map((line) => (
+            <div key={line} style={{ transform: `translateY(${(1 - subIn) * sub.lines.length * 110}%)` }}>
+              {line}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </AbsoluteFill>
+  );
+
+  return (
+    <AbsoluteFill style={{ background: page, fontFamily, overflow: "hidden" }}>
+      {type(inkOn(page), inkOn(page))}
+      {box ? (
+        <div
+          style={{
+            position: "absolute",
+            ...box,
+            background: accent,
+            overflow: "hidden",
+            clipPath: `inset(0 ${(1 - swept) * 100}% 0 0)`,
+          }}
+        >
+          <div style={{ position: "absolute", left: -box.left, top: -box.top, width: W, height: H }}>
+            {type(onAccent, readableOn(accent, onAccent === POSTER.ink ? POSTER.paper : POSTER.ink))}
+          </div>
+        </div>
+      ) : null}
+    </AbsoluteFill>
+  );
+};
+
 /**
- * The opening card of a short, staged as the delivery it stands in for: a live
- * label counts in, the hook rises line by line out of its own mask at the pace
- * it is spoken, an underline draws under the promise, and the supporting line
- * settles beneath — over a field that keeps drifting so the frame never sits
- * still on the feed.
+ * The opening line of a short. Each line pushes the headline open, a marker
+ * hits the promise, and the marker grows until it is the background: the
+ * promise ends up as large as the frame allows, with the rest of the sentence
+ * still around it.
  */
 export const HookCard: React.FC<HookCardProps> = ({
   headline,
   kicker,
   subtitle,
   emphasis,
-  align = "left",
-  accentColor = "#E8B86D",
+  align = "center",
+  accentColor = POSTER.red,
   backgroundColor,
-  theme = "dark",
+  fontFamily = POSTER_FONT,
+  theme = "light",
+  takeoverAtSeconds,
   holdSeconds,
   speed = 1,
 }) => {
-  const rawFrame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const page = backgroundColor ?? palette.page;
-  const safeArea = getSafeAreaPadding({ width, height });
-  const isPortrait = height > width;
-  const frame = rawFrame * speed;
-
-  const seconds = (value: number) => value * fps;
-  const clamp = {
-    extrapolateLeft: "clamp" as const,
-    extrapolateRight: "clamp" as const,
-  };
-
-  const lines = headline.includes("\n")
-    ? headline.split("\n").map((line) => line.trim()).filter(Boolean)
-    : balanceLines(
-        headline,
-        isPortrait ? LINE_TARGET_PORTRAIT : LINE_TARGET_LANDSCAPE,
-      );
-
-  // Marked across the whole hook, then sliced per line — a phrase that spans
-  // the line break has to stay one emphasis, not two failed lookups.
-  const marked = markEmphasis(lines.join(" "), emphasis);
-  const lineWords = lines.map((line) => line.split(/\s+/).filter(Boolean).length);
-  const lineOffsets = lineWords.map((_, index) =>
-    lineWords.slice(0, index).reduce((total, count) => total + count, 0),
-  );
-
-  const headlineSize = scaleFont(isPortrait ? 78 : 96, width);
-  const lineHeight = Math.round(headlineSize * 1.06);
-
-  // --- Delivery plan ------------------------------------------------------
-  const kickerAt = seconds(0.1);
-  const lineStart = seconds(kicker ? 0.4 : 0.14);
-  const lineStep = seconds(0.16);
-  const lineDown = lineStart + lines.length * lineStep + seconds(0.34);
-  const underlineAt = lineDown - seconds(0.1);
-  const subtitleAt = underlineAt + seconds(0.22);
-
-  const kickerIn = kicker
-    ? spring({
-        fps,
-        frame: frame - kickerAt,
-        config: { damping: 16, stiffness: 150, mass: 0.7 },
-      })
-    : 0;
-  const dot = 0.55 + 0.45 * Math.sin((frame / fps) * Math.PI * 1.6);
-  const subtitleIn = subtitle
-    ? interpolate(frame, [subtitleAt, subtitleAt + seconds(0.42)], [0, 1], {
-        easing: EASING.enter,
-        ...clamp,
-      })
-    : 0;
-
-  // The field keeps moving under the type — a still frame reads as a slide.
-  const drift = frame / fps;
-  const bloomX = 24 + Math.sin(drift * 0.5) * 5;
-  const bloomY = 32 + Math.cos(drift * 0.42) * 6;
-  const push = interpolate(frame, [0, seconds(6)], [1, 1.045], {
-    ...clamp,
-    output: "perceptual-scale",
-  });
-  const glow = interpolate(frame, [lineStart, lineDown], [0.4, 1], {
-    easing: EASING.enter,
-    ...clamp,
-  });
-
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(
-          frame,
-          [seconds(holdSeconds), seconds(holdSeconds + EXIT_FOR)],
-          [0, 1],
-          { easing: EASING.exit, ...clamp },
-        );
+  const { fps, durationInFrames } = useVideoConfig();
+  const page = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+  const end = holdSeconds ?? (durationInFrames / fps) * speed;
+  const takeAt = takeoverTime(headline, end, takeoverAtSeconds);
 
   return (
-    <div
-      style={{
-        width,
-        height,
-        boxSizing: "border-box",
-        position: "relative",
-        overflow: "hidden",
-        background: page,
-        color: palette.fg,
-        fontFamily,
-      }}
+    <PosterFrame
+      background={page}
+      fontFamily={fontFamily}
+      speed={speed}
+      blur={[
+        [0, 1.25],
+        [takeAt - T.windUp, takeAt + 0.8],
+        ...(holdSeconds === undefined ? [] : [[holdSeconds, holdSeconds + 0.8] as const]),
+      ]}
     >
-      <div
-        style={{
-          position: "absolute",
-          inset: `-${scaleFont(60, width)}px`,
-          background: `radial-gradient(ellipse 62% 52% at ${bloomX}% ${bloomY}%, ${accentColor}2E, transparent 66%)`,
-          opacity: glow,
-          transform: `scale(${push})`,
-        }}
+      <HookBody
+        {...{ headline, kicker, subtitle, emphasis, align, page, fontFamily, takeAt, holdSeconds, speed }}
+        accent={accentColor}
       />
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          background:
-            theme === "dark"
-              ? "radial-gradient(ellipse 130% 95% at 50% 45%, transparent 38%, rgba(0,0,0,0.66) 100%)"
-              : "radial-gradient(ellipse 130% 95% at 50% 45%, transparent 52%, rgba(15,18,25,0.09) 100%)",
-        }}
-      />
-
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          boxSizing: "border-box",
-          paddingLeft: safeArea.paddingLeft,
-          paddingRight: safeArea.paddingRight,
-          paddingTop: safeArea.paddingTop,
-          paddingBottom: safeArea.paddingBottom,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          alignItems: align === "center" ? "center" : "flex-start",
-          textAlign: align,
-          gap: scaleFont(26, width),
-          opacity: 1 - exit,
-          translate: `0 ${exit * scaleFont(-30, width)}px`,
-        }}
-      >
-        {kicker ? (
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: scaleFont(12, width),
-              padding: `${scaleFont(10, width)}px ${scaleFont(20, width)}px`,
-              borderRadius: 999,
-              border: `1px solid ${accentColor}4D`,
-              background: `${accentColor}14`,
-              color: accentColor,
-              fontSize: scaleFont(24, width),
-              fontWeight: 600,
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
-              opacity: Math.min(1, kickerIn * 1.3),
-              transform: `translateY(${interpolate(kickerIn, [0, 1], [scaleFont(18, width), 0])}px)`,
-            }}
-          >
-            <span
-              style={{
-                width: scaleFont(10, width),
-                height: scaleFont(10, width),
-                borderRadius: "50%",
-                background: accentColor,
-                opacity: dot,
-              }}
-            />
-            {kicker}
-          </div>
-        ) : null}
-
-        <div
-          style={{
-            margin: 0,
-            fontSize: headlineSize,
-            lineHeight: `${lineHeight}px`,
-            letterSpacing: "-0.034em",
-            fontWeight: 800,
-            width: "100%",
-          }}
-        >
-          {lines.map((line, lineIndex) => {
-            // Each line rises out of its own mask, so the hook lands in the
-            // cadence it is spoken rather than appearing already finished.
-            const rise = spring({
-              fps,
-              frame: frame - (lineStart + lineIndex * lineStep),
-              config: { damping: 18, stiffness: 130, mass: 0.75 },
-            });
-            const words = marked.slice(
-              lineOffsets[lineIndex],
-              lineOffsets[lineIndex] + lineWords[lineIndex],
-            );
-
-            return (
-              <div
-                key={`${line}-${lineIndex}`}
-                style={{
-                  height: lineHeight,
-                  overflow: "hidden",
-                  display: "flex",
-                  justifyContent:
-                    align === "center" ? "center" : "flex-start",
-                }}
-              >
-                <div
-                  style={{
-                    position: "relative",
-                    display: "inline-block",
-                    whiteSpace: "pre",
-                    paddingBottom: scaleFont(4, width),
-                    transform: `translateY(${interpolate(rise, [0, 1], [lineHeight, 0])}px)`,
-                  }}
-                >
-                  {words.map((word, wordIndex) => (
-                    <span key={`${word.text}-${wordIndex}`}>
-                      {wordIndex > 0 ? " " : ""}
-                      <span
-                        style={{
-                          position: "relative",
-                          display: "inline-block",
-                          color: word.marked ? accentColor : palette.fg,
-                        }}
-                      >
-                        {word.text}
-                        {word.marked ? (
-                          <span
-                            style={{
-                              position: "absolute",
-                              ...markerEdges(
-                                words,
-                                wordIndex,
-                                WORD_SPACE,
-                                scaleFont(2, width),
-                                999,
-                              ),
-                              top: "100%",
-                              marginTop: scaleFont(-6, width),
-                              height: scaleFont(7, width),
-                              background: accentColor,
-                              opacity: 0.92,
-                              // Draws under the promise once the line is down.
-                              transform: `scaleX(${interpolate(
-                                frame,
-                                [
-                                  underlineAt + word.order * seconds(0.07),
-                                  underlineAt +
-                                    word.order * seconds(0.07) +
-                                    seconds(0.34),
-                                ],
-                                [0, 1],
-                                { easing: EASING.enter, ...clamp },
-                              )})`,
-                              transformOrigin: "left center",
-                            }}
-                          />
-                        ) : null}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {subtitle ? (
-          <p
-            style={{
-              margin: 0,
-              color: palette.dim,
-              fontSize: scaleFont(34, width),
-              lineHeight: 1.3,
-              fontWeight: 500,
-              maxWidth: isPortrait ? "100%" : "72%",
-              opacity: subtitleIn,
-              transform: `translateY(${(1 - subtitleIn) * scaleFont(18, width)}px)`,
-            }}
-          >
-            {subtitle}
-          </p>
-        ) : null}
-      </div>
-    </div>
+    </PosterFrame>
   );
 };

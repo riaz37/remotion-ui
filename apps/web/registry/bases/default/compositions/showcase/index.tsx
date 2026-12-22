@@ -6,15 +6,18 @@ import { EndCard } from "@/remotion/scenes/end-card";
 import { FeatureList } from "@/remotion/scenes/feature-list";
 import { StatCard } from "@/remotion/scenes/stat-card";
 import { TitleCard } from "@/remotion/scenes/title-card";
+import { useFramesAt30 } from "@/remotion/lib/timing";
 
+/** One flat colour owns each scene; the accents are the ones that read on it. */
 const COLORS = {
-  bg: "#080810",
-  accent: "#e8b86d",
-  featureBg: "#0c0c14",
-  statBg: "#0a1014",
-  statAccent: "#2dd4bf",
-  endBg: "#080810",
-  endAccent: "#f59e0b",
+  bg: "#E04A16",
+  accent: "#EFB24A",
+  featureBg: "#F2F0EA",
+  featureAccent: "#E04A16",
+  statBg: "#35D3B5",
+  statAccent: "#0B0B0A",
+  endBg: "#0B0B0A",
+  endAccent: "#EFB24A",
 } as const;
 
 const SCENE_DURATIONS = {
@@ -24,7 +27,6 @@ const SCENE_DURATIONS = {
   end: 60,
 } as const;
 
-const FADE = transitionFade({ durationInFrames: DURATION.fast });
 
 export type ShowcaseProps = {
   title?: string;
@@ -53,16 +55,16 @@ export const Showcase: React.FC<ShowcaseProps> = ({
   ctaLabel,
   ctaUrl,
 }) => {
+  const at = useFramesAt30();
+  const FADE = transitionFade({ durationInFrames: at(DURATION.fast) });
   return (
     <AbsoluteFill
       style={{
         backgroundColor: COLORS.bg,
-        backgroundImage:
-          "radial-gradient(ellipse 80% 60% at 20% 20%, rgba(232,184,109,0.1), transparent 50%), radial-gradient(ellipse 60% 50% at 80% 80%, rgba(45,212,191,0.08), transparent)",
       }}
     >
       <TransitionSeries>
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.title}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.title)}>
           <TitleCard
             title={title}
             subtitle={subtitle}
@@ -71,16 +73,16 @@ export const Showcase: React.FC<ShowcaseProps> = ({
           />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition {...FADE} />
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.features}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.features)}>
           <FeatureList
             title={featureTitle}
             items={featureItems}
             backgroundColor={COLORS.featureBg}
-            accentColor={COLORS.accent}
+            accentColor={COLORS.featureAccent}
           />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition {...FADE} />
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.stat}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.stat)}>
           <StatCard
             value={statValue}
             label={statLabel}
@@ -90,7 +92,7 @@ export const Showcase: React.FC<ShowcaseProps> = ({
           />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition {...FADE} />
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.end}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.end)}>
           <EndCard
             speed={1.4}
             title={title}

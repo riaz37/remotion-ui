@@ -3,6 +3,7 @@
 import { RotateIn } from "../../registry/bases/default/primitives/rotate-in";
 import { DEMO_COPY } from "@/lib/demo-assets";
 import { PreviewFrame, PreviewGhostStack, ProductCard } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const Card: React.FC = () => (
   <ProductCard
@@ -12,19 +13,22 @@ const Card: React.FC = () => (
   />
 );
 
-export const RotateInPreview: React.FC = () => (
-  <PreviewFrame lane="atoms">
-    <PreviewGhostStack ghost={<Card />}>
-      <RotateIn
-        delayInFrames={6}
-        durationInFrames={32}
-        axis="x"
-        degrees={-24}
-        origin="bottom"
-        exit
-      >
-        <Card />
-      </RotateIn>
-    </PreviewGhostStack>
-  </PreviewFrame>
-);
+export const RotateInPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms">
+      <PreviewGhostStack ghost={<Card />}>
+        <RotateIn
+          delayInFrames={f30(6)}
+          durationInFrames={f30(32)}
+          axis="x"
+          degrees={-24}
+          origin="bottom"
+          exit
+        >
+          <Card />
+        </RotateIn>
+      </PreviewGhostStack>
+    </PreviewFrame>
+  );
+};

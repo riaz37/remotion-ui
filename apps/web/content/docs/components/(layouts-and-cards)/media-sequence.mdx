@@ -1,17 +1,20 @@
 ---
 title: Media Sequence
-description: An edited run of shots with a chapter strip showing where you are.
+description: Full-bleed shots cut together by slabs of colour that cross the frame, with a chapter strip along the foot.
 ---
 
 import { MediaSequencePreview } from '@/components/previews/media-sequence';
 
 <ComponentPage name="media-sequence" preview={MediaSequencePreview}>
 
-Each item is pushed on by the next through a `TransitionSeries` of
-[Media Frame](/docs/components/media-frame), and a chapter strip along the foot
-fills through the item that is playing and stays filled behind it.
+Each shot fills the frame. Between two shots a slab of colour crosses from left
+to right: the old shot is still ahead of it, the new one is behind it, and the
+new shot's label unrolls from the left edge in the slab's colour. The first shot
+arrives the same way over `backgroundColor`, and the last one holds.
 
-Set `transition` to `fade` for a dissolve instead of a push, `showProgress` to
-drop the strip, and per-item `durationInFrames` to hold a shot longer.
+Items run for their own `durationInFrames` or `defaultDurationInFrames` (3s).
+Slabs cycle through `colors`; an item's `backgroundColor` wins for its own slab.
+The chapter strip fills through the shot that is playing; turn it off with
+`showProgress={false}`.
 
 </ComponentPage>

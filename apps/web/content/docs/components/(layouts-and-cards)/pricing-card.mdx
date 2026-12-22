@@ -1,30 +1,28 @@
 ---
 title: Pricing Card
-description: A tier card that earns its price. The number rolls up, the features tick in beneath it, and the call to action arrives last.
+description: A price and its receipt. The number rolls up while the features print one at a time.
 ---
 
 import { PricingCardPreview } from '@/components/previews/pricing-card';
 
 <ComponentPage name="pricing-card" preview={PricingCardPreview}>
 
-The price counts up under a soft blur that clears as it settles, the features
-tick in one at a time, and the button lands after the last of them, so the card
-finishes on the thing you want clicked rather than on a feature line.
+The receipt is pulled out of the bottom of the frame, one jerk per feature, then
+tears off as the call to action slides out beside it. Landscape sets the price
+beside the receipt, portrait sets it above.
 
-The roll is a plain interpolation on the value, not a spinning digit strip. A
-strip has to guess glyph widths to keep its columns aligned; a counted number
-stays in register with `tabular-nums` at any font size, and it reads as counting
-rather than as a slot machine. Pass `wasPrice` when there is a before-and-after
-to tell: it strikes through beside the new number once the roll is most of the
-way home.
+Pass `wasPrice` when there is a before and after: the number rolls from the old
+price to the new one, and the old price stays struck through beside the note.
 
-The call to action is scheduled off the last feature, not off a fixed second, so
-adding features pushes the button later instead of colliding with it. If you
-need the whole card inside a tighter cut, lower `featureStaggerSeconds` before
-you touch `rollSeconds`: the roll is the beat people watch.
+The call to action is timed from the last feature, so adding features moves it
+later. To fit a tighter cut, lower `featureStaggerSeconds` before `rollSeconds`:
+the roll is what people watch.
 
-This is one card at block grain. For a full tier-comparison beat with a
-composition's pacing around it, use `pricing-focus`; for a side-by-side matrix,
-use `comparison-table`.
+For a comparison of several tiers use `pricing-focus` or `comparison-table`.
+
+Set your brand with `accentColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

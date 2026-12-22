@@ -3,6 +3,7 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
 import { splitText, type SplitUnitState } from "@/remotion/lib/text-split";
 import { SplitTextChars } from "@/remotion/primitives/split-text-chars";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type LiquidTextMorphProps = {
   /** Two or more words. The last morphs back into the first when looping. */
@@ -41,18 +42,21 @@ export type LiquidTextMorphProps = {
  */
 export const LiquidTextMorph: React.FC<LiquidTextMorphProps> = ({
   words,
-  holdInFrames = 12,
-  morphInFrames = 22,
+  holdInFrames: holdInFramesProp,
+  morphInFrames: morphInFramesProp,
   loop = true,
   gooStrength = 0.045,
   gooContrast = 18,
-  staggerInFrames = 2,
+  staggerInFrames: staggerInFramesProp,
   fontSize: fontSizeProp,
   color = "#f4f4f5",
   fontWeight = 700,
   fontFamily,
   letterSpacing,
 }) => {
+  const holdInFrames = useDefaultFrames(holdInFramesProp, 12);
+  const morphInFrames = useDefaultFrames(morphInFramesProp, 22);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 2);
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   // `useId()` returns colons, which are legal in an id but awkward inside a

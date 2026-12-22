@@ -5,7 +5,7 @@ import {
   resolveSpringConfig,
   type MotionSpring,
 } from "@/remotion/lib/motion-primitive";
-import { EASING_ENTER, EASING_EXIT } from "@/remotion/lib/timing";
+import { EASING_ENTER, EASING_EXIT, useDefaultFrames } from "@/remotion/lib/timing";
 
 export type CounterProps = {
   /** Value the count starts from. */
@@ -101,7 +101,7 @@ function buildFormatter({
 export const Counter: React.FC<CounterProps> = ({
   from = 0,
   to,
-  durationInFrames = 60,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   decimals = 0,
   grouping = true,
@@ -113,15 +113,18 @@ export const Counter: React.FC<CounterProps> = ({
   spring: springProp,
   settle = true,
   exitAtInFrames,
-  exitInFrames = DEFAULT_EXIT_FRAMES,
+  exitInFrames: exitInFramesProp,
   fontSize: fontSizeProp,
   fontWeight = 700,
   color,
   fontFamily,
   style,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 60);
   const frame = useCurrentFrame();
   const { width, fps } = useVideoConfig();
+  const exitInFrames = useDefaultFrames(exitInFramesProp, DEFAULT_EXIT_FRAMES);
+  const settleFrames = useDefaultFrames(undefined, SETTLE_FRAMES);
   const fontSize = fontSizeProp ?? scaleFont(96, width);
   const rowHeight = Math.round(fontSize * ROW_RATIO);
 
@@ -163,7 +166,7 @@ export const Counter: React.FC<CounterProps> = ({
   const pop = settle
     ? interpolate(
         frame,
-        [landed - 1, landed + SETTLE_FRAMES * 0.35, landed + SETTLE_FRAMES],
+        [landed - 1, landed + settleFrames * 0.35, landed + settleFrames],
         [1, SETTLE_SCALE, 1],
         {
           easing: EASING_ENTER,

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { MotionWrapper } from "@/remotion/lib/motion-wrapper";
-import { EASING_EXIT } from "@/remotion/lib/timing";
+import { EASING_EXIT, useDefaultFrames } from "@/remotion/lib/timing";
 
 export type FadeOutProps = {
   children: ReactNode;
@@ -28,7 +28,7 @@ export type FadeOutProps = {
  */
 export const FadeOut: React.FC<FadeOutProps> = ({
   children,
-  durationInFrames = 30,
+  durationInFrames: durationInFramesProp,
   delayInFrames,
   from = 1,
   to = 0,
@@ -36,6 +36,7 @@ export const FadeOut: React.FC<FadeOutProps> = ({
   style,
   className,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 30);
   const frame = useCurrentFrame();
   const { durationInFrames: windowFrames } = useVideoConfig();
 

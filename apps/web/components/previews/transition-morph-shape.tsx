@@ -2,7 +2,6 @@
 
 import { transitionMorphShape } from "../../registry/bases/default/primitives/transition-morph-shape";
 import {
-  TRANSITION_FRAMES,
   TransitionSeriesPreview,
 } from "./transition-previews";
 
@@ -18,8 +17,8 @@ import {
  */
 export const TransitionMorphShapePreview: React.FC = () => (
   <TransitionSeriesPreview
-    transition={transitionMorphShape({
-      durationInFrames: TRANSITION_FRAMES,
+    transition={(durationInFrames) => transitionMorphShape({
+      durationInFrames,
     })}
     label={{
       name: "Morph shape",

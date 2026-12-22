@@ -4,6 +4,7 @@ import { MarkerHighlight } from "../../registry/bases/default/primitives/marker-
 import { DEMO_COPY, DEMO_PALETTE } from "@/lib/demo-assets";
 import { PreviewFrame, PreviewKicker } from "./preview-frame";
 import { usePreviewStage } from "./preview-stage";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * Beat plan against the 110-frame window. The whole demo used to be over by
@@ -25,6 +26,7 @@ const SECONDARY = [
 ] as const;
 
 export const MarkerHighlightPreview: React.FC = () => {
+  const f30 = useFramesAt30();
   const tokens = usePreviewStage();
 
   return (
@@ -47,9 +49,9 @@ export const MarkerHighlightPreview: React.FC = () => {
         <MarkerHighlight
           text={DEMO_COPY.quote.text}
           phrase="code you can read and change"
-          delayInFrames={PRIMARY.delay}
-          durationInFrames={PRIMARY.duration}
-          staggerInFrames={PRIMARY.stagger}
+          delayInFrames={f30(PRIMARY.delay)}
+          durationInFrames={f30(PRIMARY.duration)}
+          staggerInFrames={f30(PRIMARY.stagger)}
           fontSize={40}
           textAlign="center"
           color={tokens.ink}
@@ -89,8 +91,8 @@ export const MarkerHighlightPreview: React.FC = () => {
                 text="Ship the whole scene"
                 phrase="the whole scene"
                 delayInFrames={SECONDARY_START + index * SECONDARY_STEP}
-                durationInFrames={12}
-                staggerInFrames={5}
+                durationInFrames={f30(12)}
+                staggerInFrames={f30(5)}
                 fontSize={26}
                 color={tokens.ink}
                 markerColor={DEMO_PALETTE.phosphor}

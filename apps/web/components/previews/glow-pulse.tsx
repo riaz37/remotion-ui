@@ -3,6 +3,7 @@
 import { GlowPulse } from "../../registry/bases/default/primitives/glow-pulse";
 import { DEMO_COPY } from "@/lib/demo-assets";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const CtaPill: React.FC = () => (
   <div
@@ -31,18 +32,21 @@ const CtaPill: React.FC = () => (
  * cycle: the tail of a beat, the quiet floor, and the top of the next one.
  * Three different glow levels rather than three readings of the same one.
  */
-export const GlowPulsePreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <GlowPulse
-      mode="beat"
-      periodInFrames={33}
-      radius={44}
-      floor={0.22}
-      scale={0.06}
-      halo={3}
-      echo={0.5}
-    >
-      <CtaPill />
-    </GlowPulse>
-  </PreviewFrame>
-);
+export const GlowPulsePreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <GlowPulse
+        mode="beat"
+        periodInFrames={f30(33)}
+        radius={44}
+        floor={0.22}
+        scale={0.06}
+        halo={3}
+        echo={0.5}
+      >
+        <CtaPill />
+      </GlowPulse>
+    </PreviewFrame>
+  );
+};

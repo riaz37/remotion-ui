@@ -6,6 +6,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { DURATION, EASING } from "@/remotion/lib/motion-tokens";
+import { framesAtFps } from "@/remotion/lib/timing";
 
 export type TransitionLightLeakProps = {
   durationInFrames?: number;
@@ -34,11 +35,12 @@ export const TransitionLightLeak: React.FC<TransitionLightLeakProps> = ({
   blendMode = "screen",
 }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames: sequenceDuration } = useVideoConfig();
+  const { durationInFrames: sequenceDuration, fps } = useVideoConfig();
   // An overlay is mounted for exactly its own window, so its length is
   // knowable. Defaulting to a fixed `DURATION.fast` made the envelope finish
   // early — or never finish — whenever the overlay was not 12 frames long.
-  const span = durationInFrames ?? sequenceDuration ?? DURATION.fast;
+  const span =
+    durationInFrames ?? sequenceDuration ?? Math.round(framesAtFps(DURATION.fast, fps));
   const peak = Math.min(Math.max(peakAt, 0.05), 0.95);
 
   // Blooms fast, is brightest exactly at `peakAt`, then decays through the end

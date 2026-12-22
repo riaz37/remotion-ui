@@ -2,6 +2,7 @@
 
 import { FunnelChart } from "../../registry/bases/default/primitives/funnel-chart";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const STAGES = [
   { label: "Visited docs", value: 42800 },
@@ -17,16 +18,19 @@ const STAGES = [
  * so the first sample catches band two and the second band five; the bottom-up
  * drain at 96 covers the third.
  */
-export const FunnelChartPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <FunnelChart
-      stages={STAGES}
-      width={720}
-      height={380}
-      delayInFrames={4}
-      durationInFrames={24}
-      staggerInFrames={15}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const FunnelChartPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <FunnelChart
+        stages={STAGES}
+        width={720}
+        height={380}
+        delayInFrames={f30(4)}
+        durationInFrames={f30(24)}
+        staggerInFrames={f30(15)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

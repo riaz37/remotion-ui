@@ -1,30 +1,24 @@
 ---
 title: Org Chart Build
-description: A hierarchy assembling top-down. Connectors draw down from the parents already standing, and nodes land on the ends of the lines.
+description: The chart is the frame. Each level drops out from under the one above it, every block as wide as the team under it.
 ---
 
 import { OrgChartBuildPreview } from '@/components/previews/org-chart-build';
 
 <ComponentPage name="org-chart-build" preview={OrgChartBuildPreview}>
 
-The root lands, its connectors draw downward, and the next level's nodes arrive
-on the ends of those lines, so the chart builds the way someone would draw it,
-rather than fading in as a finished diagram. Every connector leads its child by
-about a third of a second, which is long enough to read as cause and effect and
-short enough that the chart never feels like it is waiting.
+The root wipes in across the top, then each level drops out from under the one
+above it until the frame is split down to the last person. There are no
+connector lines: a block's width is the size of the team under it, so the
+structure reads from the shapes alone.
 
-Positions come from a leaf walk rather than a grid. Leaves are spread evenly
-across the width and each parent centres over the span of its own children, so a
-lopsided tree (three reports on one side, one on the other) stays balanced
-without any node needing to know its siblings' widths.
+Nodes are a flat array with `parent` indices, which keeps the data easy to
+serialise. Parents must come before their children. Depth picks the colour from
+`levelColors`, and a deeper level reuses the last entry. Three levels fit 1080p
+comfortably; a fourth wants a taller frame.
 
-Connectors are elbows, not diagonals. Org charts are read as columns of
-authority; a straight line between two boxes reads as a relationship of a
-different kind entirely.
+`holdSeconds` wipes the levels away, deepest first.
 
-Nodes are a flat array with `parent` indices, which keeps the data trivially
-serialisable: parents must appear before their children. Depth picks the node's
-colour from `levelColors`, so a fourth level reuses the last entry rather than
-running out.
+Set your brand with `levelColors`, `backgroundColor` or `theme`, and `fontFamily`.
 
 </ComponentPage>

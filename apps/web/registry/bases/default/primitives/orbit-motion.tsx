@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Children } from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type OrbitMotionProps = {
   /** Each child gets its own slot on the orbit, evenly spaced. */
@@ -51,7 +52,7 @@ export const OrbitMotion: React.FC<OrbitMotionProps> = ({
   children,
   radiusX = 210,
   radiusY = 78,
-  periodInFrames = 120,
+  periodInFrames: periodInFramesProp,
   phase = 0,
   tilt = -12,
   direction = "cw",
@@ -66,6 +67,7 @@ export const OrbitMotion: React.FC<OrbitMotionProps> = ({
   style,
   className,
 }) => {
+  const periodInFrames = useDefaultFrames(periodInFramesProp, 120);
   const frame = useCurrentFrame();
 
   const items = Children.toArray(children);

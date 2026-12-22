@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type ScanlineCrtProps = {
   /** What the tube is showing. Omit to use it as a bare overlay layer. */
@@ -78,7 +79,7 @@ export const ScanlineCrt: React.FC<ScanlineCrtProps> = ({
   lineWidth = 1.6,
   curvature = 0.55,
   cornerRadius = 22,
-  rollInFrames = 96,
+  rollInFrames: rollInFramesProp,
   rollOpacity = 0.16,
   flicker = 0.05,
   grille = 0.22,
@@ -87,6 +88,7 @@ export const ScanlineCrt: React.FC<ScanlineCrtProps> = ({
   tintBlend = "overlay",
   intensity = 1,
 }) => {
+  const rollInFrames = useDefaultFrames(rollInFramesProp, 96);
   const frame = useCurrentFrame();
 
   const lines = scanlines(Math.max(2, Math.round(lineCount)), curvature);

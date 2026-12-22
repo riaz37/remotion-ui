@@ -1,31 +1,27 @@
 ---
 title: Changelog Entry
-description: A release note reading itself out. Version, a rule drawing under it, then each change behind its own coloured tag.
+description: The version rolls over like an odometer, then every line acts out its verb.
 ---
 
 import { ChangelogEntryPreview } from '@/components/previews/changelog-entry';
 
 <ComponentPage name="changelog-entry" preview={ChangelogEntryPreview}>
 
-The version lands first at display size, a rule draws out from the left beneath
-it, and the changes follow one at a time. Each row's tag arrives a fraction
-before its sentence, because the kind of change is what a viewer scans for: by
-the time they read the sentence they already know whether it is an addition or a
-fix.
+The version rolls over at full size, then shrinks to make room for the changes.
+Each line does what its kind says:
 
-Tags are fixed width rather than sized to their label. That is what lets every
-sentence share a left edge; a column of ragged text beside ragged tags is the
-fastest way to make a changelog look unmaintained.
+- `added` is written in by a solid block
+- `fixed` lands crooked and is knocked straight
+- `changed` swaps an outline for the real thing
+- `removed` is struck out
 
-Kinds are `added`, `fixed`, `changed` and `removed`, each with its own colour
-(green, blue, amber, red), and `kindColors` overrides any of them without you
-having to supply the rest.
+`staggerSeconds` sets the reading pace. Five or six changes is the ceiling before
+the type gets small, so split a larger release across two entries.
 
-The rule draws rather than fades. It reads as the header being underlined, which
-is a beat in the scene; a fading line reads as a transition and pulls attention
-away from the version it belongs to.
+Set your brand with `backgroundColor`, `accentColor` and `fontFamily`, and the
+labels with `kindColors`.
 
-Five or six rows is the ceiling before the card outgrows a 1080p frame. Split a
-larger release across two entries rather than shrinking the type.
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

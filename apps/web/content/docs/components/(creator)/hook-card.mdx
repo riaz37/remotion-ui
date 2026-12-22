@@ -1,12 +1,25 @@
 ---
 title: Hook Card
-description: Short-form opener where the hook lands line by line and the promise gets underlined.
+description: Lines push the headline open, a marker hits the promise, then grows into the whole background.
 ---
 
 import { HookCardPreview } from '@/components/previews/hook-card';
 
 <ComponentPage name="hook-card" preview={HookCardPreview}>
 
-The label counts in, then the hook rises line by line out of its own mask at the pace it is spoken, and an underline draws under the words named by `emphasis`, which may span a line break. Write your own line breaks into `headline` with `\n`, or leave it to be balanced automatically.
+Each line is set as wide as the frame and pushes the others apart as it opens. A
+marker hits the words named by `emphasis`, then grows until it is the background.
+The promise ends up as large as the frame allows, with the rest of the sentence
+still around it.
+
+The full line stays up long enough to read, so a longer hook takes over later and
+needs a longer scene. Set `takeoverAtSeconds` to match a voiceover. Write your own
+line breaks into `headline` with `\n`, or leave it to break where the type can be
+set largest.
+
+Set your brand with `accentColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

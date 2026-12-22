@@ -1,15 +1,26 @@
 ---
 title: Animated Bar Chart
-description: Ranked bar chart scene with a real value axis.
+description: Full-frame bar chart where the leader breaks the scale and the title lands in the space it frees.
 ---
 
 import { AnimatedBarChartPreview } from '@/components/previews/animated-bar-chart';
 
 <ComponentPage name="animated-bar-chart" preview={AnimatedBarChartPreview}>
 
-Bars are measured against a rounded axis rather than the largest value, so the
-longest bar stops short of the frame edge and the ticks under it read as a
-scale. Each bar's length and its counter share one spring, and `highlightLabel`
-lifts the row you are actually talking about.
+The columns fill the frame edge to edge. The leader waits low, then goes through
+the top of the scale, the others drop to make room, and the title lands in the
+space they free. In portrait the columns become rows under the title.
+
+Bars are ordered by value. Set `sort={false}` for days, months or steps.
+`highlightLabel` moves the accent to another bar. Each bar's length and its
+counter share one progress value.
+
+Every bar carries its own number, so the axis is off by default. `showAxis` adds
+gridlines, and `maxValue` fixes the scale so nothing breaks it.
+
+Set your brand with `backgroundColor`, `accentColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

@@ -5,6 +5,7 @@ import {
   type ChartDatum,
 } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type BubbleChartPackProps = {
   bubbles: ChartDatum[];
@@ -137,13 +138,16 @@ export const BubbleChartPack: React.FC<BubbleChartPackProps> = ({
   padding = 6,
   inkColor = "#0b0b10",
   valueFormatter = (value: number) => formatCompactNumber(value),
-  durationInFrames = 26,
-  staggerInFrames = 7,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 26);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 7);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

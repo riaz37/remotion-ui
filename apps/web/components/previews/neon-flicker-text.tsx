@@ -2,6 +2,7 @@
 
 import { NeonFlickerText } from "../../registry/bases/default/primitives/neon-flicker-text";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * The audit samples at 15% / 50% / 90% of the window (frames 18, 60 and 108 on
@@ -18,24 +19,27 @@ const stage = {
   textAlign: "center" as const,
 };
 
-export const NeonFlickerTextPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={stage}>
-      <NeonFlickerText
-        text="Open all night"
-        order="random"
-        seed={4}
-        delayInFrames={2}
-        staggerInFrames={5}
-        durationInFrames={22}
-        exitAtInFrames={92}
-        exitInFrames={22}
-        exitStaggerInFrames={1}
-        glowColor="#f472b6"
-        glowSize={30}
-        fontSize={88}
-        fontWeight={700}
-      />
-    </div>
-  </PreviewFrame>
-);
+export const NeonFlickerTextPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={stage}>
+        <NeonFlickerText
+          text="Open all night"
+          order="random"
+          seed={4}
+          delayInFrames={f30(2)}
+          staggerInFrames={f30(5)}
+          durationInFrames={f30(22)}
+          exitAtInFrames={f30(92)}
+          exitInFrames={f30(22)}
+          exitStaggerInFrames={f30(1)}
+          glowColor="#f472b6"
+          glowSize={30}
+          fontSize={88}
+          fontWeight={700}
+        />
+      </div>
+    </PreviewFrame>
+  );
+};

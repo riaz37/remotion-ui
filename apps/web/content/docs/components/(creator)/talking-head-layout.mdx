@@ -1,19 +1,19 @@
 ---
 title: Talking Head Layout
-description: Speaker frame that opens, names the speaker, and plays the spoken lines.
+description: The speaker's panel slides in and the name slides out from behind its edge, then the spoken lines play under it.
 ---
 
 import { TalkingHeadLayoutPreview } from '@/components/previews/talking-head-layout';
 
-<ComponentPage name="talking-head-layout" preview={TalkingHeadLayoutPreview} previewWidth={1080} previewHeight={1920}>
+<ComponentPage name="talking-head-layout" preview={TalkingHeadLayoutPreview}>
 
-The frame opens on the speaker, the name plate slides out from behind its edge, the
-`captions` play through the reserved zone with the waveform moving under them, then the
-plate retreats and leaves the frame clean for burnt-in captions or platform UI. Omit
-`captions` and the zone collapses so the frame takes the height instead.
+The speaker's panel slides in from the edge (right in landscape, the top in
+portrait) and bleeds off the frame. The name, its eyebrow and subtitle then
+slide out from behind the panel's edge one line after another. The spoken
+`captions` play under the name one at a time, word by word at `wordSeconds`,
+and loop; with `audioSrc` a waveform runs beneath them.
 
-Pass `holdSeconds` when the layout stands on its own and the whole frame leaves
-once the last line has been read; omit it inside a `TransitionSeries`, where the
-transition covers the tail.
+With `holdSeconds` the text slides back behind the panel and the panel leaves.
+For captions over full-bleed footage use `caption-scene` instead.
 
 </ComponentPage>

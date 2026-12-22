@@ -1,6 +1,6 @@
 ---
 title: Map Flight
-description: Animated map flyover with route reveal and markers.
+description: A flight across a real map, with the departure and arrival unrolled as slabs of colour.
 ---
 
 import { MapFlightPreview } from '@/components/previews/map-flight';
@@ -10,5 +10,13 @@ import { MapFlightPreview } from '@/components/previews/map-flight';
 <Callout type="info">
   The docs preview is a stylized stand-in. The installed scene uses MapLibre + Turf with real tiles and camera flyover.
 </Callout>
+
+The camera starts close on the departure, climbs to cruise altitude, follows the
+great-circle route as it draws, and comes down on the arrival. The departure
+label unrolls as a paper slab at the left foot; the arrival unrolls as an
+accent slab at the right when the plane is there.
+
+The route is drawn in `accentColor` without a glow. Tiles come from the map
+style in `map-utils`, so renders need network access.
 
 </ComponentPage>

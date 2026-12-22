@@ -1,5 +1,6 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type GanttTask = {
   label: string;
@@ -72,13 +73,16 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
   markerAt,
   markerColor = "#fafafa",
   markerLabel,
-  durationInFrames = 24,
-  staggerInFrames = 8,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 24);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 8);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

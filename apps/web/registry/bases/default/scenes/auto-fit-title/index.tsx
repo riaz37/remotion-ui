@@ -1,213 +1,251 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
-import { Img, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-import { fitHeadline } from "@/remotion/lib/text-fit-utils";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  fitBlock,
+  groundOf,
+  inkOn,
+  leaveProgress,
+  placeWords,
+  type PlacedWord,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  readableOn,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_CUT_IN, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type AutoFitTitleProps = {
-  /** Headline. Sized to fill the safe area whatever its length. */
+  /** Headline. Refitted to the frame each time a word is added. */
   title: string;
   subtitle?: string;
   logoSrc?: string;
   logoSize?: number;
-  /** Ceiling for the fitted size, at a 1080-wide stage. */
+  /** Ceiling for the fitted size, at a 1080-wide stage. Omit to fill the frame. */
   maxFontSize?: number;
-  /** Floor for the fitted size, so a very long title stays legible. */
+  /** Floor for the fitted size, as far as the width of the frame allows. */
   minFontSize?: number;
+  /** Colour of the newest word, where it reads on the background. */
   accentColor?: string;
   backgroundColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
+  /** Ink or paper background. Without it the title sits on teal. */
   theme?: "dark" | "light";
   /** Animation speed multiplier. */
   speed?: number;
   /**
-   * Seconds after which the card leaves. Omit to hold. Inside a
-   * `TransitionSeries` set it so the exit finishes a few frames *before* the
-   * cut begins — otherwise the headline is still at full opacity while the next
-   * scene's own heading fades up over it, and the overlap reads as one title
-   * printed on top of another.
+   * Seconds before the title outgrows the frame. Omit to hold. Inside a
+   * `TransitionSeries`, set it so the exit finishes before the cut begins, or
+   * two headlines are legible on top of each other.
    */
   holdSeconds?: number;
 };
 
 /** Beat plan in seconds. */
 const T = {
-  logo: 0,
-  title: 0.2,
-  /** Added per word. */
-  wordStagger: 0.06,
-  subtitle: 0.72,
+  words: 0.04,
+  /** Between words, shorter when there are many. */
+  stagger: 0.2,
+  wordsWithin: 1.3,
+  refitFor: 0.34,
+  exitFor: 0.42,
 } as const;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+const LINE = 0.95;
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
 
-/**
- * A headline sized to the frame it is given, then set in motion word by word:
- * the fit is measured before anything animates, so a two-word title and a
- * twelve-word title both fill the safe area and both land the same way.
- */
-export const AutoFitTitle: React.FC<AutoFitTitleProps> = ({
+type Fit = { lines: string[]; size: number; words: PlacedWord[] };
+
+type BodyProps = Required<Pick<AutoFitTitleProps, "title" | "minFontSize" | "fontFamily" | "speed">> &
+  Pick<
+    AutoFitTitleProps,
+    "subtitle" | "logoSrc" | "logoSize" | "maxFontSize" | "accentColor" | "holdSeconds"
+  > & { field: string; ground: string };
+
+const AutoFitBody: React.FC<BodyProps> = ({
   title,
   subtitle,
   logoSrc,
   logoSize,
-  maxFontSize = 128,
-  minFontSize = 34,
-  accentColor = "#E8B86D",
-  backgroundColor,
-  theme = "dark",
-  speed = 1,
+  maxFontSize,
+  minFontSize,
+  accentColor,
+  field,
+  ground,
+  fontFamily,
   holdSeconds,
+  speed,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const stage = {
-    w: width - safe.paddingLeft - safe.paddingRight,
-    h: height - safe.paddingTop - safe.paddingBottom,
-  };
-  const portrait = height > width;
-  const u = portrait
-    ? Math.min(stage.w / 620, stage.h / 1120)
-    : Math.min(stage.w / 1120, stage.h / 620);
-
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const short = Math.min(W, H);
+  const unit = short / 620;
+  const ink = inkOn(ground);
+  const display = (text: string) => textEm(text, fontFamily);
   const words = title.split(/\s+/).filter(Boolean);
-  const fontSize = fitHeadline({
-    text: title,
-    maxWidth: stage.w,
-    maxFontSize: maxFontSize * u,
-    minFontSize: minFontSize * u,
-  });
 
-  const logoIn = logoSrc ? ease(T.logo, T.logo + 0.45) : 0;
-  const subtitleIn = subtitle ? ease(T.subtitle, T.subtitle + 0.5) : 0;
-  /** Slow push, so the card is never dead still on a hold. */
-  const push = ease(0, 7, EASING.editorial);
-  /** Exits accelerate away; entrances decelerate in. Never ease-out an exit. */
-  const exit =
-    holdSeconds === undefined ? 0 : ease(holdSeconds, holdSeconds + 0.4, EASING.exit);
+  const sub = fitBlock({
+    text: subtitle ?? "",
+    maxWidth: W * 0.86,
+    maxHeight: H * 0.13,
+    maxSize: short * 0.066,
+    lineHeight: 1.2,
+    width: (text) => textEm(text, fontFamily, 600, -0.025),
+  });
+  const gap = H * 0.035;
+  const logo = logoSrc ? (logoSize ?? short * 0.13) : 0;
+  const before = logo ? logo + gap : 0;
+  const after = subtitle ? sub.lines.length * sub.size * 1.2 + gap : 0;
+  const boxWidth = W * 0.92;
+  const boxHeight = H * 0.9 - before - after;
+
+  const fit = (text: string) => {
+    const block = fitBlock({
+      text,
+      maxWidth: boxWidth,
+      maxHeight: boxHeight,
+      maxSize: Math.min(maxFontSize ? maxFontSize * unit : Infinity, H * 0.75),
+      maxLines: portrait ? 7 : 4,
+      lineHeight: LINE,
+      width: display,
+    });
+    const floor = Math.min(minFontSize * unit, boxWidth / Math.max(0.01, ...block.lines.map(display)));
+    return { lines: block.lines, size: Math.max(block.size, floor) };
+  };
+
+  const stagger = Math.min(T.stagger, T.wordsWithin / Math.max(1, words.length));
+  const landed = words.map((_, i) =>
+    enterProgress(t, T.words + i * stagger, Math.max(T.refitFor, stagger), EASING_SETTLE),
+  );
+  const layouts = words.map((_, i): Fit => {
+    const block = fit(words.slice(0, i + 1).join(" "));
+    return { ...block, words: placeWords(block, LINE, display) };
+  });
+  /** Follow a value through every refit that has started. */
+  const through = (read: (layout: Fit) => number, from: number) =>
+    layouts.slice(from).reduce(
+      (value, layout, i) => (i === 0 ? read(layout) : mix(value, read(layout), landed[from + i])),
+      0,
+    );
+  const size = through((layout) => layout.size, 0);
+
+  const done = T.words + Math.max(0, words.length - 1) * stagger + 0.16;
+  const tail = enterProgress(t, done, 0.5, EASING_SETTLE);
+  const last = layouts[layouts.length - 1];
+  const finalHeight = last ? last.lines.length * LINE * last.size : 0;
+  const top = (H - before - finalHeight - after) / 2;
+  const centre = top + before + finalHeight / 2;
+  const leaving = leaveProgress(t, holdSeconds, 0, T.exitFor);
+  const hot = accentColor ? readableOn(ground, accentColor) : ink;
 
   return (
-    <div
-      style={{
-        width,
-        height,
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        position: "relative",
-        overflow: "hidden",
-        display: "grid",
-        placeItems: "center",
-      }}
-    >
-      <div
+    <AbsoluteFill style={{ background: field, color: ink, fontFamily, overflow: "hidden" }}>
+      <AbsoluteFill
         style={{
-          position: "absolute",
-          inset: 0,
-          background: `radial-gradient(ellipse 64% 50% at 50% 46%, ${accentColor}1A, transparent 72%)`,
-          scale: `${interpolate(push, [0, 1], [1, 1.1])}`,
-        }}
-      />
-
-      <div
-        style={{
-          position: "relative",
-          width: stage.w,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 20 * u,
-          textAlign: "center",
-          opacity: 1 - exit,
-          scale: interpolate(push, [0, 1], [1, 1.02], {
-            output: "perceptual-scale",
-          }),
-          translate: `0px ${-exit * 8 * u}px`,
+          scale: drift(frame - (done * fps) / speed, fps / speed, 0.009) * 34 ** leaving,
+          opacity: 1 - enterProgress(leaving, 0.75, 0.25),
+          transformOrigin: `50% ${centre}px`,
         }}
       >
         {logoSrc ? (
           <Img
             src={logoSrc}
             style={{
-              width: logoSize ?? 70 * u,
-              height: logoSize ?? 70 * u,
+              position: "absolute",
+              left: (W - logo) / 2,
+              top,
+              width: logo,
+              height: logo,
               objectFit: "contain",
-              opacity: logoIn,
-              translate: `0 ${(1 - logoIn) * 12 * u}px`,
+              scale: `${tail}`,
             }}
           />
         ) : null}
 
-        <div
-          style={{
-            margin: 0,
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "center",
-            gap: `${0.08 * fontSize}px ${0.26 * fontSize}px`,
-            color: palette.fg,
-            fontSize,
-            fontWeight: 700,
-            lineHeight: 1.04,
-            letterSpacing: "-0.03em",
-          }}
-        >
-          {words.map((word, index) => {
-            const wordIn = ease(
-              T.title + index * T.wordStagger,
-              T.title + index * T.wordStagger + 0.5,
-            );
-            return (
-              // Word-level masks: the fitted line assembles instead of scaling
-              // in, which would fight the whole point of fitting it first.
-              <span
-                key={`${word}-${index}`}
-                style={{ display: "block", overflow: "hidden" }}
-              >
-                <span
-                  style={{
-                    display: "block",
-                    translate: `0 ${(1 - wordIn) * 100}%`,
-                  }}
-                >
-                  {word}
-                </span>
-              </span>
-            );
-          })}
-        </div>
+        {words.map((word, i) =>
+          landed[i] > 0 ? (
+            <div
+              key={`${word}-${i}`}
+              style={{
+                position: "absolute",
+                left: W / 2 + through((layout) => layout.words[i].x, i),
+                top: centre + through((layout) => layout.words[i].y, i),
+                fontSize: size,
+                fontWeight: 800,
+                lineHeight: LINE,
+                letterSpacing: `${POSTER_TRACKING}em`,
+                whiteSpace: "nowrap",
+                color: i === words.length - 1 || (landed[i + 1] ?? 0) <= 0 ? hot : ink,
+                transformOrigin: "left bottom",
+                scale: `${i === 0 ? 1 : enterProgress(t, T.words + i * stagger, 0.22, EASING_CUT_IN)}`,
+                clipPath: i === 0 && landed[0] < 1 ? `inset(${(1 - landed[0]) * 72 - 22}% -5%)` : undefined,
+              }}
+            >
+              {word}
+            </div>
+          ) : null,
+        )}
 
         {subtitle ? (
-          <p
+          <div
             style={{
-              margin: 0,
-              maxWidth: stage.w * 0.74,
-              color: palette.dim,
-              fontSize: Math.max(fontSize * 0.3, 22 * u),
-              fontWeight: 500,
-              lineHeight: 1.35,
-              opacity: subtitleIn,
-              translate: `0 ${(1 - subtitleIn) * 12 * u}px`,
+              position: "absolute",
+              left: 0,
+              width: W,
+              top: centre + finalHeight / 2 + gap,
+              textAlign: "center",
+              fontSize: sub.size,
+              fontWeight: 600,
+              lineHeight: 1.2,
+              letterSpacing: "-0.025em",
+              clipPath: `inset(0 ${(1 - tail) * 50}%)`,
             }}
           >
-            {subtitle}
-          </p>
+            {sub.lines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </div>
         ) : null}
-      </div>
-    </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * A headline that shows its own fitting. The first word fills the frame, and
+ * every word after it makes the whole block break and size itself again, so it
+ * is always as large as the frame allows. It leaves by outgrowing it.
+ */
+export const AutoFitTitle: React.FC<AutoFitTitleProps> = ({
+  minFontSize = 34,
+  backgroundColor,
+  fontFamily = POSTER_FONT,
+  theme,
+  speed = 1,
+  holdSeconds,
+  ...rest
+}) => {
+  const field =
+    backgroundColor ?? (theme === "dark" ? POSTER.ink : theme === "light" ? POSTER.paper : POSTER.teal);
+
+  return (
+    <PosterFrame
+      background={field}
+      fontFamily={fontFamily}
+      speed={speed}
+      blur={[
+        [0, T.words + T.wordsWithin + 0.5],
+        ...(holdSeconds === undefined ? [] : [[holdSeconds, holdSeconds + 0.5] as const]),
+      ]}
+    >
+      <AutoFitBody
+        {...rest}
+        {...{ minFontSize, field, fontFamily, holdSeconds, speed }}
+        ground={groundOf(field, theme)}
+      />
+    </PosterFrame>
   );
 };

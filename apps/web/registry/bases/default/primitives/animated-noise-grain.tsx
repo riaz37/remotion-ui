@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type AnimatedNoiseGrainProps = {
   /** Content the grain sits over. Omit to use it as a bare overlay layer. */
@@ -65,12 +66,13 @@ export const AnimatedNoiseGrain: React.FC<AnimatedNoiseGrainProps> = ({
   size = 220,
   density = 0.85,
   detail = 3,
-  holdInFrames = 2,
+  holdInFrames: holdInFramesProp,
   blendMode = "overlay",
   colored = false,
   vignette = 0.35,
   seed = 1,
 }) => {
+  const holdInFrames = useDefaultFrames(holdInFramesProp, 2);
   const frame = useCurrentFrame();
   const step = Math.floor(frame / Math.max(1, Math.round(holdInFrames)));
 

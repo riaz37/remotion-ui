@@ -1,6 +1,6 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
-import { EASING_ENTER, staggerDelay } from "@/remotion/lib/timing";
+import { EASING_ENTER, staggerDelay, useDefaultFrames } from "@/remotion/lib/timing";
 
 export type StaggeredFadeUpProps = {
   text: string;
@@ -15,14 +15,16 @@ export type StaggeredFadeUpProps = {
 
 export const StaggeredFadeUp: React.FC<StaggeredFadeUpProps> = ({
   text,
-  staggerInFrames = 4,
-  durationInFrames = 16,
+  staggerInFrames: staggerInFramesProp,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   fontSize: fontSizeProp,
   color = "#f4f4f5",
   fontWeight = 600,
   fontFamily,
 }) => {
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 4);
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 16);
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const fontSize = fontSizeProp ?? scaleFont(72, width);

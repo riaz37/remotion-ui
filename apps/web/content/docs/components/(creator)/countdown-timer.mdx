@@ -1,22 +1,25 @@
 ---
 title: Countdown Timer
-description: A clock that runs down rather than a number that changes.
+description: The frame is the clock face. A hand goes round all of it and leaves the next number behind.
 ---
 
 import { CountdownTimerPreview } from '@/components/previews/countdown-timer';
 
 <ComponentPage name="countdown-timer" preview={CountdownTimerPreview}>
 
-The ring drains continuously while the digit swaps on each whole second, so the
-clock reads as running between ticks instead of sitting still. The last few
-seconds take `urgentColor`, and zero lands with a single pop rather than ticking
-on into negative time.
+Once a second the hand sweeps the whole frame and the next number is left on the
+next colour. The background and `accentColor` take turns; the last `urgentUnder`
+seconds use `urgentColor` instead.
 
-The digit is what a viewer would read off a wall clock: with 4.2 seconds left it
-shows `5`. Set `zeroLabel` to swap in a word at the end (LIVE, GO, ON AIR),
-otherwise it rests on `0`.
+The number is what you would read off a clock: with 4.2 seconds left it shows `5`.
+Zero lands exactly `from` seconds after `startDelaySeconds`. Set `zeroLabel` to end
+on a word, otherwise it rests on `0`.
 
-`variant="numeric"` drops the ring and keeps the number, for corners of the frame
-where a 300-unit circle will not fit.
+`variant="numeric"` has no hand: each number drops in and pushes the last one out.
+
+Set your brand with `accentColor`, `urgentColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

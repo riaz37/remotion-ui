@@ -11,9 +11,13 @@ import {
 import { getComponentReference } from "@/lib/component-reference";
 import { useDemoAudioSrc } from "@/lib/demo-assets-audio";
 import { getCompositionPlaygroundMeta } from "@/lib/composition-playground";
+import { previewFrames, previewMeta } from "@/lib/preview-config";
 import { siteConfig } from "@/lib/site-config";
 import { ProgramMonitorWorkspace } from "@/components/studio/program-monitor-workspace";
 import { LandingSection } from "@/components/landing/landing-section";
+
+/** Playground lengths are authored at 30 fps; play at the docs preview rate. */
+const PLAYGROUND_FPS = previewMeta("social-clip").fps;
 
 const BASE_PROPS = {
   captions: DEMO_SOCIAL_CLIP_CAPTIONS,
@@ -86,8 +90,8 @@ ${propLines}
       <ProgramMonitorWorkspace
         label="social-clip"
         component={SocialClip as ComponentType<Record<string, unknown>>}
-        durationInFrames={meta.durationInFrames}
-        fps={30}
+        durationInFrames={previewFrames(meta.durationInFrames, PLAYGROUND_FPS)}
+        fps={PLAYGROUND_FPS}
         width={meta.previewWidth}
         height={meta.previewHeight}
         inputProps={inputProps}

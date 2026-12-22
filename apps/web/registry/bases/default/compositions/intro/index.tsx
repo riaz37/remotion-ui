@@ -7,12 +7,15 @@ import {
 } from "remotion";
 import { FadeOut } from "@/remotion/primitives/fade-out";
 import { DELAY, EASING } from "@/remotion/lib/motion-tokens";
+import { useFramesAt30 } from "@/remotion/lib/timing";
 import { TitleCard } from "@/remotion/scenes/title-card";
+import { inkOn, POSTER, POSTER_FONT, POSTER_TRACKING } from "@/remotion/lib/poster";
 
+/** A flat field; the accent is the one that reads on it. */
 const COLORS = {
-  bg: "#080810",
-  accent: "#e8b86d",
-  subtitle: "#71717a",
+  bg: "#E04A16",
+  accent: "#EFB24A",
+  subtitle: "#0B0B0A",
 } as const;
 
 export type IntroProps = {
@@ -52,18 +55,17 @@ export const Intro: React.FC<IntroProps> = ({
   backgroundColor = COLORS.bg,
   accentColor = COLORS.accent,
 }) => {
-  const { fps, durationInFrames, width } = useVideoConfig();
-  const premountFor = Math.round(fps * 0.5) + DELAY.short;
+  const { fps, durationInFrames, width, height } = useVideoConfig();
+  const at = useFramesAt30();
+  const premountFor = Math.round(fps * 0.5) + at(DELAY.short);
   const windowFrames = Number.isFinite(durationInFrames)
     ? durationInFrames
-    : FADE_AT + FADE_FOR;
+    : at(FADE_AT + FADE_FOR);
 
   return (
     <AbsoluteFill
       style={{
         backgroundColor,
-        backgroundImage:
-          "radial-gradient(ellipse 70% 55% at 50% 40%, rgba(232,184,109,0.08), transparent)",
       }}
     >
       {/*
@@ -72,19 +74,28 @@ export const Intro: React.FC<IntroProps> = ({
         what made the subtitle disappear over the last second.
       */}
       <Sequence durationInFrames={windowFrames} premountFor={premountFor}>
-        <FadeOut delayInFrames={FADE_AT} durationInFrames={FADE_FOR}>
+        <FadeOut delayInFrames={at(FADE_AT)} durationInFrames={at(FADE_FOR)}>
           <AbsoluteFill>
-            <TitleCard
-              title={title}
-              subtitle={subtitle}
-              eyebrow={eyebrow}
-              backgroundColor="transparent"
-              accentColor={accentColor}
-            />
+            {/* The title fills its frame, so the rail gets a band of its own. */}
+            <AbsoluteFill
+              style={{
+                scale: topics.length > 0 ? "0.84" : undefined,
+                transformOrigin: "top",
+              }}
+            >
+              <TitleCard
+                title={title}
+                subtitle={subtitle}
+                eyebrow={eyebrow}
+                backgroundColor="transparent"
+                accentColor={accentColor}
+              />
+            </AbsoluteFill>
             <TopicRail
               topics={topics}
               accentColor={accentColor}
-              unit={width / 960}
+              unit={Math.min(width, height) / 540}
+              ground={backgroundColor}
             />
           </AbsoluteFill>
         </FadeOut>
@@ -97,8 +108,13 @@ const TopicRail: React.FC<{
   topics: string[];
   accentColor: string;
   unit: number;
-}> = ({ topics, accentColor, unit }) => {
-  const frame = useCurrentFrame();
+  /** The field the rail sits on: its slabs take the opposite of it. */
+  ground: string;
+}> = ({ topics, accentColor, unit, ground }) => {
+  const slab = inkOn(ground) === POSTER.ink ? POSTER.ink : POSTER.paper;
+  const { fps } = useVideoConfig();
+  // The rail timings above are 30 fps frames.
+  const frame = (useCurrentFrame() * 30) / fps;
 
   if (topics.length === 0) {
     return null;
@@ -110,11 +126,11 @@ const TopicRail: React.FC<{
         position: "absolute",
         left: 0,
         right: 0,
-        bottom: 62 * unit,
+        bottom: 34 * unit,
         display: "flex",
         justifyContent: "center",
         gap: 14 * unit,
-        fontFamily: "system-ui, sans-serif",
+        fontFamily: POSTER_FONT,
       }}
     >
       {topics.map((topic, index) => {
@@ -132,19 +148,17 @@ const TopicRail: React.FC<{
               display: "flex",
               alignItems: "center",
               gap: 10 * unit,
-              padding: `${10 * unit}px ${20 * unit}px`,
-              borderRadius: 999,
-              border: "1px solid rgba(250,250,250,0.12)",
-              background: "rgba(250,250,250,0.05)",
-              opacity: enter,
-              translate: `0 ${(1 - enter) * 18 * unit}px`,
+              padding: `${8 * unit}px ${14 * unit}px`,
+              background: slab,
+              // Each slab unrolls from its left edge; nothing fades.
+              clipPath: `inset(0 ${(1 - enter) * 100}% 0 0)`,
             }}
           >
             <span
               style={{
-                color: accentColor,
-                fontSize: 18 * unit,
-                fontWeight: 700,
+                color: inkOn(slab) === POSTER.ink ? POSTER.red : accentColor,
+                fontSize: 26 * unit,
+                fontWeight: 800,
                 fontVariantNumeric: "tabular-nums",
               }}
             >
@@ -152,10 +166,10 @@ const TopicRail: React.FC<{
             </span>
             <span
               style={{
-                color: "rgba(250,250,250,0.86)",
-                fontSize: 24 * unit,
-                fontWeight: 600,
-                letterSpacing: "-0.01em",
+                color: inkOn(slab),
+                fontSize: 26 * unit,
+                fontWeight: 800,
+                letterSpacing: `${POSTER_TRACKING}em`,
               }}
             >
               {topic}

@@ -236,9 +236,10 @@ type CardPose = { position: Vec3; rotation: Vec3 };
  * bob run under both, so the last frame is never parked.
  */
 const useShot = (count: number) => {
-  const frame = useCurrentFrame();
   const { durationInFrames, fps } = useVideoConfig();
-  const last = Math.max(2, durationInFrames - 1);
+  const frame = (useCurrentFrame() * 30) / fps;
+  // Timings below are authored at 30 fps; `frame` and `last` count at 30 fps.
+  const last = Math.max(2, ((durationInFrames - 1) * 30) / fps);
 
   const stagger = Math.min(7, last * 0.045);
   const fanStart = Math.min(6, last * 0.05);
@@ -246,7 +247,7 @@ const useShot = (count: number) => {
   const turnDuration = Math.max(8, Math.min(46, last * 0.4));
 
   const drift = interpolate(frame, [0, last], [0, 1], clamp);
-  const seconds = frame / fps;
+  const seconds = frame / 30;
   const center = (count - 1) / 2;
 
   const poses: CardPose[] = Array.from({ length: count }, (_, i) => {
@@ -301,8 +302,8 @@ export const CardStack3d: React.FC<CardStack3dProps> = ({
   count = 5,
   colors = DEFAULT_COLORS,
   faceInkColor = "#f4f6fb",
-  backgroundColor = "#080a0f",
-  glowColor = "#1a2030",
+  backgroundColor = "#0B0B0A",
+  glowColor = "#1C1B18",
   floorColor = "#3f4757",
   rimColor = "#7aa2ff",
   accentColor = "#ffb27a",

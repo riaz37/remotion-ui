@@ -14,6 +14,11 @@ export const AI_TYPING_START_TUI = 48;
 /** Characters per second for the chat-style composers. */
 export const AI_TYPING_CPS = 22;
 
+/** A frame count authored at 30 fps, at the composition's rate. */
+export function at30(framesAt30: number, fps: number): number {
+  return (framesAt30 * fps) / 30;
+}
+
 export function stageScale(
   width: number,
   height: number,
@@ -45,13 +50,13 @@ export function useTypewriter(
   full: string,
   options: TypewriterOptions = {},
 ): TypewriterState {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
   const {
     cps = AI_TYPING_CPS,
     speed = 1,
-    startFrame = AI_TYPING_START,
+    startFrame = at30(AI_TYPING_START, fps),
   } = options;
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
   const local = frame * speed - startFrame;
   const over = (full.length / cps) * fps;
   const count =
@@ -74,7 +79,8 @@ export function morphProgressAt(
   frame: number,
   opts: { startFrame?: number; fps: number; speed?: number },
 ): number {
-  const { startFrame = AI_TYPING_START, fps, speed = 1 } = opts;
+  const { fps, speed = 1 } = opts;
+  const startFrame = opts.startFrame ?? at30(AI_TYPING_START, fps);
   const value = spring({
     fps,
     frame: frame * speed - startFrame,
@@ -120,9 +126,11 @@ export function sendBeatAt(
     promptLength,
     fps,
     cps = AI_TYPING_CPS,
-    startFrame = AI_TYPING_START,
+    startFrame = at30(AI_TYPING_START, fps),
     pauseSeconds = 0.34,
   } = opts;
+  // The press and the bubble are timed in frames at 30 fps.
+  const k = (frames: number) => at30(frames, fps);
   const clampBoth = {
     extrapolateLeft: "clamp" as const,
     extrapolateRight: "clamp" as const,
@@ -133,12 +141,12 @@ export function sendBeatAt(
   return {
     frame: at,
     sent: frame >= at,
-    press: interpolate(frame, [at - 4, at, at + 8], [0, 1, 0], clampBoth),
-    bubble: interpolate(frame, [at + 1, at + 15], [0, 1], {
+    press: interpolate(frame, [at - k(4), at, at + k(8)], [0, 1, 0], clampBoth),
+    bubble: interpolate(frame, [at + k(1), at + k(15)], [0, 1], {
       easing: Easing.out(Easing.cubic),
       ...clampBoth,
     }),
-    reply: interpolate(frame, [at + 10, at + 22], [0, 1], {
+    reply: interpolate(frame, [at + k(10), at + k(22)], [0, 1], {
       easing: Easing.out(Easing.cubic),
       ...clampBoth,
     }),

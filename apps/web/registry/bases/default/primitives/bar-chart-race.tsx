@@ -1,6 +1,7 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { formatCompactNumber } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type RaceSeries = {
   label: string;
@@ -86,9 +87,10 @@ export const BarChartRace: React.FC<BarChartRaceProps> = ({
   valueFormatter = (value: number) => formatCompactNumber(value),
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

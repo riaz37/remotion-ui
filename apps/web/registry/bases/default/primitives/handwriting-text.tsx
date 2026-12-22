@@ -4,6 +4,7 @@ import {
   type SplitTextCharsProps,
 } from "@/remotion/primitives/split-text-chars";
 import type { SplitUnitState } from "@/remotion/lib/text-split";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type HandwritingTextProps = Omit<
   SplitTextCharsProps,
@@ -59,10 +60,12 @@ export const HandwritingText: React.FC<HandwritingTextProps> = ({
   seed = "handwriting",
   color = "#f4f4f5",
   fontFamily = '"Segoe Script", "Bradley Hand", "Snell Roundhand", cursive',
-  staggerInFrames = 3,
-  durationInFrames = 10,
+  staggerInFrames: staggerInFramesProp,
+  durationInFrames: durationInFramesProp,
   ...splitProps
 }) => {
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 3);
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 10);
   const nib = penColor ?? color;
   const softness = Math.max(0, inkSoftness) * 100;
 

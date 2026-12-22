@@ -2,6 +2,7 @@
 
 import { StackedAreaChart } from "../../registry/bases/default/primitives/stacked-area-chart";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 const LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
 
@@ -18,17 +19,20 @@ const SERIES = [
  * fifth uncovered at the first sample and most of the way at the second; the
  * retreat at 96 carries the third.
  */
-export const StackedAreaChartPreview: React.FC = () => (
-  <PreviewFrame lane="signals" padding={72}>
-    <StackedAreaChart
-      series={SERIES}
-      labels={LABELS}
-      width={800}
-      height={370}
-      delayInFrames={4}
-      durationInFrames={62}
-      bandOffsetInFrames={10}
-      exitAtInFrames={96}
-    />
-  </PreviewFrame>
-);
+export const StackedAreaChartPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="signals" padding={72}>
+      <StackedAreaChart
+        series={SERIES}
+        labels={LABELS}
+        width={800}
+        height={370}
+        delayInFrames={f30(4)}
+        durationInFrames={f30(62)}
+        bandOffsetInFrames={f30(10)}
+        exitAtInFrames={f30(96)}
+      />
+    </PreviewFrame>
+  );
+};

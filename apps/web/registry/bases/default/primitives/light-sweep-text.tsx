@@ -1,6 +1,7 @@
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type LightSweepTextProps = {
   text: string;
@@ -28,7 +29,7 @@ export type LightSweepTextProps = {
 
 export const LightSweepText: React.FC<LightSweepTextProps> = ({
   text,
-  durationInFrames = 48,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   baseColor = "#71717a",
   shineColor = "#fafafa",
@@ -38,6 +39,7 @@ export const LightSweepText: React.FC<LightSweepTextProps> = ({
   fontWeight = 700,
   fontFamily,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 48);
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const fontSize = fontSizeProp ?? scaleFont(84, width);

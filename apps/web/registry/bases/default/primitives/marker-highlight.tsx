@@ -2,6 +2,7 @@ import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
 import { EASING } from "@/remotion/lib/motion-tokens";
 import { markEmphasis, markerEdges } from "@/remotion/lib/text-emphasis";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type MarkerVariant = "marker" | "knockout" | "underline" | "box";
 
@@ -141,9 +142,9 @@ export const MarkerHighlight: React.FC<MarkerHighlightProps> = ({
   phrase,
   highlightWord,
   variant = "marker",
-  durationInFrames = 12,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
-  staggerInFrames = 4,
+  staggerInFrames: staggerInFramesProp,
   tilt = -4,
   inkSoftness = 0.16,
   color = "#f8fafc",
@@ -157,6 +158,8 @@ export const MarkerHighlight: React.FC<MarkerHighlightProps> = ({
   textAlign = "left",
   style,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 12);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 4);
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const fontSize = fontSizeProp ?? scaleFont(84, width);

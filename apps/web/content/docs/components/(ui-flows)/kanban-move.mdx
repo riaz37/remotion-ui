@@ -1,33 +1,28 @@
 ---
 title: Kanban Move
-description: A board where work moves, cards lift off one column, arc across the gutter, and drop into the next while the list they left closes up.
+description: A board where work moves. A card changes colour exactly as it crosses into the next column.
 ---
 
 import { KanbanMovePreview } from '@/components/previews/kanban-move';
 
 <ComponentPage name="kanban-move" preview={KanbanMovePreview}>
 
-Cards deal into their columns, then the ones you have given a move lift off,
-arc across the gutter under a shadow that grows with the lift, and drop into the
-bottom of the destination list. The column being aimed at lights while a card is
-in flight and settles again once it lands, so the eye is told where the card is
-going before it gets there.
+Each column has its colour, and a card wears the colour of the column it is in.
+When a card moves it slides across, changes colour exactly as it crosses the
+line, then drops into the end of the list while the cards it left close the gap.
 
 Give a card a move with `moveTo` and `moveAtSeconds`; leave both off and it
-holds. A board where everything moves reads as noise rather than as work getting
-done: two or three moves across a scene is usually the right number.
+stays put. Two or three moves in a scene is usually right: a board where
+everything moves reads as noise.
 
-Slots are arithmetic rather than layout. A moving card lands at the bottom of
-its destination *as that column stands at the moment it arrives*, and every card
-above a departure closes the gap over exactly the frames the departing card is
-travelling. Nothing here measures the DOM, so the board behaves identically in a
-headless render and in the Studio, and no card ever snaps to a new row.
+Slots are arithmetic, not layout, so the board behaves the same in a headless
+render and in the Studio. Column counts tick over at the midpoint of a move.
 
-Column counts follow the cards, not the clock: a card in flight is counted by
-whichever column it is closest to, so the numbers tick over at the midpoint of
-the arc.
+In portrait, keep to three columns: a fourth leaves each card too narrow for
+large type. `holdSeconds` drops the columns out of frame one after another. For
+a single file dropped into one target, `drag-drop-flow` is the smaller scene.
 
-For a single file dropped into one target, `drag-drop-flow` is the smaller
-scene.
+Set your brand with `columnColors` (or `accentColor` for the last column),
+`backgroundColor` or `theme`, and `fontFamily`.
 
 </ComponentPage>

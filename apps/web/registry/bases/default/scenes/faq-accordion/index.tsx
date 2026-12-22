@@ -1,19 +1,14 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { EASING_CUT_OUT, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type FaqItem = {
   question: string;
@@ -22,26 +17,28 @@ export type FaqItem = {
 
 export type FaqAccordionProps = {
   items?: FaqItem[];
-  /** Heading above the list. Omit to drop it. */
+  /** Cover page, shown before the first question. Omit to start on the first question. */
   title?: string;
-  /**
-   * Indices opened in turn, in order. Each one closes the previous. Pass a
-   * shorter list than `items` to leave the tail closed.
-   */
+  /** Indices of `items` to show, one page each, in this order. */
   openOrder?: number[];
-  /** Second the first row opens. */
+  /** Second the first page turns. */
   startAtSeconds?: number;
-  /** Seconds between one row opening and the next. */
+  /** Seconds each question has before its page turns. */
   openEverySeconds?: number;
-  /** How long a row takes to open or close. */
+  /** How long a page takes to turn. */
   transitionSeconds?: number;
   /**
-   * Seconds the list holds before it retreats. Omit to leave it up for the rest
-   * of the scene.
+   * Seconds before the last page turns too, leaving the background. Omit to
+   * hold, which is right inside a `TransitionSeries`, where the transition
+   * covers the tail.
    */
   holdSeconds?: number;
+  /** Colour of every other page, starting with the cover. */
   accentColor?: string;
+  /** Colour of the pages in between, and what is left when the last page turns. */
   backgroundColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   theme?: "dark" | "light";
   /** Animation speed multiplier. */
   speed?: number;
@@ -50,258 +47,226 @@ export type FaqAccordionProps = {
 const DEFAULT_ITEMS: FaqItem[] = [
   {
     question: "Do I own the components?",
-    answer:
-      "Yes. The CLI copies the source into your repo, so every component is yours to edit and ships with no runtime dependency on us.",
+    answer: "Yes. The CLI copies the source into your repo, so every component is yours to edit and ships with no runtime dependency on us.",
   },
   {
     question: "Can I render on my own machine?",
-    answer:
-      "Renders run wherever Remotion runs — your laptop, your CI, or a container you control.",
+    answer: "Renders run wherever Remotion runs: your laptop, your CI, or a container you control.",
   },
   {
     question: "What happens when a component updates?",
-    answer:
-      "Re-run the add command and the CLI shows a diff before writing anything over your local edits.",
-  },
-  {
-    question: "Is there a licence for client work?",
-    answer: "MIT. Use it for client projects, products, or anything you ship.",
+    answer: "Re-run the add command and review the diff. Nothing changes in your project until you accept it.",
   },
 ];
 
-/** Beat plan in seconds. Open times come from the props. */
-const T = {
-  list: 0,
-  listFor: 0.46,
-  head: 0.14,
-  headFor: 0.38,
-  rowStagger: 0.07,
-  exitFor: 0.42,
-} as const;
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+/** Second page `index` turns away, given whether a cover comes first. */
+export function turnsAt(index: number, covered: boolean, startAt: number, every: number): number {
+  return covered ? startAt + index * every : startAt + (index + 1) * every;
+}
+
+type Page = { kind: "cover"; text: string } | { kind: "item"; item: FaqItem; number: number };
+
+type BodyProps = Required<
+  Pick<FaqAccordionProps, "startAtSeconds" | "openEverySeconds" | "transitionSeconds" | "accentColor" | "fontFamily" | "speed">
+> &
+  Pick<FaqAccordionProps, "holdSeconds"> & { pages: Page[]; field: string };
+
+const FlipBody: React.FC<BodyProps> = ({
+  pages,
+  startAtSeconds,
+  openEverySeconds,
+  transitionSeconds,
+  accentColor,
+  field,
+  fontFamily,
+  holdSeconds,
+  speed,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const pad = short * 0.07;
+  const display = (text: string) => textEm(text, fontFamily);
+  const label = (text: string) => textEm(text, fontFamily, 600, -0.025);
+  const covered = pages[0]?.kind === "cover";
+  const questions = pages.filter((page) => page.kind === "item").length;
+  const last = pages.length - 1;
+
+  const turn = (index: number) => {
+    const at = index === last ? holdSeconds : turnsAt(index, covered, startAtSeconds, openEverySeconds);
+    return at === undefined ? 0 : enterProgress(t, at, transitionSeconds, EASING_CUT_OUT);
+  };
+  // A page starts its own beats as the one above it is turning away.
+  const opens = (index: number) =>
+    index === 0 ? (covered ? 0 : startAtSeconds - 0.4) : turnsAt(index - 1, covered, startAtSeconds, openEverySeconds) + transitionSeconds * 0.5;
+
+  return (
+    <AbsoluteFill style={{ background: field, fontFamily, overflow: "hidden", whiteSpace: "nowrap" }}>
+      {pages
+        .map((page, index) => {
+          const tone = index % 2 === 0 ? accentColor : field;
+          const ink = inkOn(tone);
+          const turned = turn(index);
+          if (turned >= 1) return null;
+          if (page.kind === "cover") {
+            const cover = fitBlock({
+              text: page.text,
+              maxWidth: W - pad * 2,
+              maxHeight: H * 0.7,
+              maxSize: H * 0.4,
+              maxLines: 4,
+              lineHeight: 0.98,
+              width: display,
+            });
+            return { index, turned, tone, body: (
+              <AbsoluteFill style={{ justifyContent: "center", padding: `0 ${pad}px`, color: ink }}>
+                <div style={{ fontSize: cover.size, fontWeight: 800, lineHeight: 0.98, letterSpacing: `${POSTER_TRACKING}em` }}>
+                  {cover.lines.map((line) => (
+                    <div key={line}>{line}</div>
+                  ))}
+                </div>
+              </AbsoluteFill>
+            ) };
+          }
+
+          const start = opens(index);
+          const settle = enterProgress(t, start + 0.4, 0.55, EASING_SETTLE);
+          const asked = fitBlock({
+            text: page.item.question,
+            maxWidth: W - pad * 2,
+            maxHeight: H * 0.28,
+            maxSize: short * 0.16,
+            maxLines: 4,
+            lineHeight: 1,
+            width: display,
+          });
+          const large = Math.min(
+            (W - pad * 2) / Math.max(0.01, ...asked.lines.map(display)),
+            (H * 0.62) / asked.lines.length,
+          );
+          const size = mix(large, asked.size, settle);
+          const height = asked.lines.length * size;
+          const answer = fitBlock({
+            text: page.item.answer,
+            maxWidth: W - pad * 2,
+            maxHeight: H - pad * 2.6 - asked.lines.length * asked.size - short * 0.05,
+            maxSize: short * 0.075,
+            maxLines: 9,
+            lineHeight: 1.18,
+            width: label,
+          });
+          const folio = `${page.number} / ${questions}`;
+          return { index, turned, tone, body: (
+            <AbsoluteFill style={{ color: ink }}>
+              <div
+                style={{
+                  position: "absolute",
+                  left: pad,
+                  top: mix((H - height) / 2, pad, settle),
+                  fontSize: size,
+                  fontWeight: 800,
+                  lineHeight: 1,
+                  letterSpacing: `${POSTER_TRACKING}em`,
+                }}
+              >
+                {asked.lines.map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </div>
+              <div
+                style={{
+                  position: "absolute",
+                  left: pad,
+                  top: pad + asked.lines.length * asked.size + pad * 0.6,
+                  fontSize: answer.size,
+                  fontWeight: 600,
+                  lineHeight: 1.18,
+                  letterSpacing: "-0.025em",
+                }}
+              >
+                {answer.lines.map((line, n) => (
+                  <div
+                    key={`${line}-${n}`}
+                    style={{
+                      clipPath: `inset(-10% ${(1 - enterProgress(t, start + 0.7 + n * 0.09, 0.4, EASING_SETTLE)) * 100}% -20% 0)`,
+                    }}
+                  >
+                    {line}
+                  </div>
+                ))}
+              </div>
+              <div
+                style={{
+                  position: "absolute",
+                  right: pad,
+                  bottom: pad * 0.7,
+                  fontSize: Math.min(short * 0.048, (W * 0.3) / label(folio)),
+                  fontWeight: 600,
+                  letterSpacing: "-0.025em",
+                }}
+              >
+                {folio}
+              </div>
+            </AbsoluteFill>
+          ) };
+        })
+        .filter((page): page is NonNullable<typeof page> => page !== null)
+        // The page on top is drawn last.
+        .reverse()
+        .map(({ index, turned, tone, body }) => (
+          <AbsoluteFill
+            key={index}
+            style={{
+              background: tone,
+              transformOrigin: "center top",
+              transform: turned > 0 ? `perspective(${H * 2.2}px) rotateX(${turned * 100}deg)` : undefined,
+              backfaceVisibility: "hidden",
+            }}
+          >
+            {body}
+            {/* The page underneath sits in the shadow of the one turning over it. */}
+            {index > 0 && turn(index - 1) < 1 ? (
+              <AbsoluteFill style={{ background: POSTER.ink, opacity: (1 - turn(index - 1)) * 0.35 }} />
+            ) : null}
+          </AbsoluteFill>
+        ))}
+    </AbsoluteFill>
+  );
+};
 
 /**
- * Question rows that open one at a time: the answer's panel grows while the row
- * above it gives the height back, the chevron turns over the same frames, and
- * the copy fades in behind the growing edge rather than with it.
- *
- * Panel heights are estimated from the answer's own length against the measured
- * content width — a headless render has no layout to interrogate mid-animation,
- * so a wrap that depends on `scrollHeight` would collapse to zero on the frames
- * it matters. The estimate rounds up, which costs a few pixels of slack and buys
- * a height that is identical on every machine.
+ * A flip chart. Each question takes a page to itself, shrinks to the top to
+ * make room for its answer, and then the page turns up over the top edge to
+ * the next one.
  */
 export const FaqAccordion: React.FC<FaqAccordionProps> = ({
   items = DEFAULT_ITEMS,
   title = "Questions people ask",
   openOrder = [0, 1, 2],
-  startAtSeconds = 0.55,
-  openEverySeconds = 1,
-  transitionSeconds = 0.55,
-  holdSeconds,
-  accentColor = "#E8B86D",
+  startAtSeconds = 0.8,
+  openEverySeconds = 2,
+  transitionSeconds = 0.5,
+  accentColor = POSTER.gold,
   backgroundColor,
-  theme = "dark",
+  fontFamily = POSTER_FONT,
+  theme,
+  holdSeconds,
   speed = 1,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
-
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  // D1. Authored against a 1280x720 reference, u resolves to 0.75 on the 960
-  // docs stage, so a 15-unit label landed at 11px — 3.6px once the contact
-  // sheet reduces the stage 3.1x. The reference is the whole design's scale, so
-  // shrinking it grows the layout into the margin it was leaving empty and
-  // lifts every tier of type with it, instead of hand-tuning font sizes against
-  // a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-
-  const listIn = spring({
-    frame: frame - at(T.list),
-    fps,
-    config: { damping: 18, stiffness: 130, mass: 0.85 },
-  });
-  const open = ease(T.list, T.list + T.listFor, EASING.editorial);
-  const headIn = ease(T.head, T.head + T.headFor);
-
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
-
-  const listW = Math.min(width - safe.paddingLeft - safe.paddingRight, 760 * u);
-  const rowPadX = 20 * u;
-  const questionH = 54 * u;
-  const answerFontSize = 15 * u;
-  const answerLineH = 22 * u;
-  const contentW = listW - rowPadX * 2 - 34 * u;
-
-  /**
-   * How far row `index` is open, 0 to 1. A row opens on its turn and closes on
-   * the next one's, so the two curves overlap and the list never jumps height.
-   */
-  const opennessOf = (index: number) => {
-    const turn = openOrder.indexOf(index);
-    if (turn < 0) return 0;
-    const opensAt = startAtSeconds + turn * openEverySeconds;
-    const opened = ease(opensAt, opensAt + transitionSeconds, EASING.editorial);
-    const isLast = turn === openOrder.length - 1;
-    if (isLast) return opened;
-    const closesAt = startAtSeconds + (turn + 1) * openEverySeconds;
-    const closed = ease(closesAt, closesAt + transitionSeconds, EASING.editorial);
-    return opened - closed;
-  };
-
-  const answerHeight = (answer: string) => {
-    // Inter runs about 0.52em average advance for lowercase prose.
-    const charsPerLine = Math.max(12, Math.floor(contentW / (answerFontSize * 0.52)));
-    const lines = Math.ceil(answer.length / charsPerLine);
-    return lines * answerLineH + 16 * u;
-  };
-
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+  const chosen = openOrder.filter((index) => items[index] !== undefined);
+  const pages: Page[] = [
+    ...(title ? [{ kind: "cover", text: title } as const] : []),
+    ...chosen.map((index, n) => ({ kind: "item", item: items[index], number: n + 1 }) as const),
+  ];
   return (
-    <AbsoluteFill
-      style={{
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: `${safe.paddingTop}px ${safe.paddingRight}px`,
-      }}
-    >
-      <div
-        style={{
-          width: listW,
-          opacity: 1 - exit,
-          translate: `0 ${(1 - listIn) * 22 * u + exit * 28 * u}px`,
-        }}
-      >
-        {title ? (
-          <div
-            style={{
-              marginBottom: 16 * u,
-              color: palette.fg,
-              fontSize: 28 * u,
-              fontWeight: 700,
-              letterSpacing: "-0.02em",
-              opacity: headIn,
-              translate: `0 ${(1 - headIn) * 10 * u}px`,
-            }}
-          >
-            {title}
-          </div>
-        ) : null}
-
-        <div
-          style={{
-            borderRadius: 16 * u,
-            background: palette.window,
-            border: `1px solid ${palette.border}`,
-            boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${22 * u}px ${
-              56 * u
-            }px ${palette.shadow}`,
-            overflow: "hidden",
-            opacity: open,
-          }}
-        >
-          {items.map((item, index) => {
-            const rowAt = T.head + index * T.rowStagger;
-            const rowIn = ease(rowAt, rowAt + 0.4);
-            const openness = opennessOf(index);
-            const panelH = answerHeight(item.answer) * openness;
-
-            return (
-              <div
-                key={item.question}
-                style={{
-                  borderTop: index === 0 ? "none" : `1px solid ${palette.border}`,
-                  background:
-                    openness > 0.02 ? `${accentColor}0A` : "transparent",
-                  opacity: rowIn,
-                }}
-              >
-                <div
-                  style={{
-                    height: questionH,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 14 * u,
-                    padding: `0 ${rowPadX}px`,
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 20 * u,
-                      height: 20 * u,
-                      flexShrink: 0,
-                      display: "grid",
-                      placeItems: "center",
-                      // A half turn, not a quarter: the chevron ends pointing at
-                      // the panel it just opened.
-                      rotate: `${openness * 180}deg`,
-                    }}
-                  >
-                    <svg width={16 * u} height={16 * u} viewBox="0 0 24 24" fill="none">
-                      <path
-                        d="M6 9.5 L12 15.5 L18 9.5"
-                        stroke={openness > 0.4 ? accentColor : palette.dim}
-                        strokeWidth={2.4}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </div>
-                  <span
-                    style={{
-                      color: openness > 0.4 ? palette.fg : palette.dim,
-                      fontSize: 17.5 * u,
-                      fontWeight: openness > 0.4 ? 600 : 500,
-                      letterSpacing: "-0.01em",
-                      translate: `${(1 - rowIn) * -10 * u}px`,
-                    }}
-                  >
-                    {item.question}
-                  </span>
-                </div>
-
-                <div style={{ height: panelH, overflow: "hidden" }}>
-                  <div
-                    style={{
-                      padding: `0 ${rowPadX}px 0 ${rowPadX + 34 * u}px`,
-                      color: palette.dim,
-                      fontSize: answerFontSize,
-                      lineHeight: `${answerLineH}px`,
-                      fontWeight: 500,
-                      // The copy trails the edge that reveals it, so the panel
-                      // reads as opening rather than as text stretching.
-                      opacity: interpolate(openness, [0.35, 0.9], [0, 1], clamp),
-                      translate: `0 ${(1 - openness) * -8 * u}px`,
-                    }}
-                  >
-                    {item.answer}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </AbsoluteFill>
+    <PosterFrame background={field} fontFamily={fontFamily} speed={speed} blur={[]}>
+      <FlipBody
+        {...{ pages, startAtSeconds, openEverySeconds, transitionSeconds, accentColor, field, fontFamily, holdSeconds, speed }}
+      />
+    </PosterFrame>
   );
 };

@@ -652,9 +652,9 @@ const CameraRig: React.FC<{ position: Vec3 }> = ({ position }) => {
  * moving however long the composition is.
  */
 const useShot = () => {
-  const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  const last = Math.max(2, durationInFrames - 1);
+  const frame = (useCurrentFrame() * 30) / fps;
+  const last = Math.max(2, ((durationInFrames - 1) * 30) / fps);
 
   const drift = interpolate(frame, [0, last], [0, 1], clamp);
   const settle = interpolate(frame, [0, last * 0.45], [0, 1], { ...clamp, easing: EASE_OUT });
@@ -665,7 +665,7 @@ const useShot = () => {
 
   return {
     frame,
-    fps,
+    fps: 30,
     last,
     assemble,
     markerStart: last * 0.15,
@@ -684,7 +684,7 @@ export const GlobePoints3d: React.FC<GlobePoints3dProps> = ({
   spinPerSecond = 15,
   startLongitude = -30,
   tilt = 20,
-  backgroundColor = "#04060d",
+  backgroundColor = "#0B0B0A",
   globeColor = "#16305c",
   landColor = "#5fd0e8",
   markerColor = "#7dd3e8",
@@ -740,7 +740,7 @@ export const GlobePoints3d: React.FC<GlobePoints3dProps> = ({
   return (
     <AbsoluteFill
       style={{
-        background: `radial-gradient(ellipse at 50% 45%, #0b1226 0%, ${backgroundColor} 70%)`,
+        background: `radial-gradient(ellipse at 50% 45%, #1C1B18 0%, ${backgroundColor} 70%)`,
       }}
     >
       <ThreeCanvas width={width} height={height} camera={{ position: shot.camera, fov: 32 }}>

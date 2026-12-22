@@ -1,17 +1,24 @@
 ---
 title: Caption Bumper
-description: A between-beats card that punches its line in word by word.
+description: Type under pressure. Each line arrives as tall as the frame and squashes the ones before it.
 ---
 
 import { CaptionBumperPreview } from '@/components/previews/caption-bumper';
 
 <ComponentPage name="caption-bumper" preview={CaptionBumperPreview}>
 
-The ground wipes in behind the line, the words land one after another out of
-their own masks, a rule draws under them, and the whole card wipes out again
-once `holdSeconds` is up.
+The text is broken into as many lines as it takes to fill the frame. Each one
+arrives stretched to all the height there is and presses the earlier lines flat.
+When the last one has landed they settle to their own heights. `holdSeconds` shuts
+them like a blind.
 
-The type size is fitted to the safe area, so a three-word bumper and a
-twelve-word one both fill the frame.
+The last line sits on a band of `accentColor`, so put the words that matter at the
+end. Stretched letters are the point here; for type that keeps its shape use
+`auto-fit-title` or `title-card`.
+
+Set your brand with `accentColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

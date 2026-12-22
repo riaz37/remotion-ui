@@ -1,29 +1,20 @@
 ---
 title: Roadmap Lanes
-description: Swimlanes of shipped, building and planned work, each lane filling in turn and in-flight items growing to their real progress.
+description: "Progress you read in the words: solid when shipped, filling while in progress, an outline when planned."
 ---
 
 import { RoadmapLanesPreview } from '@/components/previews/roadmap-lanes';
 
 <ComponentPage name="roadmap-lanes" preview={RoadmapLanesPreview}>
 
-Lanes fill one after another. Items in a `done` lane land already ticked, items
-in a `showProgress` lane land empty and then fill to their own `progress` value,
-and items in a `dashed` lane arrive outlined and unlit: three states that are
-readable in a still frame, not just in motion.
+Each lane comes down in its own colour. A lane with `done` sets its items solid. A
+lane with `showProgress` draws them in outline and fills the letters up to each
+item's `progress`, with the percentage beside it. A lane with `dashed` leaves them
+as outlines.
 
-The fill starts *after* the pill has landed, and takes longer than the arrival
-did. A bar that grows while its pill is still moving reads as one blurred event;
-letting the pill settle first turns the progress into a second beat the eye can
-follow, and the percentage counting up beside it has somewhere to land.
+Lanes stand side by side in landscape and stack in portrait. Two to four lanes,
+with up to about four short items each, keep the type large.
 
-Lane appearance is driven by flags rather than by lane name, so the three
-defaults (Shipped, Building, Planned) are a starting point, not a contract.
-A "Blocked" lane is `dashed` with a red `color`; a "Next up" lane is
-`showProgress` with low values.
-
-Three items per lane at three lanes is the comfortable maximum at 1080p; the
-item width is divided from the board, so a fourth item shortens every label
-rather than wrapping.
+Set your brand with `color` on each lane, `accentColor`, `backgroundColor` and `fontFamily`.
 
 </ComponentPage>

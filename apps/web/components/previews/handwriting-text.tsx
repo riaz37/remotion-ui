@@ -3,6 +3,7 @@
 import { loadFont } from "@remotion/google-fonts/Caveat";
 import { HandwritingText } from "../../registry/bases/default/primitives/handwriting-text";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * A real script face, not the generic `cursive` fallback.
@@ -34,19 +35,22 @@ const stage = {
   textAlign: "center" as const,
 };
 
-export const HandwritingTextPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={stage}>
-      <HandwritingText
-        text="Signed by hand"
-        fontFamily={fontFamily}
-        delayInFrames={2}
-        staggerInFrames={9}
-        durationInFrames={14}
-        penSize={0.16}
-        penColor="#e8b86d"
-        fontSize={78}
-      />
-    </div>
-  </PreviewFrame>
-);
+export const HandwritingTextPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={stage}>
+        <HandwritingText
+          text="Signed by hand"
+          fontFamily={fontFamily}
+          delayInFrames={f30(2)}
+          staggerInFrames={f30(9)}
+          durationInFrames={f30(14)}
+          penSize={0.16}
+          penColor="#e8b86d"
+          fontSize={78}
+        />
+      </div>
+    </PreviewFrame>
+  );
+};

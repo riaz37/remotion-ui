@@ -6,6 +6,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type LineupScreen = {
   /** What fills the device's screen. Rendered at the device's own viewport. */
@@ -70,14 +71,17 @@ export const MultiDeviceLineup: React.FC<MultiDeviceLineupProps> = ({
   laptop,
   children,
   scale = 1,
-  delayInFrames = 4,
-  staggerInFrames = 9,
+  delayInFrames: delayInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   exitAtInFrames,
-  exitInFrames = 16,
+  exitInFrames: exitInFramesProp,
   bezelColor = "#15171D",
   screenColor = "#0B0C11",
   labelColor = "#7A828F",
 }) => {
+  const delayInFrames = useDefaultFrames(delayInFramesProp, 4);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 9);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 16);
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
@@ -256,10 +260,9 @@ export const MultiDeviceLineup: React.FC<MultiDeviceLineupProps> = ({
               <div
                 style={{
                   color: labelColor,
-                  fontSize: 12 * scale,
-                  fontWeight: 600,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
+                  fontSize: 20 * scale,
+                  fontWeight: 700,
+                  letterSpacing: "-0.01em",
                   fontFamily: "ui-sans-serif, system-ui, sans-serif",
                 }}
               >

@@ -1,22 +1,26 @@
 ---
 title: Poll Overlay
-description: An audience poll whose bars travel out to their real shares.
+description: An audience poll where the options fight for room, until each block is as tall as its share.
 ---
 
 import { PollOverlayPreview } from '@/components/previews/poll-overlay';
 
 <ComponentPage name="poll-overlay" preview={PollOverlayPreview}>
 
-The card opens, the options arrive one after another, the bars travel out to
-their shares while the percentages count up under them, and the leading answer
-takes the accent once everything has settled.
+Lay it over footage: the scene is transparent. The options start as equal blocks,
+and as each tally comes in it pushes the others up or down. The number in a block
+grows and shrinks with it, and the leader takes `accentColor` at the end.
 
-Pass raw `votes` rather than percentages: shares are computed against the other
-options, so the numbers on screen always agree with the tallies you gave it. A
-poll with no votes in yet falls back to even shares instead of dividing by zero.
+Pass raw `votes`, not percentages. Every option keeps a minimum height so its name
+still reads, so the blocks exaggerate very small shares; the printed percentages
+are exact. With no votes at all the shares stay even and nobody leads.
 
-There is no correct answer here; the winner is whichever option the votes gave
-it. For a right-and-wrong reveal use `quiz-question`. Set `holdSeconds` to have
-the card retreat, or leave it off to hold the result for the rest of the cut.
+Landscape stands against the edge set by `align`. Portrait always takes the lower
+part of the frame. For a right-and-wrong reveal use `quiz-question`.
+
+Set your brand with `accentColor`, `theme` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

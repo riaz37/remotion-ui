@@ -341,9 +341,10 @@ const PULL = Easing.inOut(Easing.cubic);
  * still moving instead of parked on an eased-out hold.
  */
 const useShot = () => {
-  const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
-  const last = Math.max(2, durationInFrames - 1);
+  // Paced at 30 fps: `frame` and `last` count 30ths of a second at any rate.
+  const { durationInFrames, fps } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
+  const last = Math.max(2, ((durationInFrames - 1) * 30) / fps);
 
   const drift = interpolate(frame, [0, last], [0, 1], clamp);
   const pull = interpolate(frame, [Math.min(6, last - 1), last * 0.82], [0, 1], {
@@ -368,12 +369,12 @@ const useShot = () => {
 
 /** Per-letter rise, staggered off the frame — never a timer. */
 const useLetterRise = (count: number) => {
-  const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
 
   // The whole line is up by ~45% of the window, leaving the pull-back to carry
   // the second half. Long strings tighten the stagger rather than overrun it.
-  const riseWindow = Math.max(12, durationInFrames * 0.45);
+  const riseWindow = Math.max(12, ((durationInFrames * 30) / fps) * 0.45);
   const stagger = count > 1 ? Math.min(3.5, (riseWindow * 0.55) / (count - 1)) : 0;
 
   return (index: number) => {
@@ -382,7 +383,7 @@ const useLetterRise = (count: number) => {
       // the line at frame 0 would make frame 0 an empty plate — the frame a
       // poster, a thumbnail or a still export is taken from.
       frame: frame + 14 - index * stagger,
-      fps,
+      fps: 30,
       config: { damping: 15, stiffness: 110, mass: 0.9 },
     });
     return {
@@ -412,8 +413,8 @@ export const TextExtrude3d: React.FC<TextExtrude3dProps> = ({
   color = "#eef1f7",
   metalness = 0.55,
   roughness = 0.24,
-  backgroundColor = "#06070b",
-  glowColor = "#161c2a",
+  backgroundColor = "#0B0B0A",
+  glowColor = "#1C1B18",
   rimColor = "#6f9dff",
   accentColor = "#ff9c66",
 }) => {

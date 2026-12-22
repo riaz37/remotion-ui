@@ -122,13 +122,17 @@ export type TransitionCircleRevealConfig = CircleRevealProps & {
 
 /** Circle reveal transition config for use with TransitionSeries.Transition */
 export function transitionCircleReveal({
-  durationInFrames = 22,
+  durationInFrames,
   variant = "editorial",
   ...presentationProps
 }: TransitionCircleRevealConfig = {}) {
   return {
     presentation: circleReveal(presentationProps),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 22,
+      variant,
+    }),
   };
 }
 

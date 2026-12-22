@@ -1,34 +1,38 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import type { ReactNode } from "react";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  groundOf,
+  inkOn,
+  leaveProgress,
+  mixColor,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { drift, EASING_CUT_IN, EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type LowerThirdProps = {
   title: string;
+  /** Strip that folds down from under the name. */
   subtitle?: string;
-  /** Small tag on the plate — LIVE, EP 12, the segment name. */
+  /** Tab that folds up from the top of the name: LIVE, EP 12, the segment. */
   badge?: string;
-  /** Which edge the plate slides out from. */
+  /** Edge of the frame the ribbon is pulled out of. */
   align?: "left" | "right";
   /**
-   * Seconds the plate holds before it retreats. Omit to leave it on screen for
-   * the rest of the scene.
+   * Seconds before the strips fold away and the ribbon goes back into the edge.
+   * Omit to leave it on screen for the rest of the scene.
    */
   holdSeconds?: number;
+  /** The strip under the name. */
   accentColor?: string;
+  /** The ribbon with the name. */
   backgroundColor?: string;
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   theme?: "dark" | "light";
   /** Animation speed multiplier. */
   speed?: number;
@@ -36,180 +40,174 @@ export type LowerThirdProps = {
 
 /** Beat plan in seconds. */
 const T = {
-  /** Plate wipes out from the frame edge. */
-  plate: 0,
-  plateFor: 0.5,
-  title: 0.22,
-  subtitle: 0.38,
-  badge: 0.5,
-  /** Retreat, once the hold is over. */
-  exitFor: 0.42,
+  ribbon: 0.04,
+  ribbonFor: 0.5,
+  subtitle: 0.36,
+  badge: 0.52,
+  foldFor: 0.5,
+  exitFor: 0.3,
 } as const;
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+type BodyProps = Required<
+  Pick<LowerThirdProps, "title" | "align" | "accentColor" | "fontFamily" | "speed">
+> &
+  Pick<LowerThirdProps, "subtitle" | "badge" | "holdSeconds"> & { plate: string; ground: string };
 
-/**
- * A name plate that plays its whole life: it wipes out from the frame edge, the
- * name and role settle inside it, it holds, and then it retreats the way it
- * came — rather than fading on and being left standing for the rest of the cut.
- */
-export const LowerThird: React.FC<LowerThirdProps> = ({
+const RibbonBody: React.FC<BodyProps> = ({
   title,
   subtitle,
   badge,
-  align = "left",
+  align,
+  accentColor,
+  plate,
+  ground,
+  fontFamily,
   holdSeconds,
-  accentColor = "#E8B86D",
-  backgroundColor,
-  theme = "dark",
-  speed = 1,
+  speed,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const portrait = H > W;
+  const short = Math.min(W, H);
+  const right = align === "right";
+  const label = (text: string) => textEm(text, fontFamily, 600, -0.025);
 
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
-
-  const portrait = height > width;
-  // D1. Authored against a 1280x720 reference, u resolves to 0.75 on the 960
-  // docs stage, so a 15-unit label landed at 11px — 3.6px once the contact
-  // sheet reduces the stage 3.1x. The reference is the whole design's scale, so
-  // shrinking it grows the layout into the margin it was leaving empty and
-  // lifts every tier of type with it, instead of hand-tuning font sizes against
-  // a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-  const isRight = align === "right";
-
-  const plate = spring({
-    frame: frame - at(T.plate),
-    fps,
-    config: { damping: 17, stiffness: 130, mass: 0.8 },
+  const margin = W * (portrait ? 0.07 : 0.05);
+  const inset = short * 0.03;
+  const most = W * (portrait ? 0.84 : 0.72);
+  const name = fitBlock({
+    text: title,
+    maxWidth: most,
+    maxHeight: H * (portrait ? 0.13 : 0.22),
+    maxSize: short * (portrait ? 0.12 : 0.115),
+    lineHeight: 1,
+    width: (text) => textEm(text, fontFamily),
   });
-  const open = ease(T.plate, T.plate + T.plateFor, EASING.editorial);
-  const titleIn = ease(T.title, T.title + 0.42);
-  const subtitleIn = subtitle ? ease(T.subtitle, T.subtitle + 0.42) : 0;
-  const badgeIn = badge ? ease(T.badge, T.badge + 0.4) : 0;
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(
-          frame,
-          [at(holdSeconds), at(holdSeconds + T.exitFor)],
-          [0, 1],
-          { easing: EASING.exit, ...clamp },
-        );
+  const role = fitBlock({
+    text: subtitle ?? "",
+    maxWidth: most,
+    maxHeight: H * 0.12,
+    maxSize: short * 0.054,
+    lineHeight: 1.2,
+    width: label,
+  });
 
-  const plateW = Math.min(width - safe.paddingLeft - safe.paddingRight, 660 * u);
+  const pulled =
+    enterProgress(t, T.ribbon, T.ribbonFor, EASING_CUT_IN) *
+    (1 - leaveProgress(t, holdSeconds, 0.16, T.exitFor));
+  const folded = (at: number) =>
+    enterProgress(t, at, T.foldFor, EASING_SETTLE) * (1 - leaveProgress(t, holdSeconds, 0, 0.2));
+
+  /** A strip hinged on the ribbon. It darkens while it is turned away. */
+  const strip = (open: number, hinge: "top" | "bottom", color: string, children: ReactNode) => (
+    <div
+      style={{
+        width: "fit-content",
+        transformOrigin: hinge,
+        transform: `perspective(${short * 0.9}px) rotateX(${(hinge === "top" ? -1 : 1) * (1 - open) * 90}deg)`,
+        opacity: open > 0 ? 1 : 0,
+        background: mixColor(color, POSTER.ink, (1 - open) * 0.55),
+        color: inkOn(color),
+        padding: `${inset * 0.45}px ${inset}px ${inset * 0.55}px`,
+        [right ? "paddingRight" : "paddingLeft"]: margin,
+        fontWeight: 600,
+        lineHeight: 1.2,
+        letterSpacing: "-0.025em",
+        whiteSpace: "nowrap",
+        textAlign: align,
+      }}
+    >
+      {children}
+    </div>
+  );
 
   return (
-    <AbsoluteFill style={{ pointerEvents: "none", fontFamily }}>
+    <AbsoluteFill
+      style={{
+        fontFamily,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "flex-end",
+        alignItems: right ? "flex-end" : "flex-start",
+        paddingBottom: H * (portrait ? 0.12 : 0.085),
+        boxSizing: "border-box",
+        scale: drift(frame - (fps * 0.9) / speed, fps / speed, 0.006),
+        transformOrigin: right ? "right bottom" : "left bottom",
+      }}
+    >
+      {badge
+        ? strip(folded(T.badge), "bottom", inkOn(ground), <div style={{ fontSize: short * 0.046 }}>{badge}</div>)
+        : null}
       <div
         style={{
-          position: "absolute",
-          left: safe.paddingLeft,
-          right: safe.paddingRight,
-          bottom: Math.max(safe.paddingBottom, 74 * u),
-          display: "flex",
-          justifyContent: isRight ? "flex-end" : "flex-start",
+          background: plate,
+          color: inkOn(ground),
+          overflow: "hidden",
+          clipPath: `inset(0 ${right ? 0 : (1 - pulled) * 100}% 0 ${right ? (1 - pulled) * 100 : 0}%)`,
         }}
       >
         <div
           style={{
-            // Hugs its content: a name plate stretched to a fixed width leaves
-            // a long empty bar next to a short name.
-            width: "fit-content",
-            maxWidth: plateW,
-            borderRadius: 16 * u,
-            background: backgroundColor ?? `${palette.window}F0`,
-            border: `1px solid ${palette.border}`,
-            boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${
-              20 * u
-            }px ${52 * u}px ${palette.shadow}`,
-            padding: `${17 * u}px ${24 * u}px`,
-            // The plate wipes open from its own edge, then retreats the same way.
-            clipPath: `inset(0 ${isRight ? 0 : (1 - open) * 100}% 0 ${
-              isRight ? (1 - open) * 100 : 0
-            }% round ${16 * u}px)`,
-            opacity: 1 - exit,
-            translate: `${
-              (1 - plate) * (isRight ? 40 : -40) * u +
-              exit * (isRight ? 60 : -60) * u
-            }px`,
-            display: "flex",
-            alignItems: "center",
-            gap: 16 * u,
-            overflow: "hidden",
+            padding: `${inset * 0.6}px ${inset * 1.4}px ${inset * 0.95}px`,
+            [right ? "paddingRight" : "paddingLeft"]: margin,
+            fontSize: name.size,
+            fontWeight: 800,
+            lineHeight: 1,
+            letterSpacing: `${POSTER_TRACKING}em`,
+            whiteSpace: "nowrap",
+            textAlign: align,
+            // The name is pulled along, a little behind the ribbon's edge.
+            transform: `translateX(${(right ? 1 : -1) * (1 - pulled) * 45}%)`,
           }}
         >
-          <div style={{ minWidth: 0, flex: 1 }}>
-            {/* Name rises out of its own mask */}
-            <div style={{ overflow: "hidden", paddingBottom: "0.04em" }}>
-              <div
-                style={{
-                  color: palette.fg,
-                  fontSize: 34 * u,
-                  fontWeight: 700,
-                  lineHeight: 1.1,
-                  letterSpacing: "-0.02em",
-                  whiteSpace: "nowrap",
-                  textOverflow: "ellipsis",
-                  overflow: "hidden",
-                  translate: `0 ${(1 - titleIn) * 100}%`,
-                }}
-              >
-                {title}
-              </div>
-            </div>
-            {subtitle ? (
-              <div
-                style={{
-                  marginTop: 4 * u,
-                  color: palette.dim,
-                  fontSize: 22 * u,
-                  fontWeight: 500,
-                  whiteSpace: "nowrap",
-                  textOverflow: "ellipsis",
-                  overflow: "hidden",
-                  opacity: subtitleIn,
-                  translate: `0 ${(1 - subtitleIn) * 8 * u}px`,
-                }}
-              >
-                {subtitle}
-              </div>
-            ) : null}
-          </div>
-
-          {badge ? (
-            <div
-              style={{
-                flexShrink: 0,
-                padding: `${7 * u}px ${13 * u}px`,
-                borderRadius: 999,
-                background: `${accentColor}1E`,
-                border: `1px solid ${accentColor}66`,
-                color: accentColor,
-                fontSize: 17 * u,
-                fontWeight: 600,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                opacity: badgeIn,
-                scale: `${interpolate(badgeIn, [0, 1], [0.86, 1])}`,
-              }}
-            >
-              {badge}
-            </div>
-          ) : null}
+          {name.lines.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
         </div>
       </div>
+      {subtitle
+        ? strip(
+            folded(T.subtitle),
+            "top",
+            accentColor,
+            <div style={{ fontSize: role.size }}>
+              {role.lines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>,
+          )
+        : null}
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * A paper ribbon pulled out of the side of the frame. The name is on it, the
+ * role folds down from its lower edge, the badge folds up from the upper one,
+ * and it all goes back the way it came. Flat and opaque, so it reads the same
+ * over any footage.
+ */
+export const LowerThird: React.FC<LowerThirdProps> = ({
+  align = "left",
+  accentColor = POSTER.red,
+  backgroundColor,
+  fontFamily = POSTER_FONT,
+  theme = "light",
+  speed = 1,
+  ...rest
+}) => {
+  const plate = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      <PosterFrame background="transparent" fontFamily={fontFamily} speed={speed} blur={[]}>
+        <RibbonBody
+          {...rest}
+          {...{ align, accentColor, plate, fontFamily, speed }}
+          ground={groundOf(plate, theme)}
+        />
+      </PosterFrame>
     </AbsoluteFill>
   );
 };

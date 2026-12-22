@@ -3,6 +3,7 @@
 import { SplitTextChars } from "../../registry/bases/default/primitives/split-text-chars";
 import { DEMO_COPY } from "@/lib/demo-assets";
 import { PreviewFrame } from "./preview-frame";
+import { useFramesAt30 } from "../../registry/bases/default/lib/timing";
 
 /**
  * Preview timing convention (see `text-effects-previews.tsx`).
@@ -23,22 +24,25 @@ const stage = {
   textAlign: "center" as const,
 };
 
-export const SplitTextCharsPreview: React.FC = () => (
-  <PreviewFrame lane="atoms" padding={72}>
-    <div style={stage}>
-      <SplitTextChars
-        text={DEMO_COPY.productLaunch.featureTitle}
-        mode="chars"
-        order="start"
-        effect="fade-up"
-        delayInFrames={2}
-        staggerInFrames={2}
-        durationInFrames={22}
-        exitAtInFrames={90}
-        exitInFrames={20}
-        exitStaggerInFrames={1}
-        fontSize={64}
-      />
-    </div>
-  </PreviewFrame>
-);
+export const SplitTextCharsPreview: React.FC = () => {
+  const f30 = useFramesAt30();
+  return (
+    <PreviewFrame lane="atoms" padding={72}>
+      <div style={stage}>
+        <SplitTextChars
+          text={DEMO_COPY.productLaunch.featureTitle}
+          mode="chars"
+          order="start"
+          effect="fade-up"
+          delayInFrames={f30(2)}
+          staggerInFrames={f30(2)}
+          durationInFrames={f30(22)}
+          exitAtInFrames={f30(90)}
+          exitInFrames={f30(20)}
+          exitStaggerInFrames={f30(1)}
+          fontSize={64}
+        />
+      </div>
+    </PreviewFrame>
+  );
+};

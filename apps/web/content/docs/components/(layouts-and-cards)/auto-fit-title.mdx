@@ -1,17 +1,23 @@
 ---
 title: Auto-Fit Title
-description: A headline sized to the frame it is given, then assembled word by word.
+description: A headline that refits itself to the frame every time a word is added.
 ---
 
 import { AutoFitTitlePreview } from '@/components/previews/auto-fit-title';
 
 <ComponentPage name="auto-fit-title" preview={AutoFitTitlePreview}>
 
-The fit is measured before anything animates, then the words land one after
-another out of their own masks: a two-word title and a twelve-word title both
-fill the safe area and both land the same way.
+The first word fills the frame. Every word after it makes the whole block break
+and size itself again, so the headline is always as large as the frame allows.
+With `holdSeconds` set, it leaves by outgrowing the frame.
 
-`maxFontSize` and `minFontSize` bound the fit; the subtitle scales with the
-result so the pair keeps its ratio at any length.
+`maxFontSize` and `minFontSize` bound the fit. Long titles add their words faster,
+so the build never takes much more than a second and a half. `accentColor` colours
+the newest word, and the last one keeps it.
+
+Set your brand with `accentColor`, `backgroundColor` and `fontFamily`.
+
+Fast moves have motion blur in renders. The Player and the Studio show the same
+motion without it, so previews stay quick.
 
 </ComponentPage>

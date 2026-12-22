@@ -10,6 +10,7 @@ import { scaleFont } from "@/remotion/lib/layout";
 import { DURATION, EASING, STAGGER } from "@/remotion/lib/motion-tokens";
 import { TerminalSimulator } from "@/remotion/scenes/terminal-simulator";
 import { DeviceMockupZoom } from "@/remotion/scenes/device-mockup-zoom";
+import { useFramesAt30 } from "@/remotion/lib/timing";
 
 /**
  * 102 + 78 − 12 = 168.
@@ -23,7 +24,6 @@ const SCENE_DURATIONS = {
   device: 78,
 } as const;
 
-const FADE = transitionFade({ durationInFrames: DURATION.fast });
 
 const DEPLOY_URL = "remotion-ui.vercel.app";
 
@@ -235,10 +235,12 @@ const DeployConsole: React.FC<{ url: string }> = ({ url }) => {
 };
 
 export const DeployReveal: React.FC = () => {
+  const at = useFramesAt30();
+  const FADE = transitionFade({ durationInFrames: at(DURATION.fast) });
   return (
-    <AbsoluteFill style={{ background: "#080810" }}>
+    <AbsoluteFill style={{ background: "#0B0B0A" }}>
       <TransitionSeries>
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.terminal}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.terminal)}>
           {/* `zoom` lifts the 21px log type to roughly 18px on a 960-wide
               preview, which is what keeps the command readable on a tile. */}
           <TerminalSimulator
@@ -254,7 +256,7 @@ export const DeployReveal: React.FC = () => {
           />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition {...FADE} />
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.device}>
+        <TransitionSeries.Sequence durationInFrames={at(SCENE_DURATIONS.device)}>
           <DeviceMockupZoom device="laptop">
             <DeployConsole url={DEPLOY_URL} />
           </DeviceMockupZoom>

@@ -1,55 +1,48 @@
-import { loadFont } from "@remotion/google-fonts/Inter";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { CODE_THEMES } from "@/remotion/lib/code-syntax";
-import { getSafeAreaPadding } from "@/remotion/lib/layout";
-import { EASING } from "@/remotion/lib/motion-tokens";
-
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+  fitBlock,
+  inkOn,
+  leaveProgress,
+  mixColor,
+  POSTER,
+  POSTER_FONT,
+  POSTER_TRACKING,
+  PosterFrame,
+  textEm,
+} from "@/remotion/lib/poster";
+import { EASING_SETTLE, enterProgress } from "@/remotion/lib/timing";
 
 export type FormField = {
   /** Label above the input. */
   label: string;
-  /** Text that gets typed into the field. */
+  /** Text typed into the field. */
   value: string;
-  /** Greyed text shown before the caret arrives. */
+  /** Faint text shown before the caret arrives. */
   placeholder?: string;
 };
 
 export type FormFillSequenceProps = {
   fields?: FormField[];
-  /** Heading on the card. Omit to show the fields alone. */
+  /** Heading above the fields. Omit to show the fields alone. */
   title?: string;
-  /** Supporting line under the heading. */
+  /** Line under the heading. */
   subtitle?: string;
-  /** Text on the submit button while it is waiting. */
+  /** Button text while it waits. */
   submitLabel?: string;
-  /** Text the button swaps to once every field has validated. */
+  /** Button text once every field is filled. */
   successLabel?: string;
-  /**
-   * Typing rate. Field durations are derived from this and each value's
-   * length, so a long email takes visibly longer to enter than a short name.
-   */
+  /** Typing rate. A long value takes visibly longer than a short one. */
   charsPerSecond?: number;
-  /**
-   * Seconds the filled form holds before the card retreats. Omit to leave it
-   * on screen for the rest of the scene.
-   */
+  /** Seconds before the form wipes off. Omit to hold. */
   holdSeconds?: number;
+  /** Colour of the button once it fills. */
   accentColor?: string;
-  /** Tick and valid-border colour. Kept off `accentColor` so focus and
-   * validation stay two readable states rather than one. */
+  /** Colour a field's line fills with once it is complete. */
   validColor?: string;
   backgroundColor?: string;
   theme?: "dark" | "light";
+  /** Any loaded font family with a heavy weight. */
+  fontFamily?: string;
   /** Animation speed multiplier. */
   speed?: number;
 };
@@ -59,330 +52,141 @@ const DEFAULT_FIELDS: FormField[] = [
   { label: "Work email", value: "ada@northstar.dev", placeholder: "you@company.com" },
   { label: "Team size", value: "12–40 people", placeholder: "Select a range" },
 ];
+const START = 0.55;
+const GAP = 0.25;
+const FILL_FOR = 0.3;
+const EXIT_FOR = 0.4;
 
-/** Beat plan in seconds. Field beats are derived, not listed — they depend on
- * how much text each field holds. */
-const T = {
-  /** Card lifts in. */
-  card: 0,
-  cardFor: 0.5,
-  title: 0.14,
-  subtitle: 0.24,
-  /** First field row arrives; the rest follow on `rowStagger`. */
-  rows: 0.3,
-  rowStagger: 0.08,
-  /** The caret lands in the first field. */
-  firstField: 0.55,
-  /** Gap between one field validating and the next taking focus. */
-  betweenFields: 0.26,
-  /** How long the tick takes to draw. */
-  checkFor: 0.28,
-  /** Pause after the last tick before the button arms. */
-  beforeSubmit: 0.34,
-  submitFor: 0.34,
-  successFor: 0.3,
-  exitFor: 0.42,
-} as const;
+/** When each field starts and finishes typing, in scene seconds. */
+export function fieldTimes(fields: FormField[], charsPerSecond: number): { from: number; to: number }[] {
+  const rate = Math.max(1, charsPerSecond);
+  return fields.reduce<{ from: number; to: number }[]>((list, field) => {
+    const from = list.length ? list[list.length - 1].to + GAP : START;
+    return [...list, { from, to: from + field.value.length / rate }];
+  }, []);
+}
 
-const clamp = {
-  extrapolateLeft: "clamp",
-  extrapolateRight: "clamp",
-} as const;
+type BodyProps = Required<Omit<FormFillSequenceProps, "backgroundColor" | "theme" | "holdSeconds" | "title" | "subtitle">> &
+  Pick<FormFillSequenceProps, "title" | "subtitle" | "holdSeconds"> & { field: string };
 
-const CheckGlyph: React.FC<{ size: number; color: string; progress: number }> = ({
-  size,
-  color,
-  progress,
-}) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <path
-      d="M5 12.4l4.6 4.6L19 6.6"
-      stroke={color}
-      strokeWidth={2.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeDasharray={22}
-      strokeDashoffset={22 * (1 - progress)}
-    />
-  </svg>
-);
-
-/**
- * A sign-up form filling itself out: the caret drops into each field in turn,
- * types the value at a real typing rate, and the field ticks green before focus
- * moves on. The button only arms once every field has validated.
- *
- * Distinct from `search-results-populate`, where typing is a single query and
- * the payoff is the result list — here the typing *is* the subject, and each
- * field carries its own validation state.
- */
-export const FormFillSequence: React.FC<FormFillSequenceProps> = ({
-  fields = DEFAULT_FIELDS,
-  title = "Create your workspace",
-  subtitle = "Takes about a minute.",
-  submitLabel = "Create workspace",
-  successLabel = "Workspace created",
-  charsPerSecond = 34,
-  holdSeconds,
-  accentColor = "#E8B86D",
-  validColor = "#7FD1A0",
-  backgroundColor,
-  theme = "dark",
-  speed = 1,
-}) => {
+const FormBody: React.FC<BodyProps> = ({ fields, title, subtitle, submitLabel, successLabel, charsPerSecond, holdSeconds, accentColor, validColor, field, fontFamily, speed }) => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const palette = CODE_THEMES[theme];
-  const safe = getSafeAreaPadding({ width, height });
+  const { fps, width: W, height: H } = useVideoConfig();
+  const t = (frame / fps) * speed;
+  const short = Math.min(W, H);
+  const ink = inkOn(field);
+  const display = (s: string) => textEm(s, fontFamily);
+  const small = (s: string) => textEm(s, fontFamily, 600, -0.02);
+  const pad = short * 0.08;
+  // Landscape sets the heading beside the form; portrait stacks them.
+  const side = W > H * 1.2 && Boolean(title || subtitle);
+  const headW = side ? (W - pad * 3) * 0.4 : Math.min(W - pad * 2, short * 1.4);
+  const colW = side ? W - pad * 3 - headW : headW;
+  const left = side ? pad * 2 + headW : (W - colW) / 2;
+  const headLeft = side ? pad : left;
+  const times = fieldTimes(fields, charsPerSecond);
+  const allDone = times.length ? times[times.length - 1].to : START;
 
-  const at = (seconds: number) => (seconds * fps) / speed;
-  const ease = (from: number, to: number, easing = EASING.enter) =>
-    interpolate(frame, [at(from), at(to)], [0, 1], { easing, ...clamp });
+  const head = title ? fitBlock({ text: title, maxWidth: headW, maxHeight: side ? H * 0.5 : short * 0.2, maxSize: short * (side ? 0.13 : 0.1), maxLines: side ? 4 : 2, width: display }) : undefined;
+  const sub = subtitle ? fitBlock({ text: subtitle, maxWidth: headW, maxHeight: short * 0.12, maxSize: short * 0.052, maxLines: 3, lineHeight: 1.2, width: small }) : undefined;
+  const headH = (head ? head.lines.length * head.size * 1.02 : 0) + (sub ? sub.lines.length * sub.size * 1.2 + short * 0.015 : 0);
+  const stackedHead = side ? 0 : headH + (headH ? short * 0.05 : 0);
+  const labelSize = short * 0.045;
+  const buttonH = short * 0.11;
+  const room = H - pad * 2 - stackedHead - buttonH - short * 0.05;
+  const rowH = Math.min(short * 0.2, room / Math.max(1, fields.length));
+  const valueCap = Math.max(short * 0.045, Math.min(short * 0.085, (rowH - labelSize * 1.5) / 1.15));
+  // A shared cap: a long value shrinks only itself.
+  const values = fields.map((f) => fitBlock({ text: f.value || f.placeholder || " ", maxWidth: colW - short * 0.04, maxHeight: valueCap * 1.1, maxSize: valueCap, maxLines: 1, width: display }));
+  const formH = stackedHead + rowH * fields.length + short * 0.05 + buttonH;
+  const top = (H - formH) / 2;
+  const headTop = side ? (H - headH) / 2 : top;
+  const rowsTop = top + stackedHead;
+  const stroke = Math.max(3, short * 0.006);
 
-  const portrait = height > width;
-  // D1. Authored against a 1280x720 reference, u resolves to 0.75 on the 960
-  // docs stage, so a 15-unit label landed at 11px — 3.6px once the contact
-  // sheet reduces the stage 3.1x. The reference is the whole design's scale, so
-  // shrinking it grows the layout into the margin it was leaving empty and
-  // lifts every tier of type with it, instead of hand-tuning font sizes against
-  // a layout that stays too small.
-  const u = portrait
-    ? Math.min(width / 496, height / 896)
-    : Math.min(width / 1024, height / 576);
-
-  // Each field's beat depends on the one before it, so the schedule is built
-  // once by walking the list rather than read off fixed constants.
-  let cursor = T.firstField;
-  const schedule = fields.map((field) => {
-    const start = cursor;
-    // A field with no value still needs a non-zero beat or the caret would
-    // teleport through it in the same frame it arrived.
-    const typeFor = Math.max(0.12, field.value.length / charsPerSecond);
-    cursor = start + typeFor + T.betweenFields;
-    return { start, typeFor, done: start + typeFor };
-  });
-
-  const lastDone = schedule.length > 0 ? schedule[schedule.length - 1].done : T.firstField;
-  const submitAt = lastDone + T.beforeSubmit;
-  const successAt = submitAt + T.submitFor;
-
-  const card = spring({
-    frame: frame - at(T.card),
-    fps,
-    config: { damping: 18, stiffness: 130, mass: 0.85 },
-  });
-  const open = ease(T.card, T.card + T.cardFor, EASING.editorial);
-  const titleIn = title ? ease(T.title, T.title + 0.42) : 0;
-  const subtitleIn = subtitle ? ease(T.subtitle, T.subtitle + 0.42) : 0;
-  const armed = ease(submitAt, submitAt + T.submitFor, EASING.editorial);
-  const success = ease(successAt, successAt + T.successFor, EASING.editorial);
-
-  // Exits accelerate away; entrances decelerate in. Never ease-out an exit.
-  const exit =
-    holdSeconds === undefined
-      ? 0
-      : interpolate(frame, [at(holdSeconds), at(holdSeconds + T.exitFor)], [0, 1], {
-          easing: EASING.exit,
-          ...clamp,
-        });
-
-  const cardW = Math.min(width - safe.paddingLeft - safe.paddingRight, 660 * u);
-  // Half-second blink, derived from the frame so it is identical on a re-render.
-  const caretOn = Math.floor(frame / (fps * 0.45)) % 2 === 0;
+  const leave = leaveProgress(t, holdSeconds, 0, EXIT_FOR);
+  const arrive = enterProgress(t, 0.05, 0.5, EASING_SETTLE);
+  const press = enterProgress(t, allDone + 0.2, 0.45, EASING_SETTLE);
+  const buttonInk = press > 0.5 ? inkOn(accentColor) : ink;
 
   return (
-    <AbsoluteFill
-      style={{
-        background: backgroundColor ?? palette.page,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: `${safe.paddingTop}px ${safe.paddingRight}px`,
-      }}
-    >
-      <div
-        style={{
-          width: cardW,
-          borderRadius: 22 * u,
-          background: palette.window,
-          border: `1px solid ${palette.border}`,
-          boxShadow: `inset 0 1px 0 ${palette.highlight}, 0 ${26 * u}px ${
-            64 * u
-          }px ${palette.shadow}`,
-          padding: `${26 * u}px ${30 * u}px ${28 * u}px`,
-          // The card wipes open from its own top edge, then drops away.
-          clipPath: `inset(0 0 ${(1 - open) * 100}% 0 round ${22 * u}px)`,
-          opacity: 1 - exit,
-          translate: `0 ${(1 - card) * 26 * u + exit * 34 * u}px`,
-        }}
-      >
-        {title ? (
-          <div style={{ overflow: "hidden", paddingBottom: "0.06em" }}>
-            <div
-              style={{
-                color: palette.fg,
-                fontSize: 30 * u,
-                fontWeight: 700,
-                lineHeight: 1.15,
-                letterSpacing: "-0.02em",
-                translate: `0 ${(1 - titleIn) * 100}%`,
-              }}
-            >
-              {title}
+    <AbsoluteFill style={{ fontFamily, color: ink, whiteSpace: "nowrap", clipPath: `inset(0 ${(1 - arrive) * 100}% 0 ${leave * 100}%)` }}>
+      {head || sub ? (
+        <div style={{ position: "absolute", left: headLeft, top: headTop, width: headW }}>
+          {head ? (
+            <div style={{ fontSize: head.size, fontWeight: 800, lineHeight: 1.02, letterSpacing: `${POSTER_TRACKING}em` }}>
+              {head.lines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>
+          ) : null}
+          {sub ? (
+            <div style={{ marginTop: short * 0.015, fontSize: sub.size, fontWeight: 600, lineHeight: 1.2, letterSpacing: "-0.02em" }}>
+              {sub.lines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {fields.map((f, i) => {
+        const { from, to } = times[i];
+        const typed = Math.max(0, Math.min(f.value.length, Math.floor((t - from) * charsPerSecond)));
+        const active = t >= from - GAP && t < to + 0.05;
+        const fill = enterProgress(t, to + 0.05, FILL_FOR, EASING_SETTLE);
+        const caretOn = active && Math.floor(t * 2.6) % 2 === 0;
+        const y = rowsTop + i * rowH;
+        const valueSize = Math.max(short * 0.04, values[i].size);
+        const lineY = labelSize * 1.5 + valueSize * 1.15;
+        const text = typed > 0 ? f.value.slice(0, typed) : f.placeholder ?? "";
+        const showPlaceholder = typed === 0;
+        return (
+          <div key={i} style={{ position: "absolute", left, top: y, width: colW, height: rowH }}>
+            <div style={{ fontSize: labelSize, fontWeight: 600, lineHeight: 1.5, letterSpacing: "-0.02em" }}>{f.label}</div>
+            {/* Once complete, the field's line fills upward into a slab behind the value. */}
+            <div style={{ position: "absolute", left: 0, width: colW, top: lineY - (lineY - labelSize * 1.4) * fill, height: (lineY - labelSize * 1.4) * fill + (active ? stroke * 2 : stroke), background: fill > 0 ? validColor : ink }} />
+            <div style={{ position: "absolute", left: short * 0.02, top: labelSize * 1.5, fontSize: valueSize, fontWeight: 800, lineHeight: 1.15, letterSpacing: `${POSTER_TRACKING}em`, color: fill > 0.5 ? inkOn(validColor) : showPlaceholder ? mixColor(ink, field, 0.6) : ink, display: "flex", alignItems: "center" }}>
+              {text}
+              {caretOn ? <span style={{ display: "inline-block", width: stroke * 1.5, height: valueSize * 0.9, background: ink, marginLeft: valueSize * 0.06 }} /> : null}
             </div>
           </div>
-        ) : null}
-
-        {subtitle ? (
-          <div
-            style={{
-              marginTop: 5 * u,
-              color: palette.dim,
-              fontSize: 17 * u,
-              fontWeight: 500,
-              opacity: subtitleIn,
-            }}
-          >
-            {subtitle}
-          </div>
-        ) : null}
-
-        <div
-          style={{
-            marginTop: 20 * u,
-            display: "flex",
-            flexDirection: "column",
-            gap: 13 * u,
-          }}
-        >
-          {fields.map((field, index) => {
-            const beat = schedule[index];
-            const rowAt = T.rows + T.rowStagger * index;
-            const rowIn = ease(rowAt, rowAt + 0.42);
-            const typed = ease(beat.start, beat.done, EASING.editorial);
-            const shown = field.value.slice(
-              0,
-              Math.round(typed * field.value.length),
-            );
-            const check = ease(beat.done, beat.done + T.checkFor, EASING.editorial);
-            // Focused between the caret landing and the tick finishing; the
-            // ring has to leave before the next field claims it.
-            const focus =
-              ease(beat.start - 0.1, beat.start + 0.14) *
-              (1 - ease(beat.done + T.checkFor, beat.done + T.checkFor + 0.16));
-
-            return (
-              <div
-                key={field.label}
-                style={{
-                  opacity: rowIn,
-                  translate: `0 ${(1 - rowIn) * 10 * u}px`,
-                }}
-              >
-                <div
-                  style={{
-                    marginBottom: 6 * u,
-                    color: palette.dim,
-                    fontSize: 14.5 * u,
-                    fontWeight: 600,
-                    letterSpacing: "0.04em",
-                    textTransform: "uppercase",
-                  }}
-                >
-                  {field.label}
-                </div>
-                <div
-                  style={{
-                    position: "relative",
-                    height: 46 * u,
-                    display: "flex",
-                    alignItems: "center",
-                    padding: `0 ${14 * u}px`,
-                    borderRadius: 11 * u,
-                    background: palette.band,
-                    // Focus ring and valid border are separate states: the ring
-                    // is the accent, the settled border is the valid colour.
-                    border: `1px solid ${
-                      focus > 0.1
-                        ? accentColor
-                        : check > 0.5
-                          ? `${validColor}7A`
-                          : palette.border
-                    }`,
-                    boxShadow:
-                      focus > 0.01
-                        ? `0 0 0 ${3 * u * focus}px ${accentColor}33`
-                        : "none",
-                  }}
-                >
-                  <span
-                    style={{
-                      color: shown.length > 0 ? palette.fg : palette.faint,
-                      fontSize: 19 * u,
-                      fontWeight: 500,
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {shown.length > 0 ? shown : (field.placeholder ?? "")}
-                  </span>
-                  {/* Caret sits at the end of the typed run while the field
-                      has focus, and blinks on its own half-second clock. */}
-                  <span
-                    style={{
-                      marginLeft: 2 * u,
-                      width: 2 * u,
-                      height: 21 * u,
-                      background: accentColor,
-                      opacity: focus > 0.5 && caretOn ? 1 : 0,
-                    }}
-                  />
-                  <span style={{ flex: 1 }} />
-                  <span
-                    style={{
-                      display: "flex",
-                      opacity: check,
-                      scale: `${interpolate(check, [0, 1], [0.7, 1])}`,
-                    }}
-                  >
-                    <CheckGlyph size={20 * u} color={validColor} progress={check} />
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div
-          style={{
-            marginTop: 20 * u,
-            height: 48 * u,
-            borderRadius: 12 * u,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 9 * u,
-            // Disabled until the last field validates, so the button reads as
-            // a consequence of the form rather than as decoration.
-            background: `${accentColor}${armed > 0.5 ? "" : "1F"}`,
-            opacity: interpolate(armed, [0, 1], [0.55, 1]),
-            color: armed > 0.5 ? "#0B0C11" : palette.dim,
-            fontSize: 19 * u,
-            fontWeight: 600,
-            scale: `${interpolate(
-              success,
-              [0, 0.5, 1],
-              [1, 1.03, 1],
-            )}`,
-          }}
-        >
-          {success > 0.5 ? (
-            <CheckGlyph size={20 * u} color="#0B0C11" progress={success} />
-          ) : null}
-          {success > 0.5 ? successLabel : submitLabel}
+        );
+      })}
+      <div style={{ position: "absolute", left, top: rowsTop + rowH * fields.length + short * 0.05, width: colW, height: buttonH, border: `${stroke}px solid ${ink}`, boxSizing: "border-box", overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: `${press * 100}%`, background: accentColor }} />
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: buttonInk, fontSize: Math.min(buttonH * 0.45, (colW * 0.9) / Math.max(0.01, display(press > 0.5 ? successLabel : submitLabel))), fontWeight: 800, letterSpacing: `${POSTER_TRACKING}em` }}>
+          {press > 0.5 ? successLabel : submitLabel}
         </div>
       </div>
     </AbsoluteFill>
+  );
+};
+
+/**
+ * A form filled in front of the viewer. Each value is typed at its own pace;
+ * when a field is complete its line fills up into a slab of colour behind the
+ * value, and once all are done the button fills and changes its label. With
+ * `holdSeconds` the form wipes off.
+ */
+export const FormFillSequence: React.FC<FormFillSequenceProps> = ({
+  fields = DEFAULT_FIELDS,
+  title = "Request access",
+  subtitle,
+  submitLabel = "Request access",
+  successLabel = "You're on the list",
+  charsPerSecond = 16,
+  holdSeconds,
+  accentColor = POSTER.red,
+  validColor = POSTER.teal,
+  backgroundColor,
+  theme = "light",
+  fontFamily = POSTER_FONT,
+  speed = 1,
+}) => {
+  const field = backgroundColor ?? (theme === "dark" ? POSTER.ink : POSTER.paper);
+  return (
+    <PosterFrame background={field} fontFamily={fontFamily} speed={speed} blur={[]}>
+      <FormBody {...{ fields, title, subtitle, submitLabel, successLabel, charsPerSecond, holdSeconds, accentColor, validColor, field, fontFamily, speed }} />
+    </PosterFrame>
   );
 };

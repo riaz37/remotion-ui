@@ -17,6 +17,7 @@ import { ClaudeChat } from "@/remotion/scenes/claude-chat";
 import { V0Composer } from "@/remotion/scenes/v0";
 import { ClaudeCode } from "@/remotion/scenes/claude-code";
 import { Opencode } from "@/remotion/scenes/opencode";
+import { useFramesAt30 } from "@/remotion/lib/timing";
 
 const { fontFamily } = loadFont("normal", {
   weights: ["400", "500", "600", "700"],
@@ -27,7 +28,6 @@ const BG = "#080810";
 const PHOSPHOR = "#e8b86d";
 const EXIT_EASE = Easing.in(Easing.cubic);
 
-const FADE = transitionFade({ durationInFrames: 12 });
 
 const TITLE_DUR = 50;
 const SCENE_DUR = 100;
@@ -41,9 +41,9 @@ const Logo: React.FC<{ size: number }> = ({ size }) => (
 );
 
 const GlowDot: React.FC<{ delay: number; size: number }> = ({ delay, size }) => {
-  const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const progress = spring({ frame, fps, delay, config: { damping: 20 } });
+  const frame = (useCurrentFrame() * 30) / fps;
+  const progress = spring({ frame, fps: 30, delay, config: { damping: 20 } });
   return (
     <div
       style={{
@@ -61,12 +61,12 @@ const GlowDot: React.FC<{ delay: number; size: number }> = ({ delay, size }) => 
 /* ─── title card ─── */
 
 const TitleCard: React.FC = () => {
-  const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
 
-  const logoProgress = spring({ frame, fps, delay: 4, config: { damping: 14 } });
-  const titleProgress = spring({ frame, fps, delay: 10, config: { damping: 16 } });
-  const subProgress = spring({ frame, fps, delay: 18, config: { damping: 18 } });
+  const logoProgress = spring({ frame, fps: 30, delay: 4, config: { damping: 14 } });
+  const titleProgress = spring({ frame, fps: 30, delay: 10, config: { damping: 16 } });
+  const subProgress = spring({ frame, fps: 30, delay: 18, config: { damping: 18 } });
   const exitProgress = interpolate(frame, [TITLE_DUR - 14, TITLE_DUR], [1, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
@@ -134,12 +134,12 @@ type SceneConfig = {
 };
 
 const SceneLabel: React.FC<{ config: SceneConfig }> = ({ config }) => {
-  const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
   const safe = getSafeAreaPadding({ width, height });
 
-  const labelProgress = spring({ frame, fps, delay: 6, config: { damping: 16 } });
-  const featureProgress = spring({ frame, fps, delay: 22, config: { damping: 18 } });
+  const labelProgress = spring({ frame, fps: 30, delay: 6, config: { damping: 16 } });
+  const featureProgress = spring({ frame, fps: 30, delay: 22, config: { damping: 18 } });
   const exitProgress = interpolate(frame, [SCENE_DUR - 14, SCENE_DUR], [1, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
@@ -220,12 +220,12 @@ const SCENES: Array<{
 /* ─── end card ─── */
 
 const EndCard: React.FC = () => {
-  const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
+  const frame = (useCurrentFrame() * 30) / fps;
 
-  const logoProgress = spring({ frame, fps, delay: 4, config: { damping: 14 } });
-  const titleProgress = spring({ frame, fps, delay: 10, config: { damping: 16 } });
-  const tagProgress = spring({ frame, fps, delay: 18, config: { damping: 18 } });
+  const logoProgress = spring({ frame, fps: 30, delay: 4, config: { damping: 14 } });
+  const titleProgress = spring({ frame, fps: 30, delay: 10, config: { damping: 16 } });
+  const tagProgress = spring({ frame, fps: 30, delay: 18, config: { damping: 18 } });
   const exitProgress = interpolate(
     frame,
     [END_DUR - END_EXIT_DUR, END_DUR],
@@ -289,17 +289,19 @@ const EndCard: React.FC = () => {
 /* ─── main composition ─── */
 
 export const AiComposerShowcase: React.FC = () => {
+  const at = useFramesAt30();
+  const FADE = transitionFade({ durationInFrames: at(12) });
   return (
     <AbsoluteFill style={{ backgroundColor: BG }}>
       <TransitionSeries>
-        <TransitionSeries.Sequence durationInFrames={TITLE_DUR}>
+        <TransitionSeries.Sequence durationInFrames={at(TITLE_DUR)}>
           <TitleCard />
         </TransitionSeries.Sequence>
 
         <TransitionSeries.Transition {...FADE} />
 
         {SCENES.map(({ Component, config }, i) => (
-          <TransitionSeries.Sequence key={config.name} durationInFrames={SCENE_DUR}>
+          <TransitionSeries.Sequence key={config.name} durationInFrames={at(SCENE_DUR)}>
             <AbsoluteFill>
               <Component />
               <SceneLabel config={config} />
@@ -313,7 +315,7 @@ export const AiComposerShowcase: React.FC = () => {
 
         <TransitionSeries.Transition {...FADE} />
 
-        <TransitionSeries.Sequence durationInFrames={END_DUR}>
+        <TransitionSeries.Sequence durationInFrames={at(END_DUR)}>
           <EndCard />
         </TransitionSeries.Sequence>
       </TransitionSeries>

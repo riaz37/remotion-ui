@@ -1,6 +1,7 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import type { ChartDatum } from "@/remotion/lib/chart-utils";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type PieSliceRevealProps = {
   slices: ChartDatum[];
@@ -78,13 +79,16 @@ export const PieSliceReveal: React.FC<PieSliceRevealProps> = ({
   explode = 0.04,
   gapInDegrees = 1.4,
   labelColor = "#0b0b10",
-  durationInFrames = 24,
-  staggerInFrames = 14,
+  durationInFrames: durationInFramesProp,
+  staggerInFrames: staggerInFramesProp,
   delayInFrames = 0,
   exitAtInFrames,
-  exitInFrames = 20,
+  exitInFrames: exitInFramesProp,
   frame: frameOverride,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 24);
+  const staggerInFrames = useDefaultFrames(staggerInFramesProp, 14);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 20);
   const localFrame = useCurrentFrame();
   const frame = frameOverride ?? localFrame;
 

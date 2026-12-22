@@ -1,6 +1,7 @@
 import { spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { scaleFont } from "@/remotion/lib/layout";
 import { springSmooth } from "@/remotion/lib/springs";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type TrackingInProps = {
   text: string;
@@ -15,7 +16,7 @@ export type TrackingInProps = {
 
 export const TrackingIn: React.FC<TrackingInProps> = ({
   text,
-  durationInFrames = 28,
+  durationInFrames: durationInFramesProp,
   delayInFrames = 0,
   fromTracking = 0.28,
   fontSize: fontSizeProp,
@@ -23,6 +24,7 @@ export const TrackingIn: React.FC<TrackingInProps> = ({
   fontWeight = 600,
   fontFamily,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 28);
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
   const fontSize = fontSizeProp ?? scaleFont(84, width);

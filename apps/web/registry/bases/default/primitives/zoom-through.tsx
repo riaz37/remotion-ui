@@ -1,28 +1,43 @@
 import type { TransitionPresentation } from "@remotion/transitions";
-import { useMemo } from "react";
 import { AbsoluteFill, useVideoConfig } from "remotion";
 import {
   resolveTransitionTiming,
-  transitionPhase,
   type TransitionVariant,
 } from "@/remotion/lib/transition-timing";
 
 export type ZoomThroughDirection = "in" | "out";
 
 export type ZoomThroughProps = {
-  /** Scale the camera travels through. 2.4 pushes past the frame edge. */
+  /** Scale the camera reaches at the cut. 2.4 pushes well past the frame edge. */
   maxScale?: number;
-  /**
-   * Blur at the fastest point of the move. Read this as a peak that is actually
-   * reached: the blur rides a velocity envelope, so it hits `blurPeak` exactly
-   * at the midpoint of the overlap and is 0 at both ends. The old linear ramp
-   * only reached its number where the scene was already off-stage, which is why
-   * 18 used to look reasonable and now reads as an unrecognisable smear.
-   */
+  /** Blur in px at the cut, the fastest point of the move. 0 at both ends. */
   blurPeak?: number;
   /** `in` pushes the camera through the frame; `out` pulls back from it. */
   direction?: ZoomThroughDirection;
 };
+
+/** Share of the window after which the incoming scene replaces the outgoing one. */
+const CUT_AT = 0.5;
+/** Bends each half towards the cut, so the move is fastest where the scenes swap. */
+const PUNCH = 1.6;
+
+/**
+ * How far a scene is from rest (0-1), and whether it is the one on screen.
+ *
+ * The scenes are never on screen together. One leaves at full speed, the other
+ * arrives at that same speed and settles, so the swap hides inside the move
+ * instead of showing two overlapping headlines. Exactly 0 at rest.
+ */
+export function zoomThroughPhase(
+  progress: number,
+  isEntering: boolean,
+): { displace: number; visible: boolean } {
+  const linear = isEntering ? (1 - progress) / (1 - CUT_AT) : progress / CUT_AT;
+  return {
+    displace: Math.pow(Math.min(1, Math.max(0, linear)), PUNCH),
+    visible: isEntering ? progress >= CUT_AT : progress < CUT_AT,
+  };
+}
 
 const ZoomThroughPresentation: React.FC<
   React.ComponentProps<
@@ -35,57 +50,35 @@ const ZoomThroughPresentation: React.FC<
   passedProps: { maxScale = 2.4, blurPeak = 8, direction = "in" },
 }) => {
   const { width, height } = useVideoConfig();
+  const isEntering = presentationDirection === "entering";
+  const { displace, visible } = zoomThroughPhase(presentationProgress, isEntering);
 
-  // `lead: 1` — both scenes travel through the camera together for the whole
-  // window, as in `transition-whip-pan`. A shorter lead lands the incoming
-  // scene at rest a few frames into the overlap and leaves the outgoing one
-  // drifting as a faint ghost over an already-settled card, which is what this
-  // presentation used to do: `lead: 0.6` on top of a spring timing that is
-  // already 90% closed at its own midpoint compressed the whole camera move
-  // into the first four frames of an 18-frame cut.
-  const phase = transitionPhase(presentationProgress, presentationDirection, {
-    lead: 1,
-    fade: true,
-  });
+  const blur = Math.max(0, blurPeak) * displace;
+  /* A blurred layer goes part-transparent at its edges. Grow it past the frame
+   * by about 3 sigma, measured against the short side. */
+  const overscan = 1 + (6 * blur) / Math.min(width, height);
+  /* Exponential, so the zoom reads as a constant camera speed. Pulling back
+   * shrinks the outgoing scene, so its own colours fill the frame behind it. */
+  const shrinks = direction === "out" && !isEntering;
+  const scale = Math.pow(maxScale, shrinks ? -displace : displace) * overscan;
 
-  const style = useMemo(() => {
-    // Both scenes travel the same way through the camera: the outgoing one
-    // keeps pushing past the lens while the incoming one arrives out of it.
-    const reach = phase.isEntering ? maxScale : 1 + (maxScale - 1) * 0.85;
-    const zoomed = 1 + (reach - 1) * phase.displace;
-    const scale = direction === "in" ? zoomed : 1 / zoomed;
-
-    /* Velocity, not displacement. A blur taken linearly off `displace` is at
-     * full strength exactly where the incoming scene is *arriving*, so the cut
-     * lands soft; parabolic, it is exactly 0 at both ends of the window and
-     * peaks where the camera is moving fastest. Same envelope as the whip pan. */
-    const speed = 4 * phase.displace * (1 - phase.displace);
-    const blur = Math.max(0, blurPeak) * speed;
-
-    /* A blurred layer has soft, part-transparent edges, so the stage showed
-     * through a band all the way round the frame. Grow the
-     * layer past its own edges by roughly 3σ, measured against the short axis —
-     * a scale driven by `width` under-covers the short side of a 16:9 frame. */
-    const shortSide = Math.min(width, height);
-    const overscan = shortSide > 0 ? 1 + (6 * blur) / shortSide : 1;
-
-    return {
-      opacity: phase.opacity,
-      scale: (scale * overscan).toFixed(5),
-      filter: blur > 0.2 ? `blur(${blur.toFixed(2)}px)` : undefined,
-    };
-  }, [
-    blurPeak,
-    direction,
-    height,
-    maxScale,
-    phase.displace,
-    phase.isEntering,
-    phase.opacity,
-    width,
-  ]);
-
-  return <AbsoluteFill style={style}>{children}</AbsoluteFill>;
+  return (
+    <AbsoluteFill style={{ opacity: visible ? 1 : 0, overflow: "hidden" }}>
+      {shrinks && visible && displace > 0 ? (
+        <AbsoluteFill style={{ scale: 3, filter: `blur(${0.12 * Math.min(width, height)}px)` }}>
+          {children}
+        </AbsoluteFill>
+      ) : null}
+      <AbsoluteFill
+        style={{
+          scale: scale.toFixed(5),
+          filter: blur > 0.2 ? `blur(${blur.toFixed(2)}px)` : undefined,
+        }}
+      >
+        {children}
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
 };
 
 export function zoomThrough(
@@ -103,7 +96,7 @@ export type TransitionZoomThroughConfig = {
 };
 
 export function transitionZoomThrough({
-  durationInFrames = 20,
+  durationInFrames,
   maxScale = 2.4,
   blurPeak = 8,
   direction = "in",
@@ -115,7 +108,11 @@ export function transitionZoomThrough({
 }: TransitionZoomThroughConfig = {}) {
   return {
     presentation: zoomThrough({ maxScale, blurPeak, direction }),
-    timing: resolveTransitionTiming({ durationInFrames, variant }),
+    timing: resolveTransitionTiming({
+      durationInFrames,
+      defaultFrames: 20,
+      variant,
+    }),
   };
 }
 

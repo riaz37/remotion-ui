@@ -7,6 +7,7 @@ import {
   type ShapeSource,
 } from "../../registry/bases/default/primitives/shape-layer";
 import { DEMO_PALETTE } from "@/lib/demo-assets";
+import { track30 } from "./clock-30";
 import { PreviewFrame } from "./preview-frame";
 
 /**
@@ -35,11 +36,11 @@ const STAR: ShapeSource[] = [
   },
 ];
 
-const PUCKER: Animatable = [easyEase(0, -0.2), easyEase(LOOP / 2, 0.28), easyEase(LOOP, -0.2)];
-const ONE_STEP: Animatable = [
+const PUCKER: Animatable = track30([easyEase(0, -0.2), easyEase(LOOP / 2, 0.28), easyEase(LOOP, -0.2)]);
+const ONE_STEP: Animatable = track30([
   { frame: 0, value: 0 },
   { frame: LOOP, value: 1 },
-];
+]);
 
 const NEST: ShapeOperator[] = [
   { op: "pucker-bloat", amount: PUCKER },
@@ -80,10 +81,10 @@ const LIT: ShapeOperator[] = [
     mode: "individual",
     start: 0,
     end: 0.3,
-    offset: [
+    offset: track30([
       { frame: 0, value: 0.18 },
       { frame: LOOP, value: 2.18 },
-    ],
+    ]),
   },
   TREMOR,
 ];

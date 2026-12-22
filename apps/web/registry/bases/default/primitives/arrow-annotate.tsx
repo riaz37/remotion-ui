@@ -1,5 +1,6 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { EASING } from "@/remotion/lib/motion-tokens";
+import { useDefaultFrames } from "@/remotion/lib/timing";
 
 export type ArrowAnnotateProps = {
   /** Start of the arrow, as a fraction of the box. Defaults to the top left. */
@@ -78,10 +79,12 @@ export const ArrowAnnotate: React.FC<ArrowAnnotateProps> = ({
   headSize = 18,
   sketch = true,
   delayInFrames = 0,
-  durationInFrames = 40,
+  durationInFrames: durationInFramesProp,
   exitAtInFrames,
-  exitInFrames = 14,
+  exitInFrames: exitInFramesProp,
 }) => {
+  const durationInFrames = useDefaultFrames(durationInFramesProp, 40);
+  const exitInFrames = useDefaultFrames(exitInFramesProp, 14);
   const frame = useCurrentFrame();
 
   const x1 = from.x * width;
