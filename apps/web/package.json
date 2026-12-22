@@ -43,7 +43,7 @@
     "@remotion/three": "4.0.545",
     "@remotion/transitions": "^4.0.545",
     "@tailwindcss/postcss": "^4.3.0",
-    "@turf/turf": "^7.2.0",
+    "@turf/turf": "^7.5.1",
     "fumadocs-core": "^16.19.5",
     "fumadocs-mdx": "^15.6.4",
     "fumadocs-ui": "^16.19.5",
